@@ -26,3 +26,28 @@ jobs:
       - run: npm ci
       # typecheck + tests + evals offline (LLM guionado, sin secretos ni red)
       - run: npm run check
+
+  e2e:
+    name: e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Chromium de Playwright con sus dependencias del sistema
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      # construye apps/web y lo recorre como una persona (guiones, sin secretos ni red)
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: reporte-e2e
+          path: |
+            apps/web/playwright-report/
+            apps/web/test-results/
+          retention-days: 7

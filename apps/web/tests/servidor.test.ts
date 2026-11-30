@@ -21,7 +21,7 @@ afterEach(async () => {
 const ctxDe = (id: string) => ({ params: Promise.resolve({ id }) });
 
 async function nueva(): Promise<RespuestaCrearSesion> {
-  const res = await crearSesionRuta();
+  const res = await crearSesionRuta(new Request('http://web.test/api/sesion', { method: 'POST' }));
   expect(res.status).toBe(201);
   return (await res.json()) as RespuestaCrearSesion;
 }

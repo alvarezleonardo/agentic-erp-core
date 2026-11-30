@@ -1,6 +1,7 @@
 import { contextoDe, PIN_SUPERVISOR_DE_PRUEBA } from '@ejemplo/erp-sintetico';
 import { catalogo, RECORRIDOS, ROLES_DEMO } from '@/lib/servidor/catalogo';
-import { errorInterno, json } from '@/lib/servidor/http';
+import { errorInterno, errorJson, json } from '@/lib/servidor/http';
+import { ipDe, limitePorIp } from '@/lib/servidor/limiteIp';
 import { estadoModoReal } from '@/lib/servidor/modoReal';
 import { MAX_MENSAJES_POR_SESION, registro } from '@/lib/servidor/sesiones';
 import type { RespuestaCrearSesion } from '@/lib/servidor/tipos';
@@ -9,8 +10,14 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /** Crea la sesion del navegador: un ERP sintetico propio y el catalogo de guiones. */
-export async function POST(): Promise<Response> {
+export async function POST(req: Request): Promise<Response> {
   try {
+    const veredicto = limitePorIp().intentar(ipDe(req));
+    if (!veredicto.permitido) {
+      const r = errorJson(429, 'DEMASIADAS_SESIONES', 'Se crearon demasiadas sesiones de demo desde esta conexión. Probá de nuevo en unos minutos.');
+      r.headers.set('retry-after', String(Math.ceil(veredicto.reintentarEnMs / 1000)));
+      return r;
+    }
     const reg = registro();
     const sw = await reg.crear();
     const cuerpo: RespuestaCrearSesion = {

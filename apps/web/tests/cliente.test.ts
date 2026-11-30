@@ -200,7 +200,7 @@ function fetchLocal(registroDeLlamadas: { url: string; cuerpo?: string }[] = [])
   return (async (entrada: RequestInfo | URL, init?: RequestInit) => {
     const url = String(entrada);
     registroDeLlamadas.push({ url, ...(typeof init?.body === 'string' ? { cuerpo: init.body } : {}) });
-    if (url === '/api/sesion') return crearSesionRuta();
+    if (url === '/api/sesion') return crearSesionRuta(new Request('http://web.test/api/sesion', { method: 'POST' }));
     const m = /^\/api\/sesion\/([^/]+)\/(mensaje|garantias)$/.exec(url);
     if (!m) throw new Error(`url inesperada ${url}`);
     const ctx = { params: Promise.resolve({ id: decodeURIComponent(m[1]!) }) };
