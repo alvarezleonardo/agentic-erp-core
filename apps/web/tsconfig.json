@@ -47,6 +47,7 @@
     "app",
     "components",
     "generado",
+    "e2e",
     "lib",
     "scripts",
     "tests",

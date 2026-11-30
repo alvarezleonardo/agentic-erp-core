@@ -9,6 +9,7 @@ import { formatearCuentaRegresiva, formatearDecimal, formatearDinero, formatearF
 import { mensajeAccion, nuevaClaveIdempotencia } from '@/lib/genui/mensajes';
 import { quienPuso } from '@/lib/genui/procedencia';
 import type { ConfirmationCardV1Data } from '@/generado/tipos';
+import { Sello } from '@/components/app/Sello';
 import { Procedencia } from './Procedencia';
 import type { PropsBase, ResultadoConfirmacion } from './tipos';
 
@@ -294,9 +295,12 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
           ) : null}
         </>
       ) : (
-        <p role={fase === 'confirmada' ? 'status' : undefined} className="mt-5 border-l-2 border-tinta pl-3 text-base font-semibold" data-estado-final>
-          {textoEstado}
-        </p>
+        <>
+          <p role={fase === 'confirmada' ? 'status' : undefined} className="mt-5 border-l-2 border-tinta pl-3 text-base font-semibold" data-estado-final>
+            {textoEstado}
+          </p>
+          {fase === 'confirmada' ? <Sello /> : null}
+        </>
       )}
     </article>
   );

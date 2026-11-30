@@ -2,6 +2,7 @@ import type { PasoGuion } from '@agentic-erp/llm';
 import { HOY, ROLES } from '@ejemplo/erp-sintetico';
 import { guionDe, type Frase } from '@evals/lib';
 import frasesJson from '@evals/frases.json';
+import { normalizarTexto } from '../comun/normalizar';
 
 export interface EntradaCatalogo {
   id: string;
@@ -116,13 +117,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
   },
 ];
 
-/** Texto comparable: sin mayúsculas, con espacios colapsados y sin signos de apertura/cierre en los extremos. */
-export const normalizarTexto = (t: string): string =>
-  t
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/^[\s¿¡]+/, '')
-    .replace(/[\s.!?¡¿,;:]+$/, '');
+export { normalizarTexto };
 
 const etiquetaDe = (id: string): string => ETIQUETAS[id] ?? id;
 

@@ -123,15 +123,58 @@
 }
 
 /*
- * Puntos de enganche del movimiento (fase de layout). Hoy no animan nada.
- *   .gu-entrada          entrada de la tarjeta/componente
- *   .gu-monto-revelado   revelado del monto. Regla fija: el monto NUNCA se anima con un contador ascendente.
+ * Movimiento: solo tres momentos, el resto queda quieto.
+ *   1. entrada del comprobante a la mesa  -> components/app/EntradaDeComprobante.tsx (BlurFade, Magic UI)
+ *   2. revelado del monto (esta clase)    -> de izquierda a derecha, por pasos, como impreso. Regla fija: el monto NUNCA
+ *      se anima con un contador ascendente: mostraria cifras que el servidor no calculo.
+ *   3. sello "Confirmado"                  -> components/app/Sello.tsx (motion)
+ * Con prefers-reduced-motion no hay animacion y el contenido es el mismo.
  */
+@keyframes gu-impreso {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.gu-monto-revelado {
+  display: inline-block;
+  animation: gu-impreso 640ms steps(12, end) 380ms backwards;
+}
+
+/* Aparicion escalonada de las lineas de la cinta de auditoria: no cambia el orden ni el contenido. */
+@keyframes gu-linea {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.gu-linea {
+  animation: gu-linea 180ms ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+/* Foco que se mueve solo (al comprobante, al aviso): se ve siempre, no solo con teclado. */
+.foco-programatico:focus {
+  outline: 2px solid var(--color-papel);
+  outline-offset: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .gu-monto-revelado,
+  .gu-linea {
+    animation: none !important;
+  }
   *,
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;

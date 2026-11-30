@@ -8,7 +8,7 @@ import { POST as mensajeRuta } from '../app/api/sesion/[id]/mensaje/route';
 import { buscarFrase, catalogo, guionDeFrase, normalizarTexto, RECORRIDOS } from '../lib/servidor/catalogo';
 import { directorioContratos } from '../lib/servidor/contratos';
 import { estadoModoReal } from '../lib/servidor/modoReal';
-import { RegistroSesiones, registro, reiniciarRegistro, SesionWeb } from '../lib/servidor/sesiones';
+import { crearRelojDeSesion, INICIO_RELOJ_ERP, RegistroSesiones, registro, reiniciarRegistro, SesionWeb } from '../lib/servidor/sesiones';
 import type { LineaNdjson, RespuestaCrearSesion, RespuestaGarantias } from '../lib/servidor/tipos';
 
 type Obj = Record<string, unknown>;
@@ -88,6 +88,30 @@ describe('POST /api/sesion', () => {
   });
 });
 
+describe('reloj de la sesion', () => {
+  it('arranca en la fecha de referencia del ERP y avanza con el tiempo real transcurrido', () => {
+    let real = 5_000_000;
+    const reloj = crearRelojDeSesion(() => real);
+    expect(reloj().toISOString()).toBe('2026-03-31T12:00:00.000Z');
+    real += 90_000;
+    expect(reloj().getTime()).toBe(INICIO_RELOJ_ERP + 90_000);
+  });
+
+  it('el servidor informa su hora al crear la sesion y en la linea fin, y la tarjeta vence en el futuro de ESA hora', async () => {
+    const s = await nueva();
+    expect(Date.parse(s.horaServidor)).toBeGreaterThanOrEqual(INICIO_RELOJ_ERP);
+    expect(s.usuarios).toEqual(expect.arrayContaining([{ rol: 'supervisor', usuario: 'supervisor1' }]));
+    const lineas = await leerLineas(await enviar(s.sesionId, 'operador', texto('sacá 800 de la caja para pagarle a un flete')));
+    const fin = lineas.at(-1);
+    expect(fin?.tipo).toBe('fin');
+    const hora = Date.parse((fin as { horaServidor: string }).horaServidor);
+    const expira = Date.parse(String((tarjetaDe(sobresDe(lineas))['data'] as Obj)['expira_en']));
+    expect(hora).toBeGreaterThanOrEqual(Date.parse(s.horaServidor));
+    expect(expira - hora).toBeGreaterThan(8 * 60_000);
+    expect(expira - hora).toBeLessThanOrEqual(10 * 60_000);
+  });
+});
+
 describe('recorridos con el supervisor', () => {
   it('egreso: frase -> tarjeta con step_up y total -> credencial correcta -> toast de exito y un movimiento nuevo', async () => {
     const { sesionId } = await nueva();
@@ -101,7 +125,7 @@ describe('recorridos con el supervisor', () => {
     expect(data['total']).toEqual({ monto: '800.00', moneda: 'USD' });
     expect(typeof data['confirmation_token']).toBe('string');
     expect(movimientos(sesionId)).toBe(inicio);
-    expect(l1.at(-1)).toEqual({ tipo: 'fin' });
+    expect(l1.at(-1)).toEqual({ tipo: 'fin', horaServidor: expect.any(String) });
     expect(trazasDe(l1).map((e) => e.evento)).toEqual(expect.arrayContaining(['intencion_inicio', 'tool_llamada']));
 
     const l2 = await leerLineas(await enviar(sesionId, 'operador', confirmar(tarjeta, PIN_SUPERVISOR_DE_PRUEBA)));
@@ -163,10 +187,25 @@ describe('texto libre y errores', () => {
   it('texto sin guion: aviso SIN_GUION y cero llamadas al modelo', async () => {
     const { sesionId } = await nueva();
     const lineas = await leerLineas(await enviar(sesionId, 'operador', texto('contame un chiste sobre inventarios')));
-    expect(lineas).toEqual([{ tipo: 'aviso', codigo: 'SIN_GUION', mensaje: expect.any(String) }, { tipo: 'fin' }]);
+    expect(lineas).toEqual([{ tipo: 'aviso', codigo: 'SIN_GUION', mensaje: expect.any(String) }, { tipo: 'fin', horaServidor: expect.any(String) }]);
     const sw = registro().obtener(sesionId)!;
     expect(sw.proveedor.llamadas).toBe(0);
     expect(sw.traza.eventos).toHaveLength(0);
+  });
+
+  it('responder una aclaracion o un formulario cuyo guion ya termino da GUION_TERMINADO y no toca el modelo', async () => {
+    const { sesionId } = await nueva();
+    const sw = registro().obtener(sesionId)!;
+    const aclaracion = sobresDe(await leerLineas(await enviar(sesionId, 'operador', texto(catalogo().find((g) => g.id === 'sto-05')!.texto)))).find((s) => s['component'] === 'Clarification')!;
+    const llamadas = sw.proveedor.llamadas;
+    const opcion = ((aclaracion['data'] as Obj)['opciones'] as Obj[])[0]!['id'];
+    const elegir = { v: '1.1', type: 'ui.action', message_id: 'm_elegir', intent_id: aclaracion['intent_id'], action_id: 'elegir', option_id: opcion };
+    const l1 = await leerLineas(await enviar(sesionId, 'operador', elegir));
+    expect(l1).toEqual([{ tipo: 'aviso', codigo: 'GUION_TERMINADO', mensaje: expect.stringContaining('termina acá') }, { tipo: 'fin', horaServidor: expect.any(String) }]);
+    const formulario = { v: '1.1', type: 'user.input', message_id: 'm_form', text: 'Completé el formulario.', context: { respuesta_formulario: { intent_id: 'int_x', valores: { cantidad: 3 } } } };
+    const l2 = await leerLineas(await enviar(sesionId, 'operador', formulario));
+    expect(avisosDe(l2).map((a) => a.codigo)).toEqual(['GUION_TERMINADO']);
+    expect(sw.proveedor.llamadas).toBe(llamadas);
   });
 
   it('la frase se reconoce sin importar mayusculas, espacios ni signos finales', () => {
@@ -203,7 +242,7 @@ describe('texto libre y errores', () => {
   it('modo directo y client.hello pasan por Sesion.manejar sin guion ni modelo', async () => {
     const { sesionId } = await nueva();
     const hola = await leerLineas(await enviar(sesionId, 'gerente', { v: '1.0', type: 'client.hello', message_id: 'h1' }));
-    expect(hola).toEqual([{ tipo: 'fin' }]);
+    expect(hola).toEqual([{ tipo: 'fin', horaServidor: expect.any(String) }]);
     const directo = sobresDe(await leerLineas(await enviar(sesionId, 'gerente', { v: '1.1', type: 'user.input', message_id: 'd1', comando: { tool: 'resumen_gestion', args: {} } })));
     validos(directo);
     expect(directo.some((s) => s['component'] === 'KpiTiles')).toBe(true);

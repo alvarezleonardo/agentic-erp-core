@@ -6,6 +6,8 @@ type Obj = Record<string, unknown>;
 
 const esObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const fin = (sw: SesionWeb): LineaNdjson => ({ tipo: 'fin', horaServidor: sw.horaServidor() });
+
 /** Anota lo que la superficie recibe o manda y que nunca debe llegar al modelo ni a la traza (solo en memoria del servidor). */
 function anotarSecretos(sw: SesionWeb, mensaje: Obj, sobres: readonly Obj[] = []): void {
   const conf = esObj(mensaje['confirmation']) ? mensaje['confirmation'] : undefined;
@@ -17,12 +19,21 @@ function anotarSecretos(sw: SesionWeb, mensaje: Obj, sobres: readonly Obj[] = []
   }
 }
 
+/** Respuestas a una aclaracion o a un formulario: lo que seguiria despues del ultimo paso del guion de la frase. */
+function continuaElGuion(mensaje: Obj): boolean {
+  if (mensaje['type'] === 'ui.action') return mensaje['action_id'] === 'elegir';
+  const contexto = esObj(mensaje['context']) ? mensaje['context'] : undefined;
+  return mensaje['type'] === 'user.input' && contexto?.['respuesta_formulario'] !== undefined;
+}
+
 /**
  * Procesa UN mensaje de la superficie (el que ya se valido contra client-message.schema.json) y lo emite como lineas.
  * Quien llama lo corre dentro de `sw.ejecutar` para que los mensajes de la sesion vayan en serie.
  *
  * - `user.input` con texto: si coincide con una frase del catalogo se carga SU guion y se corre; si no, aviso SIN_GUION y
  *   el orquestador no se toca (salvo en modo real, donde el texto libre va al modelo real).
+ * - Responder una aclaracion (`elegir`) o un formulario: el guion de la frase ya termino y no tiene pasos para lo que
+ *   sigue. En modo demo se avisa con GUION_TERMINADO en vez de dejar que el modelo guionado falle.
  * - `user.input` con `comando`, `ui.action`, `ui.dismissed` y `client.hello` pasan directo a `Sesion.manejar`, sin guion.
  */
 export async function procesarMensaje(sw: SesionWeb, rol: string, mensaje: Obj, emitir: (l: LineaNdjson) => void): Promise<void> {
@@ -30,9 +41,14 @@ export async function procesarMensaje(sw: SesionWeb, rol: string, mensaje: Obj, 
   anotarSecretos(sw, mensaje);
   const esTexto = mensaje['type'] === 'user.input' && mensaje['comando'] === undefined;
   const frase = esTexto ? buscarFrase(String(mensaje['text'])) : undefined;
+  if (!sw.proveedor.esReal && continuaElGuion(mensaje)) {
+    emitir({ tipo: 'aviso', codigo: 'GUION_TERMINADO', mensaje: 'El guion de esta frase termina acá: en el modo demo no hay respuesta guionada para lo que viene después. Elegí otra frase del catálogo.' });
+    emitir(fin(sw));
+    return;
+  }
   if (esTexto && !frase && !sw.proveedor.esReal) {
     emitir({ tipo: 'aviso', codigo: 'SIN_GUION', mensaje: 'En el modo demo solo respondo a las frases del catálogo. Elegí una de la lista.' });
-    emitir({ tipo: 'fin' });
+    emitir(fin(sw));
     return;
   }
   const sesion = sw.sesionDe(rol);
@@ -57,6 +73,6 @@ export async function procesarMensaje(sw: SesionWeb, rol: string, mensaje: Obj, 
     emitir({ tipo: 'aviso', codigo: 'ERROR_INTERNO', mensaje: 'Algo falló al procesar el mensaje. Probá de nuevo.' });
   } finally {
     retirar();
-    emitir({ tipo: 'fin' });
+    emitir(fin(sw));
   }
 }

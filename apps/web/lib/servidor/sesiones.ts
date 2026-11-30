@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { ContractValidator, type Sesion } from '@agentic-erp/core';
-import { contextoDe, crearDespliegue, type Despliegue } from '@ejemplo/erp-sintetico';
+import { contextoDe, crearDespliegue, HOY, type Despliegue } from '@ejemplo/erp-sintetico';
 import { directorioContratos } from './contratos';
 import { crearProveedorReal, estadoModoReal } from './modoReal';
 import { ProveedorDeSesion } from './proveedor';
@@ -9,6 +9,20 @@ import { TrazaEnVivo } from './trazaEnVivo';
 export const MAX_SESIONES = 50;
 export const VENCIMIENTO_MS = 30 * 60_000;
 export const MAX_MENSAJES_POR_SESION = 120;
+
+/** Instante inicial del reloj de cada sesion: el mediodia de la fecha de referencia del ERP sintetico. */
+export const INICIO_RELOJ_ERP = Date.parse(`${HOY}T12:00:00.000Z`);
+
+/**
+ * Reloj del ERP sintetico de UNA sesion: arranca en la fecha de referencia y avanza con el tiempo real transcurrido.
+ * Asi las propuestas nacen con su vencimiento en el futuro y la cuenta regresiva de la tarjeta es real.
+ */
+export function crearRelojDeSesion(ahoraReal: () => number = Date.now): () => Date {
+  const t0 = ahoraReal();
+  return () => new Date(INICIO_RELOJ_ERP + (ahoraReal() - t0));
+}
+
+const RELOJ_FIJO = (): Date => new Date(INICIO_RELOJ_ERP);
 
 /** Todo lo de un navegador: un despliegue (ERP sintetico propio), su proveedor de modelo, su traza y una Sesion del orquestador por rol. */
 export class SesionWeb {
@@ -31,8 +45,15 @@ export class SesionWeb {
     readonly proveedor: ProveedorDeSesion,
     readonly traza: TrazaEnVivo,
     ahora: number,
+    /** Reloj del ERP de esta sesion (el mismo que se le dio al despliegue). Por defecto, fijo en la fecha de referencia. */
+    readonly reloj: () => Date = RELOJ_FIJO,
   ) {
     this.ultimoUso = ahora;
+  }
+
+  /** Hora del ERP sintetico de la sesion, en ISO: la que la pantalla usa para calcular su desfase. */
+  horaServidor(): string {
+    return this.reloj().toISOString();
   }
 
   get ocupada(): boolean {
@@ -159,9 +180,11 @@ export class RegistroSesiones {
 /** Arma una sesion de verdad: ERP sintetico propio y el proveedor de modelo que corresponda (guionado o, si esta habilitado, real). */
 async function armarSesion(id: string, ahora: number): Promise<SesionWeb> {
   const proveedor = new ProveedorDeSesion(estadoModoReal().disponible ? crearProveedorReal() : undefined);
-  const traza = new TrazaEnVivo();
-  const d = await crearDespliegue({ llm: proveedor, trace: traza, orquestador: { validador: new ContractValidator(directorioContratos()) } });
-  return new SesionWeb(id, d, proveedor, traza, ahora);
+  const reloj = crearRelojDeSesion();
+  // La traza usa el mismo reloj: sus horas y el vencimiento de la tarjeta cuentan la misma historia.
+  const traza = new TrazaEnVivo({ reloj });
+  const d = await crearDespliegue({ llm: proveedor, trace: traza, erp: { reloj }, orquestador: { validador: new ContractValidator(directorioContratos()) } });
+  return new SesionWeb(id, d, proveedor, traza, ahora, reloj);
 }
 
 const CLAVE = Symbol.for('agentic-erp.web.registro-de-sesiones');

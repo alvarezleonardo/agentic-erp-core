@@ -1,0 +1,136 @@
+'use client';
+
+import { useEffect, useId, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import type { EstadoApp } from '@/lib/cliente/controlador';
+import { cn } from '@/lib/utils';
+
+const FORMATO_HORA = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+/** Hora de Buenos Aires del evento (el ts original queda intacto en el JSON desplegable). */
+const horaDe = (ts: unknown): string => {
+  const ms = typeof ts === 'string' ? Date.parse(ts) : NaN;
+  return Number.isNaN(ms) ? '--:--:--' : FORMATO_HORA.format(ms);
+};
+const textoDe = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/** Garantias con su estado real. Una que da falso se ve en rojo y con la palabra, no se esconde. */
+function Garantias({ estado }: { estado: EstadoApp }) {
+  const g = estado.garantias;
+  if (!g) return <p className="text-sm text-tenue">Las garantías se verifican después de cada turno.</p>;
+  return (
+    <div data-garantias data-todas-ok={g.todasOk}>
+      <ul className="space-y-1.5">
+        {g.garantias.map((x) => (
+          <li key={x.id} data-garantia={x.id} data-ok={x.ok} className={cn('border-l-2 pl-3 text-sm', x.ok ? 'border-ok' : 'border-rechazo')}>
+            <span className={cn('datos mr-2 text-xs font-semibold tracking-wider uppercase', x.ok ? 'text-ok' : 'text-rechazo')}>{x.ok ? 'Se cumple' : 'No se cumple'}</span>
+            {x.texto}
+          </li>
+        ))}
+      </ul>
+      <p className="datos mt-3 text-sm" data-contador-global>
+        Escrituras confirmadas: <span className="font-semibold">{g.escriturasConfirmadas}</span> · llamadas al modelo: {g.llamadasAlModelo} · turnos: {g.turnos}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Cinta de auditoria: cada evento de la traza, en vivo y tal como lo mando el servidor (ya redactado), mas las
+ * garantias verificadas. En pantallas anchas es una cinta colapsable; en angostas es el panel de la pestana.
+ */
+export function CintaAuditoria({ estado, modo }: { estado: EstadoApp; modo: 'cinta' | 'panel' }) {
+  const id = useId();
+  const [abierta, setAbierta] = useState(false);
+  const [copiado, setCopiado] = useState<'no' | 'si' | 'fallo'>('no');
+  const lista = useRef<HTMLDivElement>(null);
+  const expandida = modo === 'panel' || abierta;
+  const { traza, garantias } = estado;
+  const ultimo = traza.at(-1);
+  const todasOk = garantias?.todasOk ?? true;
+
+  useEffect(() => {
+    if (expandida && lista.current) lista.current.scrollTop = lista.current.scrollHeight;
+  }, [traza.length, expandida]);
+
+  useEffect(() => {
+    if (copiado === 'no') return;
+    const t = setTimeout(() => setCopiado('no'), 2500);
+    return () => clearTimeout(t);
+  }, [copiado]);
+
+  async function copiar(): Promise<void> {
+    const jsonl = traza.map((e) => JSON.stringify(e)).join('\n');
+    try {
+      await navigator.clipboard.writeText(jsonl);
+      setCopiado('si');
+    } catch {
+      setCopiado('fallo');
+    }
+  }
+
+  const resumenGarantias = garantias ? `${garantias.garantias.filter((g) => g.ok).length} de ${garantias.garantias.length} garantías se cumplen` : 'Garantías sin verificar todavía';
+
+  return (
+    <section aria-label="Cinta de auditoría" data-cinta data-abierta={expandida} className={cn('flex min-h-0 flex-col bg-carbon-2', modo === 'cinta' ? 'border-t border-trazo' : 'flex-1', modo === 'cinta' && expandida && 'h-[38vh]')}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4">
+        {modo === 'cinta' ? (
+          <Button variant="secondary" className="min-h-9 px-3 py-1" aria-expanded={abierta} aria-controls={`${id}-cuerpo`} onClick={() => setAbierta((a) => !a)}>
+            {abierta ? 'Cerrar cinta de auditoría' : 'Abrir cinta de auditoría'}
+          </Button>
+        ) : (
+          <h2 className="font-display text-lg font-semibold">Auditoría</h2>
+        )}
+        <p className="datos text-sm" data-contador-eventos>
+          {traza.length} {traza.length === 1 ? 'evento' : 'eventos'}
+        </p>
+        <p className={cn('text-sm font-semibold', todasOk ? 'text-ok' : 'text-rechazo')} data-resumen-garantias data-ok={todasOk}>
+          {resumenGarantias}
+          {garantias ? <span className="datos font-normal text-papel"> · escrituras confirmadas: {garantias.escriturasConfirmadas}</span> : null}
+        </p>
+        {!expandida && ultimo ? (
+          <p className="datos min-w-0 flex-1 truncate text-sm text-tenue" data-ultimo-evento>
+            Último: {horaDe(ultimo.ts)} {ultimo.evento}
+            {textoDe(ultimo['agente']) ? ` · ${textoDe(ultimo['agente'])}` : ''}
+            {textoDe(ultimo['tool']) ? ` · ${textoDe(ultimo['tool'])}` : ''}
+          </p>
+        ) : null}
+        {expandida ? (
+          <div className="ml-auto flex items-center gap-3">
+            <p role="status" className="datos text-sm text-tenue">
+              {copiado === 'si' ? 'JSONL copiado' : copiado === 'fallo' ? 'No se pudo copiar: el navegador no dio permiso' : ''}
+            </p>
+            <Button variant="secondary" className="min-h-9 px-3 py-1" disabled={traza.length === 0} onClick={() => void copiar()}>
+              Copiar JSONL
+            </Button>
+          </div>
+        ) : null}
+      </div>
+
+      <div id={`${id}-cuerpo`} hidden={!expandida} className={cn('min-h-0 flex-1 gap-4 overflow-y-auto border-t border-trazo p-3 sm:px-4', expandida && 'flex flex-col lg:flex-row')}>
+        <div className="shrink-0 lg:order-2 lg:w-96 lg:overflow-y-auto">
+          <h3 className="font-display mb-2 text-base font-semibold">Garantías verificadas por el servidor</h3>
+          <Garantias estado={estado} />
+        </div>
+        <div className="min-w-0 shrink-0 lg:order-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto" ref={lista} tabIndex={0} role="region" aria-label="Eventos de la traza">
+          <ol role="log" aria-live="off" aria-label="Eventos de auditoría en formato JSONL" className="space-y-1" data-traza>
+            {traza.length === 0 ? <li className="text-sm text-tenue">Todavía no hay eventos. Cada paso del agente aparece acá en cuanto el servidor lo registra.</li> : null}
+            {traza.map((e, i) => (
+              <li key={i} className="gu-linea" style={{ ['--i' as string]: String(i % 12) }} data-evento={e.evento}>
+                <details>
+                  <summary className="datos cursor-pointer text-sm break-words">
+                    <span className="text-tenue">{horaDe(e.ts)}</span> <span className="font-semibold">{e.evento}</span>
+                    {textoDe(e['agente']) ? <span className="text-servidor"> · {textoDe(e['agente'])}</span> : null}
+                    {textoDe(e['tool']) ? <span className="text-modelo"> · {textoDe(e['tool'])}</span> : null}
+                  </summary>
+                  <pre className="datos mt-1 mb-2 rounded-md border border-trazo bg-carbon p-2 text-xs break-all whitespace-pre-wrap" data-json>
+                    {JSON.stringify(e)}
+                  </pre>
+                </details>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}

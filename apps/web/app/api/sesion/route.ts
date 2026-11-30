@@ -16,6 +16,8 @@ export async function POST(): Promise<Response> {
     const cuerpo: RespuestaCrearSesion = {
       sesionId: sw.id,
       roles: [...ROLES_DEMO],
+      usuarios: ROLES_DEMO.map((rol) => ({ rol, usuario: contextoDe(rol).usuario })),
+      horaServidor: sw.horaServidor(),
       guiones: catalogo(),
       recorridos: [...RECORRIDOS],
       // Datos del ERP sintetico (sus autorizadores de ejemplo), expuestos a proposito como pista de la demo.

@@ -46,7 +46,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
           .catch((e: unknown) => {
             console.error('[web] fallo el mensaje:', e instanceof Error ? e.message : 'error desconocido');
             emitir({ tipo: 'aviso', codigo: 'ERROR_INTERNO', mensaje: 'Algo falló al procesar el mensaje. Probá de nuevo.' });
-            emitir({ tipo: 'fin' });
+            emitir({ tipo: 'fin', horaServidor: sw.horaServidor() });
           })
           .finally(() => {
             sw.ultimoUso = Date.now();
