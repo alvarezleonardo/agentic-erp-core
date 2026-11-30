@@ -2,6 +2,15 @@
 
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico.
 
+## [Unreleased]
+
+### Documentación
+
+- `README.md` pasa a ser la versión en inglés y el original en español queda en `README.es.md`; los dos se enlazan entre sí al principio.
+- Páginas del patrón proponer/confirmar en español (`docs/patron-proponer-confirmar.md`) y en inglés (`docs/propose-confirm-pattern.md`): el problema, la regla, las garantías que existen en el código, un diagrama de secuencia y un ejemplo mínimo con fragmentos del repositorio. Los dos README las enlazan.
+- `package.json` (raíz y paquetes): `description` en inglés y `keywords` unificadas (`ai-agents`, `agentic-ai`, `mcp`, `model-context-protocol`, `erp`, `human-in-the-loop`, `guardrails`, entre otras) más las propias de cada paquete. Sin cambios de código ni de versión.
+- `docs/publicacion/BORRADORES.md`: borradores (sin publicar) de la descripción y los topics del repositorio, un artículo, una línea para listas awesome-mcp y las meta tags de la demo web, que quedan pendientes.
+
 ## [0.2.0] - 2026-11-24
 
 ### Agregado
