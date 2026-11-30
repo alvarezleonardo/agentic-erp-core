@@ -45,7 +45,10 @@
   "include": [
     "next-env.d.ts",
     "app",
+    "components",
+    "generado",
     "lib",
+    "scripts",
     "tests",
     "*.ts",
     ".next/types/**/*.ts",

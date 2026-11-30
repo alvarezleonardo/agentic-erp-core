@@ -15,5 +15,5 @@ export default defineConfig({
     },
   },
   // Los tests de servidor declaran `// @vitest-environment node`; el resto corre en jsdom.
-  test: { environment: 'jsdom', include: ['tests/**/*.test.{ts,tsx}'], testTimeout: 20_000 },
+  test: { environment: 'jsdom', setupFiles: ['tests/setup.ts'], include: ['tests/**/*.test.{ts,tsx}'], testTimeout: 20_000 },
 });
