@@ -1,109 +1,115 @@
+**English** | [Español](README.es.md)
+
 # agentic-erp-core
 
-> **En la gestión, el agente propone y la persona decide.**
+> **The agent proposes, the person decides.**
 
-Framework (TypeScript) para agregarle una capa agéntica a un ERP sin dejar que el modelo toque dinero ni confirme nada por su cuenta.
+A TypeScript framework for adding an agent layer to an ERP without letting the model touch money or confirm anything on its own. It builds safe AI agents over any ERP exposed through MCP (Model Context Protocol): a single orchestrator with scoped domain agents, a hybrid rules+LLM router, and a hard propose/confirm split with a human-in-the-loop on every write.
 
 [![CI](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml)
-[![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
-[![Versión 0.2.0](https://img.shields.io/badge/versi%C3%B3n-0.2.0-informational.svg)](CHANGELOG.md)
+[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-informational.svg)](CHANGELOG.md)
 
-![Demo: egreso de caja con confirmación por credencial](docs/demo/demo.gif)
+![Demo: cash withdrawal confirmed with a supervisor credential](docs/demo/demo.gif)
 
-La demo cuenta una idea: el modelo propone, pero no escribe ni pone montos; la persona decide. Una frase llega a la `ConfirmationCard` con el monto calculado por el servidor MCP, un supervisor confirma con su credencial (step-up, que viaja de la pantalla al servidor sin pasar por el modelo) y recién ahí se escribe en el ERP. Cada garantía del cierre se verifica en runtime. Corre offline con un LLM guionado: `npm run demo`.
+The demo tells one idea: the model proposes, but it neither writes nor sets amounts; the person decides. A sentence reaches the `ConfirmationCard` with the amount computed by the MCP server, a supervisor confirms with their credential (step-up, which travels from the screen to the server without going through the model) and only then is the ERP written. Every guarantee at the end is checked at runtime. It runs offline with a scripted LLM: `npm run demo`.
 
-## Por qué existe
+> Note: the documentation under `docs/` (ADRs, agent catalog) and the code identifiers (`preparar_*`, `confirmar_*`, `Confirmador`, `Orquestador`...) are in Spanish. The propose/confirm pattern page is available in English: [docs/propose-confirm-pattern.md](docs/propose-confirm-pattern.md).
 
-Un agente que lee tu ERP es fácil; uno en el que se pueda confiar para mover dinero, no. Los principios de [ADR-001](docs/adr/ADR-001-principios.md) lo resuelven con mecanismos y pruebas, no con confianza en el modelo: las escrituras se parten en `preparar_*` y `confirmar_*` y solo la persona confirma, los montos los pone el servidor, el modelo nunca ve el token ni la credencial de confirmación, y toda corrida termina en una directiva final. Con [ADR-002](docs/adr/ADR-002-un-orquestador.md), la cobertura de un ERP completo sale de un orquestador con agentes de dominio acotados, no de un enjambre que se delega trabajo entre sí.
+## Why it exists
 
-*English summary:* a TypeScript framework to add an agent layer on top of any ERP exposed through MCP. One orchestrator with scoped agents (at most 15 tools each, never a swarm), a hybrid rules+LLM router, and a hard propose/confirm split: the model only calls `preparar_*` tools, the server computes every amount, confirmation tokens and supervisor credentials never reach the model, and every run ends in `render_ui`, `clarify` or `report_error`. Supervisor step-up (credential and reason) travels from the screen to the server, never through the model. Ships with a synthetic ERP with ten area agents (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and a daily close), a terminal demo (`npm run demo`, offline, scripted LLM), a golden eval set (73 phrases) that runs offline with a scripted LLM and can also run against a real model with a spend cap, and security tests. Status: v0.2.0, MIT. Docs are in Spanish.
+An agent that reads your ERP is easy; one you can trust to move money is not. The principles in [ADR-001](docs/adr/ADR-001-principios.md) solve it with mechanisms and tests, not with trust in the model: writes are split into `preparar_*` (prepare) and `confirmar_*` (confirm) and only the person confirms, amounts are set by the server, the model never sees the confirmation token or credential, and every run ends in a final directive. With [ADR-002](docs/adr/ADR-002-un-orquestador.md), coverage of a whole ERP comes from one orchestrator with scoped domain agents, not from a swarm that delegates work among themselves.
 
-## Qué resuelve
+In short: a TypeScript framework to add an agent layer on top of any ERP exposed through MCP. One orchestrator with scoped agents (at most 15 tools each, never a swarm), a hybrid rules+LLM router, and a hard propose/confirm split: the model only calls `preparar_*` tools, the server computes every amount, confirmation tokens and supervisor credentials never reach the model, and every run ends in `render_ui`, `clarify` or `report_error`. Supervisor step-up (credential and reason) travels from the screen to the server, never through the model. It ships with a synthetic ERP with ten area agents (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and a daily close), a terminal demo (`npm run demo`, offline, scripted LLM), a golden eval set (73 phrases) that runs offline with a scripted LLM and can also run against a real model with a spend cap, and security tests. Status: v0.2.0, MIT.
 
-Un agente que lee tu ERP es fácil. Uno en el que podés confiar para que prepare un pedido a un proveedor o un egreso de caja es otra cosa. Este núcleo fija las reglas que lo hacen seguro:
+## What it solves
 
-| Principio | Cómo se cumple |
+An agent that reads your ERP is easy. One you can trust to prepare a supplier order or a cash withdrawal is something else. This core fixes the rules that make it safe:
+
+| Principle | How it is enforced |
 |---|---|
-| El agente propone, la pantalla muestra, la persona confirma | Las escrituras son pares `preparar_*` / `confirmar_*`. Solo el `Confirmador` llama a `confirmar_*`, y solo ante un `ui.action` de la persona. |
-| El servidor pone los montos | El `Compositor` hidrata importes desde la salida de las tools y descarta lo que el modelo escriba en esos campos (`x-source`) o diga con cifras. |
-| El modelo nunca ve el token ni la credencial de confirmación | El token vive en el `ProposalStore`; al modelo le llega una vista sin secretos. La credencial de confirmación va de la pantalla al servidor y no entra en las trazas. |
-| Un orquestador, no un enjambre | Agentes de dominio con ≤15 tools que no se hablan entre sí (ver [ADR-002](docs/adr/ADR-002-un-orquestador.md)). |
-| Router híbrido | Reglas en español primero; si no alcanzan, el modelo clasifica por llamada a función; si nada clasifica, se le pregunta a la persona. |
-| Nunca queda en el aire | Toda corrida termina en `render_ui`, `clarify` o `report_error`, incluso si el modelo cae o se agota el presupuesto. |
+| The agent proposes, the screen shows, the person confirms | Writes are `preparar_*` / `confirmar_*` pairs. Only the `Confirmador` calls `confirmar_*`, and only after a `ui.action` from the person. |
+| The server sets the amounts | The `Compositor` hydrates amounts from the tool output and discards whatever the model writes in those fields (`x-source`) or says with figures. |
+| The model never sees the confirmation token or credential | The token lives in the `ProposalStore`; the model receives a view without secrets. The confirmation credential goes from the screen to the server and does not enter the traces. |
+| One orchestrator, not a swarm | Domain agents with at most 15 tools that do not talk to each other (see [ADR-002](docs/adr/ADR-002-un-orquestador.md)). |
+| Hybrid router | Spanish rules first; if they are not enough, the model classifies through a function call; if nothing classifies, the person is asked. |
+| Never left hanging | Every run ends in `render_ui`, `clarify` or `report_error`, even if the model goes down or the budget runs out. |
 
-Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md).
+The full principles are in [ADR-001](docs/adr/ADR-001-principios.md).
 
-## Dónde encaja en el ciclo agéntico
+The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)).
 
-Ubicado en el ciclo que describen [IBM](https://www.ibm.com/mx-es/think/topics/agentic-ai) y [Google Cloud](https://cloud.google.com/discover/what-is-agentic-ai?hl=es-419), el núcleo cubre percepción, razonamiento, acción y orquestación; la acción llega solo hasta proponer y aprender queda afuera a propósito.
+## Where it fits in the agentic loop
 
-| Etapa | Componentes |
+Placed in the loop described by [IBM](https://www.ibm.com/think/topics/agentic-ai) and [Google Cloud](https://cloud.google.com/discover/what-is-agentic-ai), the core covers perception, reasoning, action and orchestration; action goes only as far as proposing, and learning is left out on purpose.
+
+| Stage | Components |
 |---|---|
-| Percibir | `Router` (reglas en español y, si no alcanzan, clasificación por el modelo), `Permisos` por rol, contexto de sesión que inyecta `Herramientas` |
-| Razonar y planificar | El `AgentRunner` de cada agente de dominio (bucle acotado de 6 pasos), con el plan de dominios que arma el `Router` |
-| Actuar | Lecturas y tools `preparar_*` del agente; el `Compositor` arma la pantalla y la persona confirma. Solo el `Confirmador` llama a `confirmar_*` |
-| Aprender o adaptarse | No hay. `MemoriaIntencion` y `MemoriaSesion` guardan ids, foco y las últimas 5 intenciones para retomar el hilo; no cambian el comportamiento entre sesiones |
-| Orquestar | `Orquestador`: corre los agentes del plan en orden fijo; las trazas (`Trace`) dejan cada paso auditable |
+| Perceive | `Router` (Spanish rules and, if they are not enough, classification by the model), `Permisos` per role, session context injected by `Herramientas` |
+| Reason and plan | Each domain agent's `AgentRunner` (a bounded 6-step loop), with the domain plan built by the `Router` |
+| Act | The agent's reads and `preparar_*` tools; the `Compositor` builds the screen and the person confirms. Only the `Confirmador` calls `confirmar_*` |
+| Learn or adapt | None. `MemoriaIntencion` and `MemoriaSesion` keep ids, focus and the last 5 intents to pick the thread back up; they do not change behavior across sessions |
+| Orchestrate | `Orquestador`: runs the plan's agents in a fixed order; the traces (`Trace`) leave every step auditable |
 
-El núcleo no aprende ni se adapta solo, y es una decisión: en un ERP pesan más la previsibilidad y la auditoría que la autonomía. IBM define la IA agéntica como un sistema que logra un objetivo "bajo poca supervisión"; acá la supervisión es obligatoria en toda escritura.
+The core does not learn or adapt by itself, and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write.
 
-## Arquitectura
+## Architecture
 
 ```mermaid
 flowchart TB
-    P([Persona]) -->|texto| S[Superficie]
+    P([Person]) -->|text| S[Surface]
     S -->|user.input / ui.action| O[Orquestador]
-    O --> R{Router<br/>reglas + LLM}
-    R --> A[Agentes de dominio<br/>ventas, stock, compras, caja, facturación]
-    A -->|tools de lectura y preparar_*| H[Herramientas<br/>inyecta contexto e idempotencia]
-    H -->|MCP| E[(Servidor MCP del ERP<br/>fuente de verdad)]
-    A -->|directiva final| C[Compositor<br/>hidrata montos desde el servidor]
-    C -->|ui.render validado| S
-    S -->|confirmar + token + credencial opcional| F[Confirmador]
+    O --> R{Router<br/>rules + LLM}
+    R --> A[Domain agents<br/>sales, stock, purchases, cash, invoicing]
+    A -->|read tools and preparar_*| H[Herramientas<br/>injects context and idempotency]
+    H -->|MCP| E[(ERP MCP server<br/>source of truth)]
+    A -->|final directive| C[Compositor<br/>hydrates amounts from the server]
+    C -->|validated ui.render| S
+    S -->|confirm + token + optional credential| F[Confirmador]
     F -->|confirmar_*| H
-    PS[(ProposalStore<br/>token solo acá)] --- C
+    PS[(ProposalStore<br/>token lives only here)] --- C
     PS --- F
 ```
 
-El modelo ve únicamente el camino superior. La flecha de confirmación sale de la pantalla, no del modelo.
+The model only sees the upper path. The confirmation arrow comes from the screen, not from the model.
 
-## Agentes por área
+## Agents by area
 
-Cada área (ventas, stock, compras, caja, facturación, cobranzas, pagos a proveedores, tesorería, precios y listas, gestión del día) es un agente con su propia carpeta, su playbook en Markdown y su página con frases de ejemplo que los evals verifican. Ver [docs/agentes](docs/agentes/README.md), que incluye cómo sumar un área.
+Each area (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and price lists, daily operations) is an agent with its own folder, its Markdown playbook and its page with example phrases that the evals verify. See [docs/agentes](docs/agentes/README.md), which includes how to add an area (in Spanish).
 
-## Estructura
+## Structure
 
 ```
 packages/
-  core/          router, AgentRunner, ProposalStore, Compositor, Confirmador, Orquestador, memoria, permisos, trazas
-  llm/           interfaz, ScriptedProvider, presupuesto de gasto, adaptador de ejemplo (variables de entorno)
-  mcp-contract/  tipos, JSON Schema, verificación de conformidad, kit de servidor (token, idempotencia, credencial) y CONTRACT.md
-  mcp-client/    cliente MCP (stdio, HTTP, en memoria) y cliente compuesto
-contracts/genui/ componentes genéricos versionados (JSON Schema)
-examples/erp-sintetico/  ERP determinista (ventas, stock, compras, caja, facturación, cobranzas, pagos a proveedores, tesorería, precios y listas, gestión del día) + reglas del router
-  src/agentes/<área>/    un agente por carpeta: agente.ts y playbook.md (el prompt)
-evals/           73 frases doradas, runner y reporte
-tests/           pruebas de seguridad de punta a punta
-docs/adr/        decisiones de diseño
-docs/agentes/    catálogo de agentes por área, con frases de ejemplo probadas por los evals
+  core/          router, AgentRunner, ProposalStore, Compositor, Confirmador, Orquestador, memory, permissions, traces
+  llm/           interface, ScriptedProvider, spend budget, example adapter (environment variables)
+  mcp-contract/  types, JSON Schema, conformance check, server kit (token, idempotency, credential) and CONTRACT.md
+  mcp-client/    MCP client (stdio, HTTP, in memory) and composite client
+contracts/genui/ versioned generic components (JSON Schema)
+examples/erp-sintetico/  deterministic ERP (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and price lists, daily operations) + router rules
+  src/agentes/<area>/    one agent per folder: agente.ts and playbook.md (the prompt)
+evals/           73 golden phrases, runner and report
+tests/           end-to-end security tests
+docs/adr/        design decisions
+docs/agentes/    catalog of agents by area, with example phrases tested by the evals
 ```
 
 ## Quickstart
 
-Requiere Node 22 o superior.
+Requires Node 22 or higher.
 
 ```bash
 npm install
 npm run check        # typecheck + tests + evals
-npm run demo         # egreso de caja con credencial de supervisor, offline
-npm run eval         # 73 frases con ScriptedProvider, sin red ni claves
-npm run ejemplo:servidor   # el ERP sintético como servidor MCP por stdio
+npm run demo         # cash withdrawal with a supervisor credential, offline
+npm run eval         # 73 phrases with ScriptedProvider, no network or keys
+npm run ejemplo:servidor   # the synthetic ERP as an MCP server over stdio
 ```
 
-Para correr contra un modelo real, copiá `.env.example` a `.env`, completá `LLM_BASE_URL`, `LLM_API_KEY` y `LLM_MODEL` (cualquier endpoint compatible con `/chat/completions`) y ejecutá `npm run eval -- --proveedor=openai`. El proveedor respeta un tope de gasto (`LLM_LIMITE_USD`). No hay claves en el repositorio.
+To run against a real model, copy `.env.example` to `.env`, fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any endpoint compatible with `/chat/completions`) and run `npm run eval -- --proveedor=openai`. The provider respects a spend cap (`LLM_LIMITE_USD`). There are no keys in the repository.
 
-Ejemplo mínimo (en memoria, sin red):
+Minimal example (in memory, no network):
 
 ```ts
 import { ScriptedProvider, llamada } from '@agentic-erp/llm';
@@ -116,29 +122,29 @@ const llm = new ScriptedProvider([
 const d = await crearDespliegue({ llm });
 const sesion = d.orquestador.crearSesion(contextoDe('operador'));
 const sobres = await sesion.texto('registrá un egreso de caja de 85 por limpieza');
-// sobres incluye una ConfirmationCard con el total puesto por el servidor.
-// Nada se escribió todavía: falta que la persona mande ui.action "confirmar".
+// sobres includes a ConfirmationCard with the total set by the server.
+// Nothing has been written yet: the person still has to send ui.action "confirmar".
 ```
 
-## Conectar tu ERP
+## Connect your ERP
 
-1. Exponé tu ERP como servidor MCP que cumpla [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md) y comprobalo con `verificarConformidad(tools)`.
-2. Definí tus agentes con `definirAgente` (prompt en español, ≤15 tools, sin `confirmar_*`).
-3. Escribí las reglas del router para tu vocabulario.
-4. Armá el `Orquestador` como en `examples/erp-sintetico/src/despliegue.ts`.
-5. Sumá evals con tus frases reales.
+1. Expose your ERP as an MCP server that meets [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md) and check it with `verificarConformidad(tools)`.
+2. Define your agents with `definirAgente` (prompt in Spanish, at most 15 tools, no `confirmar_*`).
+3. Write the router rules for your vocabulary.
+4. Assemble the `Orquestador` as in `examples/erp-sintetico/src/despliegue.ts`.
+5. Add evals with your real phrases.
 
-## Modo directo
+## Direct mode
 
-Una superficie que declara el protocolo 1.1 puede mandar `user.input` con `comando: { tool, args }` en vez de texto (un botón, un atajo, o el degradado cuando no hay modelo). El `Orquestador` ejecuta esa tool por `Herramientas` sin pasar por el LLM, con los mismos permisos, el mismo contexto inyectado y la misma idempotencia. `confirmar_*` se rechaza siempre (solo lo hace el `Confirmador` ante la persona) y un `preparar_*` por comando pasa por el camino de siempre: `ProposalStore` y `ConfirmationCard` hidratada, sin ejecutar nada. El resultado de una lectura se muestra con el componente que registre el integrador para esa tool (`componentesPorTool`) o, si no hay, `DetailCard` para un objeto y `DataTable` para una lista.
+A surface that declares protocol 1.1 can send `user.input` with `comando: { tool, args }` instead of text (a button, a shortcut, or the fallback when there is no model). The `Orquestador` runs that tool through `Herramientas` without going through the LLM, with the same permissions, the same injected context and the same idempotency. `confirmar_*` is always rejected (only the `Confirmador` does it, in front of the person) and a `preparar_*` by command goes through the usual path: `ProposalStore` and a hydrated `ConfirmationCard`, executing nothing. The result of a read is shown with the component the integrator registers for that tool (`componentesPorTool`) or, if there is none, `DetailCard` for an object and `DataTable` for a list.
 
 ## Step-up
 
-Una propuesta puede exigir más que el toque de la persona: `motivo` (texto obligatorio), `supervisor` (usuario y credencial de otra persona con rol superior) o `supervisor_y_motivo`. La `ConfirmationCard` declara qué pide (`step_up`), la credencial y el motivo viajan de la pantalla al servidor dentro de `confirmar_*` (`autorizacion`) y la credencial de confirmación no entra al modelo ni a las trazas. `@agentic-erp/mcp-contract` incluye una verificación de credenciales de referencia (scrypt) para el servidor. Ver [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md).
+A proposal can demand more than the person's tap: `motivo` (a required text), `supervisor` (user and credential of another person with a higher role) or `supervisor_y_motivo`. The `ConfirmationCard` declares what it asks for (`step_up`), the credential and the reason travel from the screen to the server inside `confirmar_*` (`autorizacion`) and the confirmation credential does not enter the model or the traces. `@agentic-erp/mcp-contract` includes a reference credential check (scrypt) for the server. See [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md).
 
-## Auditoría
+## Audit
 
-Cada intención deja una traza JSONL (`Trace`): router, agente, tools, propuestas y confirmación, con los secretos redactados. La demo imprime cuántos eventos registró y verifica que ni el token ni la credencial de confirmación aparezcan en ella. Extracto real de una corrida (recortado a 5 de los 10 eventos, sin editar valores):
+Every intent leaves a JSONL trace (`Trace`): router, agent, tools, proposals and confirmation, with secrets redacted. The demo prints how many events it recorded and checks that neither the token nor the confirmation credential appear in it. A real excerpt from a run (trimmed to 5 of the 10 events, values unedited):
 
 ```jsonl
 {"ts":"2026-11-16T15:12:47.805Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"tool_llamada","agente":"caja","tool":"preparar_movimiento_caja","args":{"tipo":"egreso","concepto":"Limpieza","importe":"85"}}
@@ -148,39 +154,39 @@ Cada intención deja una traza JSONL (`Trace`): router, agente, tools, propuesta
 {"ts":"2026-11-16T15:12:47.896Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"confirmacion_aplicada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","idempotente":false}
 ```
 
-Tres trazas completas (camino feliz, credencial incorrecta y reintento) en [`docs/ejemplos/auditoria.md`](docs/ejemplos/auditoria.md); se regeneran con `npm run ejemplo:auditoria`.
+Three complete traces (happy path, wrong credential and retry) are in [`docs/ejemplos/auditoria.md`](docs/ejemplos/auditoria.md); regenerate them with `npm run ejemplo:auditoria`.
 
-## Pruebas
+## Tests
 
-- Pruebas unitarias y de integración por paquete.
-- `tests/seguridad.test.ts`: el modelo nunca recibe token ni credencial de confirmación (ni el nombre del campo), los montos salen del servidor, el modelo no puede confirmar, y el token y la credencial de confirmación no quedan en las trazas.
-- Evals dorados: 73 frases con plan del router, tools usadas y componente esperado; corren offline y son parte de `npm run check`.
+- Unit and integration tests per package.
+- `tests/seguridad.test.ts`: the model never receives the token or the confirmation credential (nor the field name), amounts come from the server, the model cannot confirm, and the token and the confirmation credential do not remain in the traces.
+- Golden evals: 73 phrases with the router plan, tools used and expected component; they run offline and are part of `npm run check`.
 
-## Resultados de evals
+## Eval results
 
-Los evals dorados (73 frases) se corren con `npm run eval` y escriben `evals/reportes/ultimo.md` (ignorado por git).
+The golden evals (73 phrases) run with `npm run eval` and write `evals/reportes/ultimo.md` (ignored by git).
 
-| Modelo | Aciertos del router | Plan correcto | Componente correcto | Costo de la corrida | Fecha |
+| Model | Router hits | Correct plan | Correct component | Run cost | Date |
 |---|---|---|---|---|---|
-| ScriptedProvider (offline, guionado) | 73/73 | 73/73 | 73/73 | USD 0 | 24/11/2026 |
+| ScriptedProvider (offline, scripted) | 73/73 | 73/73 | 73/73 | USD 0 | 24/11/2026 |
 
-Cómo leerla (cada columna cuenta frases sobre 73; el reporte también informa tools correctas y tokens de entrada y salida):
+How to read it (each column counts phrases out of 73; the report also gives correct tools and input and output tokens):
 
-- **Aciertos del router**: el origen de la clasificación (reglas, modelo o sin clasificar) coincide con el esperado.
-- **Plan correcto**: la lista de dominios que arma el router coincide con la esperada, en orden.
-- **Componente correcto**: el componente del último `ui.render` del slot principal coincide con el esperado.
-- **Costo de la corrida**: suma del costo estimado que informa el proveedor en esa corrida, con la tabla de precios configurada. Con el guion offline es USD 0; si el modelo no tiene precio configurado se informa «sin precio» en vez de un valor.
+- **Router hits**: the classification origin (rules, model or unclassified) matches the expected one.
+- **Correct plan**: the list of domains built by the router matches the expected one, in order.
+- **Correct component**: the component of the last `ui.render` in the main slot matches the expected one.
+- **Run cost**: the sum of the estimated cost reported by the provider in that run, using the configured price table. With the offline script it is USD 0; if the model has no configured price, "sin precio" (no price) is reported instead of a value.
 
-Cada columna se mide por separado y no cambia el criterio de acierto total, que además exige tools, sobres válidos y step-up. Con un modelo real el origen del router se informa pero no hace fallar la frase.
+Each column is measured separately and does not change the overall pass criterion, which also requires tools, valid envelopes and step-up. With a real model the router origin is reported but does not fail the phrase.
 
-Las corridas contra modelos reales se agregan con `npm run eval -- --proveedor=openai`; el proveedor respeta el tope de gasto `LLM_LIMITE_USD`.
+Runs against real models are added with `npm run eval -- --proveedor=openai`; the provider respects the spend cap `LLM_LIMITE_USD`.
 
-## Pendiente
+## Pending
 
-- Superficie de referencia (cliente web) para los componentes de `contracts/genui`.
-- Persistencia del `ProposalStore` para despliegues con varias instancias.
-- Más ejemplos de dominio y evals contra modelos reales.
+- A reference surface (web client) for the components in `contracts/genui`.
+- Persistence of the `ProposalStore` for multi-instance deployments.
+- More domain examples and evals against real models.
 
-## Licencia
+## License
 
 [MIT](LICENSE) (c) 2026 Leonardo Alvarez.

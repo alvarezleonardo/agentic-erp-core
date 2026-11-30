@@ -2,7 +2,7 @@
   "name": "agentic-erp-core",
   "version": "0.2.0",
   "private": true,
-  "description": "Framework para agregar una capa agéntica a un ERP: el agente propone y la persona decide.",
+  "description": "TypeScript framework to add an agent layer to an ERP: the agent proposes and the person decides.",
   "license": "MIT",
   "author": {
     "name": "Leonardo Alvarez",
@@ -18,13 +18,16 @@
   },
   "keywords": [
     "agents",
+    "ai-agents",
+    "agentic-ai",
     "mcp",
+    "model-context-protocol",
     "erp",
-    "typescript",
-    "llm",
     "human-in-the-loop",
-    "agentic",
-    "orchestrator"
+    "llm",
+    "typescript",
+    "orchestrator",
+    "guardrails"
   ],
   "type": "module",
   "engines": {

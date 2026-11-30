@@ -2,7 +2,7 @@
   "name": "@agentic-erp/core",
   "version": "0.2.0",
   "type": "module",
-  "description": "Núcleo: router híbrido, AgentRunner, ProposalStore, Compositor, ContractValidator, memoria, permisos y trazas.",
+  "description": "Core: hybrid router, AgentRunner, ProposalStore, Compositor, ContractValidator, memory, permissions and traces.",
   "license": "MIT",
   "author": {
     "name": "Leonardo Alvarez",
@@ -19,12 +19,16 @@
   },
   "keywords": [
     "agents",
+    "ai-agents",
+    "agentic-ai",
     "mcp",
+    "model-context-protocol",
     "erp",
-    "typescript",
-    "llm",
     "human-in-the-loop",
+    "llm",
+    "typescript",
     "orchestrator",
+    "guardrails",
     "router",
     "proposal-store",
     "confirmation"

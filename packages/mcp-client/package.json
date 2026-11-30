@@ -2,7 +2,7 @@
   "name": "@agentic-erp/mcp-client",
   "version": "0.2.0",
   "type": "module",
-  "description": "Cliente MCP compuesto: une varios servidores MCP detrás de un solo puerto ToolClient.",
+  "description": "Composite MCP client: joins several MCP servers behind a single ToolClient port.",
   "license": "MIT",
   "author": {
     "name": "Leonardo Alvarez",
@@ -19,13 +19,17 @@
   },
   "keywords": [
     "agents",
+    "ai-agents",
+    "agentic-ai",
     "mcp",
+    "model-context-protocol",
     "erp",
-    "typescript",
-    "llm",
     "human-in-the-loop",
-    "mcp-client",
-    "model-context-protocol"
+    "llm",
+    "typescript",
+    "orchestrator",
+    "guardrails",
+    "mcp-client"
   ],
   "exports": {
     ".": {

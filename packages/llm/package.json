@@ -2,7 +2,7 @@
   "name": "@agentic-erp/llm",
   "version": "0.2.0",
   "type": "module",
-  "description": "Interfaz LlmProvider, ScriptedProvider para pruebas, presupuesto de gasto y un adaptador de ejemplo.",
+  "description": "LlmProvider interface, ScriptedProvider for tests, spend budget and an example adapter.",
   "license": "MIT",
   "author": {
     "name": "Leonardo Alvarez",
@@ -19,11 +19,16 @@
   },
   "keywords": [
     "agents",
+    "ai-agents",
+    "agentic-ai",
     "mcp",
+    "model-context-protocol",
     "erp",
-    "typescript",
-    "llm",
     "human-in-the-loop",
+    "llm",
+    "typescript",
+    "orchestrator",
+    "guardrails",
     "llm-provider",
     "budget",
     "openai-compatible"
