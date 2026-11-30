@@ -4,6 +4,24 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+### Agregado
+
+- `apps/web`: superficie web de referencia (Next.js 16, build con webpack) para los componentes de `contracts/genui`.
+  - Renderer genérico que valida cada sobre y dibuja los nueve componentes, con la procedencia de cada dato marcada (servidor, propuesta del modelo, escrito por la persona). Catálogo en `/componentes`.
+  - Servidor del modo demo (`/api/sesion`): una sesión por navegador con su ERP sintético, un LLM guionado y la traza en vivo; sin red ni claves. El modo con LLM real existe solo en local, con opt-in explícito, y queda deshabilitado en Vercel.
+  - Aplicación en `/`: chat, mesa de componentes, cinta de auditoría, cuatro recorridos guiados y las garantías verificadas en el servidor por sesión.
+  - Pruebas: 126 unitarias y de componentes en `npm test` y pruebas e2e de Playwright con `npm run e2e`.
+- Listo para Vercel (proyecto con raíz en `apps/web`, sin variables de entorno): `apps/web/vercel.json` y la ubicación de los contratos buscada hacia arriba desde el cwd.
+- Cabeceras de seguridad en todas las rutas: Content-Security-Policy con nonce por pedido (`proxy.ts`, sin `unsafe-eval` en producción), `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`/`frame-ancestors` y `Permissions-Policy`. Un e2e falla ante cualquier violación de CSP durante el recorrido del supervisor.
+- Límite de abuso en memoria: como máximo 20 sesiones nuevas por IP cada 10 minutos (`429` con `Retry-After`), además del tope global de 50 sesiones.
+- Meta tags de la demo (title, description, Open Graph y Twitter card, `robots`) e imagen de vista previa generada por la propia app, sin servicios externos.
+- `docs/demo/web.gif`: grabación del recorrido "egreso de caja que pide supervisor", con su spec de grabación (`apps/web/e2e/grabacion.spec.ts`, solo con `E2E_GRABACION`).
+- CI: job `e2e` que instala Chromium de Playwright, corre `npm run e2e` y sube el reporte como artefacto si falla.
+
+### Cambiado
+
+- README (los dos idiomas): arriba va el GIF de la demo web; el GIF de terminal pasa a la sección "Demo de terminal" / "Terminal demo". Sección nueva "Demo web" / "Web demo" con el límite conocido de las sesiones en memoria, y la superficie de referencia sale de "Pendiente".
+
 ### Documentación
 
 - `README.md` pasa a ser la versión en inglés y el original en español queda en `README.es.md`; los dos se enlazan entre sí al principio.
