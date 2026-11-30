@@ -28,6 +28,9 @@
       "@/*": [
         "./*"
       ],
+      "@evals/*": [
+        "../../evals/*"
+      ],
       "@ejemplo/erp-sintetico": [
         "../../examples/erp-sintetico/src/index.ts"
       ]

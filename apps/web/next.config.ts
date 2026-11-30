@@ -2,6 +2,7 @@ import type { NextConfig } from 'next';
 import { resolve } from 'node:path';
 
 const raiz = resolve(import.meta.dirname, '../..');
+const CONTRATOS = ['../../contracts/**/*', '../../packages/mcp-contract/schema/**/*'];
 
 const config: NextConfig = {
   // No generar AGENTS.md en el workspace.
@@ -10,8 +11,11 @@ const config: NextConfig = {
   transpilePackages: ['@agentic-erp/core', '@agentic-erp/llm', '@agentic-erp/mcp-client', '@agentic-erp/mcp-contract'],
   // Raiz del monorepo para el trazado de archivos del build (incluye contracts/ y el schema del contrato).
   outputFileTracingRoot: raiz,
+  // evals/frases.json se importa (queda dentro del bundle), asi que no hace falta trazarlo.
   outputFileTracingIncludes: {
-    '/api/spike': ['../../contracts/**/*', '../../packages/mcp-contract/schema/**/*'],
+    '/api/sesion': CONTRATOS,
+    '/api/sesion/[id]/mensaje': CONTRATOS,
+    '/api/sesion/[id]/garantias': CONTRATOS,
   },
   // Imports estilo NodeNext (`./x.js` que en disco es `./x.ts`): se usa webpack (--webpack) con extensionAlias.
   // Turbopack solo lo resuelve si el tsconfig es NodeNext, lo que choca con moduleResolution bundler.
