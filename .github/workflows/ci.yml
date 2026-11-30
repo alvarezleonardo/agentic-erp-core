@@ -29,7 +29,8 @@ jobs:
 
   e2e:
     name: e2e
-    runs-on: ubuntu-latest
+    # Playwright 1.58 no instala Chromium en ubuntu-latest (26.04): se fija la última versión que soporta.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
