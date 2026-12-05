@@ -1,5 +1,6 @@
 import { MAX_MOTIVO, claveIdempotencia, confirmarDe, faltanteDeStepUp, pideMotivo, pideSupervisor, stepUpDe, type Autorizacion, type ContextoSesion, type StepUp } from '@agentic-erp/mcp-contract';
 import type { Herramientas } from './Herramientas.js';
+import type { Permisos } from './permisos.js';
 import type { Fuente, ProposalStore } from './ProposalStore.js';
 import type { Trace } from './trace.js';
 import type { Obj } from './util.js';
@@ -25,6 +26,8 @@ export interface OpcionesConfirmador {
   reloj?: () => Date;
   /** Política adicional de step-up del despliegue (además de lo que declara la propuesta); si devuelve true se exige `supervisor` como mínimo. */
   requiereStepUp?: (fuente: Fuente) => boolean;
+  /** Guardrail previo de roles (el servidor vuelve a verificar): si el rol no puede confirmar, no se llama al servidor ni se consume la propuesta. */
+  permisos?: Permisos;
 }
 
 const falla = (codigo: string, mensaje: string, accion_sugerida?: string): ResultadoConfirmacion => ({ ok: false, codigo, mensaje, ...(accion_sugerida ? { accion_sugerida } : {}) });
@@ -54,6 +57,10 @@ export class Confirmador {
     if (!this.store.tokenCoincide(f.id, sol.tokenSuperficie)) {
       t('confirmacion_rechazada', { codigo: 'TOKEN_INVALIDO' });
       return falla('TOKEN_INVALIDO', 'La confirmación no es válida.', 'Pedí la operación de nuevo.');
+    }
+    if (this.o.permisos && !this.o.permisos.puedeConfirmar(f.tool, contexto.rol)) {
+      t('confirmacion_rechazada', { codigo: 'PERMISO_DENEGADO', rol: contexto.rol });
+      return falla('PERMISO_DENEGADO', 'No tenés permiso para confirmar esta operación.', 'Pedile a alguien con permiso que la confirme.');
     }
     const clave = sol.idempotencyKey ?? claveIdempotencia(contexto, f.id);
 
@@ -92,11 +99,18 @@ export class Confirmador {
     if (!token) return falla('PROPUESTA_NO_VIGENTE', 'Esa propuesta ya no está vigente.');
     // La credencial de confirmación no se registra ni como valor (redactar() lo taparía igual); el motivo sí puede quedar en la traza.
     t('confirmacion_enviada', { tool: confirmarDe(f.tool), step_up: nivel, con_autorizacion: Boolean(autorizacion?.pin), ...(autorizacion?.motivo ? { motivo: autorizacion.motivo } : {}) });
-    const r = await this.herramientas.confirmar(
-      confirmarDe(f.tool),
-      { proposal_id: f.id, confirmation_token: token, idempotency_key: clave, ...(autorizacion ? { autorizacion } : {}) },
-      contexto,
-    );
+    let r;
+    try {
+      r = await this.herramientas.confirmar(
+        confirmarDe(f.tool),
+        { proposal_id: f.id, confirmation_token: token, idempotency_key: clave, ...(autorizacion ? { autorizacion } : {}) },
+        contexto,
+      );
+    } catch (e) {
+      // No se sabe si el servidor llegó a aplicar: la propuesta queda abierta y reintentar con la misma clave es seguro.
+      t('confirmacion_sin_respuesta', { tool: confirmarDe(f.tool), mensaje: e instanceof Error ? e.message : String(e) });
+      return falla('CONFIRMACION_SIN_RESPUESTA', 'No pude saber si se aplicó; tocá confirmar de nuevo, no se va a duplicar.', 'Tocá confirmar de nuevo.');
+    }
     if (!r.ok) {
       const codigo = typeof r.datos['codigo'] === 'string' ? r.datos['codigo'] : 'CONFIRMACION_FALLIDA';
       // Un rechazo definitivo del servidor cierra la propuesta; uno corregible (credencial incorrecta) la deja abierta.

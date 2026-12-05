@@ -8,7 +8,7 @@ La idea de fondo: **el agente propone y la persona decide**. El servidor es la a
 
 1. Toda tool recibe `contexto` (objeto requerido) con `{ tenant, usuario, rol, sucursal?, origen? }`. Lo inyecta el orquestador; el modelo no lo ve ni lo fija. El servidor **debe** volver a verificar permisos con ese `contexto`.
 2. Los campos reservados son `contexto`, `idempotency_key` e `id_intencion`. Se ocultan del esquema que ve el modelo.
-3. Éxito: un objeto JSON (en `structuredContent` o como texto JSON). Error: respuesta MCP con `isError: true` y un objeto `{ codigo, mensaje, accion_sugerida? }`. Los códigos con significado fijo son: `PERMISO_DENEGADO`, `PROPUESTA_NO_ENCONTRADA`, `PROPUESTA_EXPIRADA`, `PROPUESTA_YA_CONFIRMADA`, `TOKEN_INVALIDO`, `STEP_UP_REQUERIDO`, `AUTORIZACION_INVALIDA`, `PARAMETRO_INVALIDO`, `NO_ENCONTRADO`. Un servidor puede agregar códigos propios.
+3. Éxito: un objeto JSON (en `structuredContent` o como texto JSON). Error: respuesta MCP con `isError: true` y un objeto `{ codigo, mensaje, accion_sugerida? }`. Los códigos con significado fijo son: `PERMISO_DENEGADO`, `PROPUESTA_NO_ENCONTRADA`, `PROPUESTA_EXPIRADA`, `PROPUESTA_YA_CONFIRMADA`, `TOKEN_INVALIDO`, `STEP_UP_REQUERIDO`, `AUTORIZACION_INVALIDA`, `PARAMETRO_INVALIDO`, `NO_ENCONTRADO`. Un servidor puede agregar códigos propios. El orquestador también genera códigos por su cuenta, sin llegar al servidor: `PARAMETRO_INVALIDO` (los argumentos del modelo no cumplen el esquema de la tool, que se valida antes de llamar), `TOOL_NO_DISPONIBLE` (el transporte lanzó una excepción al llamar una tool) y `CONFIRMACION_SIN_RESPUESTA` (la excepción ocurrió al confirmar: no se sabe si el servidor aplicó el cambio, la propuesta sigue abierta y repetir la confirmación con la misma clave de idempotencia es seguro).
 4. Dinero: `{ monto: "1234.50", moneda: "USD" }`. Siempre un string con dos decimales; el servidor calcula en centavos enteros.
 5. Fechas: `AAAA-MM-DD`; instantes en ISO 8601 UTC.
 6. Convención de nombres: lecturas con prefijo `listar_`, `obtener_`, `consultar_`, `resumen_`, `ranking_`, `serie_`, `detectar_`, `sugerir_` o `consumir_`. Escrituras en pares `preparar_X` / `confirmar_X`.
@@ -33,7 +33,7 @@ Las lecturas devuelven una de tres formas, que los componentes genéricos saben 
 
 - **Tabla** (`SalidaTabla`): `{ titulo?, columnas: [{ id, etiqueta, tipo? }], filas: [{...}], total_filas? }`.
 - **Detalle** (`SalidaDetalle`): `{ titulo, campos: [{ etiqueta, valor }] }`.
-- **Serie** (`SalidaSerie`): `{ titulo?, unidad, puntos: [{ x, y }] }`.
+- **Serie** (`SalidaSerie`): `{ titulo?, unidad?, tipo?: 'linea' | 'barras', x: string[], series: [{ id, etiqueta, valores: string[] }] }`. `x` son las etiquetas del eje horizontal y cada serie trae un valor (string decimal) por cada una.
 
 El orquestador guarda la lectura en el `ProposalStore` y el modelo recibe un `source_id`. Los datos que se muestran salen de esa fuente, no de lo que el modelo escriba.
 
@@ -101,7 +101,9 @@ El orquestador **no expone** `confirmar_*` al modelo. Las llama el `Confirmador`
 
 ## 5. Conformidad
 
-`verificarConformidad(tools)` revisa, sin ejecutar nada: tools de las capacidades declaradas presentes, `contexto` requerido en todas, pares `preparar_`/`confirmar_` completos, la entrada de `confirmar_` con token e idempotencia, y que ningún campo con nombre de secreto (`pin`, `password`, `secret`) aparezca fuera de las tools `confirmar_*` (donde viaja dentro de `autorizacion`, junto con el motivo). Un servidor que no pasa esa verificación no se conecta.
+`verificarConformidad(tools, { capacidades? })` revisa, sin ejecutar nada: tools de las capacidades declaradas presentes, `contexto` requerido en todas, pares `preparar_`/`confirmar_` completos, la entrada de `confirmar_` con token e idempotencia, y que ningún campo con nombre de secreto (`pin`, `password`, `secret`) aparezca fuera de las tools `confirmar_*` (donde viaja dentro de `autorizacion`, junto con el motivo). Los hallazgos son de nivel `error` o `aviso`; solo los `error` hacen fallar la verificación.
+
+`Herramientas.desde(cliente, opciones?)` ejecuta esta verificación al conectar: un servidor que no la pasa no se conecta y `desde` lanza un `Error` que lista los hallazgos de nivel `error` (los `aviso` no bloquean). `opciones.capacidades` se pasa tal cual a `verificarConformidad`; `opciones.verificar: false` saltea la verificación y es solo para pruebas con servidores falsos. El constructor `new Herramientas(tools, cliente)` no verifica nada.
 
 ## 6. Kit de servidor conforme
 

@@ -5,7 +5,7 @@ import { AHORA, CTX, ClienteFalso, agenteDePrueba, nuevaIntencion, nuevoTrace } 
 
 async function armar(llm: ScriptedProvider, o: { permisos?: Permisos; maxPasos?: number; cliente?: ClienteFalso } = {}) {
   const cliente = o.cliente ?? new ClienteFalso();
-  const herramientas = await Herramientas.desde(cliente);
+  const herramientas = await Herramientas.desde(cliente, { capacidades: [] });
   const trace = nuevoTrace();
   const store = new ProposalStore(() => AHORA.getTime());
   const compositor = new Compositor('ses', new ContractValidator(), store, () => AHORA);

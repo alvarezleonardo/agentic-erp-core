@@ -26,7 +26,7 @@ class ClienteConLecturas extends ClienteFalso {
 
 async function armar(o: Partial<OpcionesOrquestador> = {}, cliente = new ClienteConLecturas()) {
   const llm = new ScriptedProvider([]); // si el modo directo llamara al modelo, el guion vacío haría fallar la prueba
-  const herramientas = await Herramientas.desde(cliente);
+  const herramientas = await Herramientas.desde(cliente, { capacidades: [] });
   const agente = agenteDePrueba({ tools: ['leer_tabla', 'leer_error', 'leer_objeto', 'leer_lista', 'preparar_cosa'] });
   const orq = new Orquestador({ router: new Router({ dominios: [{ nombre: 'cosas', descripcion: 'Cosas' }], reglas: [] }), agentes: new RegistroAgentes([agente]), llm, herramientas, trace: nuevoTrace(), reloj: () => AHORA, ...o });
   const sesion = orq.crearSesion(CTX);

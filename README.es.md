@@ -126,7 +126,7 @@ const sobres = await sesion.texto('registrá un egreso de caja de 85 por limpiez
 
 ## Conectar tu ERP
 
-1. Exponé tu ERP como servidor MCP que cumpla [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md) y comprobalo con `verificarConformidad(tools)`.
+1. Exponé tu ERP como servidor MCP que cumpla [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md) y comprobalo con `verificarConformidad(tools)` (`Herramientas.desde` la corre al conectar y rechaza al servidor que no la pasa).
 2. Definí tus agentes con `definirAgente` (prompt en español, ≤15 tools, sin `confirmar_*`).
 3. Escribí las reglas del router para tu vocabulario.
 4. Armá el `Orquestador` como en `examples/erp-sintetico/src/despliegue.ts`.

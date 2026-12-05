@@ -8,7 +8,7 @@ import type { MemoriaIntencion } from './memoria.js';
 import type { Permisos } from './permisos.js';
 import { ProposalStore } from './ProposalStore.js';
 import { resumenResultado, type Trace } from './trace.js';
-import { clonar, type Obj } from './util.js';
+import { clonar, quitarSecretos, type Obj } from './util.js';
 
 /** Códigos que el orquestador mismo le pide a los agentes (el prompt común los nombra). */
 export const CODIGOS_PROPIOS: ReadonlySet<string> = new Set(['AGENTE_SIN_RESOLUCION', 'PERMISO_DENEGADO']);
@@ -214,8 +214,10 @@ export class AgentRunner {
     if (!disponibles.includes(call.name)) return bloqueada('sin_permiso_o_inexistente', `No tenés permiso para usar ${call.name}.`, 'PERMISO_DENEGADO');
 
     t('tool_llamada', { tool: call.name, args: clonar(call.args) });
-    const { resultado, argsLimpios, reservadosDescartados } = await herramientas.invocar(call.name, call.args, contexto, { intentId: intencion.intentId, callId: call.id });
+    const { resultado, argsLimpios, reservadosDescartados, argsInvalidos, excepcion, validacionOmitida } = await herramientas.invocar(call.name, call.args, contexto, { intentId: intencion.intentId, callId: call.id });
     if (reservadosDescartados.length) t('campos_reservados_descartados', { tool: call.name, campos: reservadosDescartados });
+    if (validacionOmitida) t('validacion_args_omitida', { tool: call.name, motivo: validacionOmitida });
+    if (excepcion !== undefined) t('tool_excepcion', { tool: call.name, mensaje: excepcion });
 
     if (!resultado.ok) {
       const codigo = resultado.datos['codigo'];
@@ -223,10 +225,12 @@ export class AgentRunner {
         intencion.codigos.add(codigo);
         const accion = resultado.datos['accion_sugerida'];
         // "Probá con otro período." es para la persona; "Verificá con listar_x." es para el modelo y no se muestra.
-        if (typeof accion === 'string' && accion.trim() && !/\b[a-z]+_[a-z_]+\b/.test(accion)) (intencion.accionesServidor ??= new Map()).set(codigo, accion.trim());
+        // La de PARAMETRO_INVALIDO local también es para el modelo (le dice cómo corregir sus argumentos).
+        if (!argsInvalidos && typeof accion === 'string' && accion.trim() && !/\b[a-z]+_[a-z_]+\b/.test(accion)) (intencion.accionesServidor ??= new Map()).set(codigo, accion.trim());
       }
       t('tool_error', { tool: call.name, resultado: resumenResultado(resultado.datos) });
-      return { callId: call.id, name: call.name, result: resultado.datos };
+      // Un error del servidor puede traer campos con nombre de secreto: se limpian igual que un resultado ok.
+      return { callId: call.id, name: call.name, result: quitarSecretos(resultado.datos) };
     }
 
     const salida: Obj = resultado.datos;

@@ -5,7 +5,7 @@ import { AHORA, CTX, ClienteFalso, nuevoTrace } from './fakes.js';
 
 async function armar(o: { requiereStepUp?: (f: Fuente) => boolean; paso?: number } = {}) {
   const cliente = new ClienteFalso();
-  const herramientas = await Herramientas.desde(cliente);
+  const herramientas = await Herramientas.desde(cliente, { capacidades: [] });
   const store = new ProposalStore(() => AHORA.getTime());
   const trace = nuevoTrace();
   let ahora = AHORA;
