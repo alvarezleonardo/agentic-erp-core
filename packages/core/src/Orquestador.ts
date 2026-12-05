@@ -105,7 +105,7 @@ export class Sesion {
     this.hidratadores = o.hidratadores ? { ...HIDRATADORES_BASE, ...o.hidratadores } : HIDRATADORES_BASE;
     this.compositor = new Compositor(this.sessionId, orq.validador, this.store, reloj, this.hidratadores);
     this.runner = new AgentRunner({ llm: o.llm, herramientas: o.herramientas, trace: orq.trace, ...(o.permisos ? { permisos: o.permisos } : {}), ...(o.maxPasos ? { maxPasos: o.maxPasos } : {}) });
-    this.confirmador = new Confirmador(this.store, o.herramientas, orq.trace, { reloj, ...(o.requiereStepUp ? { requiereStepUp: o.requiereStepUp } : {}) });
+    this.confirmador = new Confirmador(this.store, o.herramientas, orq.trace, { reloj, ...(o.requiereStepUp ? { requiereStepUp: o.requiereStepUp } : {}), ...(o.permisos ? { permisos: o.permisos } : {}) });
   }
 
   /** Punto de entrada único: recibe un mensaje de la superficie (validado contra client-message.schema.json) y devuelve los sobres que emite. */
@@ -190,8 +190,10 @@ export class Sesion {
     if (!herramientas.existe(cmd.tool) || !dueno) return rechazar('COMANDO_DESCONOCIDO', 'Esa operación no existe.');
     if (permisos && !permisos.puede(cmd.tool, this.contexto.rol)) return rechazar('PERMISO_DENEGADO', 'No tenés permiso para esa operación.', 'Pedile el permiso a quien administra el sistema.');
 
-    const { resultado, argsLimpios, reservadosDescartados } = await herramientas.invocar(cmd.tool, cmd.args, this.contexto, { intentId, callId: `cmd_${intentId}` });
+    const { resultado, argsLimpios, reservadosDescartados, excepcion, validacionOmitida } = await herramientas.invocar(cmd.tool, cmd.args, this.contexto, { intentId, callId: `cmd_${intentId}` });
     if (reservadosDescartados.length) t('campos_reservados_descartados', { tool: cmd.tool, campos: reservadosDescartados });
+    if (validacionOmitida) t('validacion_args_omitida', { tool: cmd.tool, motivo: validacionOmitida });
+    if (excepcion !== undefined) t('tool_excepcion', { tool: cmd.tool, mensaje: excepcion });
     const ctxComp: ContextoComposicion = { intentId, traceId, agente: dueno.nombre, componentesPermitidos: [] };
     const cerrar = (sobre: Sobre, esError: boolean, componente: string, fuenteId?: string): Sobre[] => {
       this.ultimaCorrida?.salidas.push({ dominio: dueno.dominio, salida: { sobre, esError, componente, ...(fuenteId ? { fuenteId } : {}), acciones: [] } });
@@ -202,7 +204,7 @@ export class Sesion {
       const codigo = typeof resultado.datos['codigo'] === 'string' ? resultado.datos['codigo'] : 'COMANDO_FALLIDO';
       const accion = typeof resultado.datos['accion_sugerida'] === 'string' ? resultado.datos['accion_sugerida'] : undefined;
       t('tool_error', { tool: cmd.tool, codigo });
-      const sobre = this.compositor.sobreError(ctxError, codigo, typeof resultado.datos['mensaje'] === 'string' ? resultado.datos['mensaje'] : 'No se pudo completar la operación.', accion, false);
+      const sobre = this.compositor.sobreError(ctxError, codigo, typeof resultado.datos['mensaje'] === 'string' ? resultado.datos['mensaje'] : 'No se pudo completar la operación.', accion, excepcion !== undefined);
       return cerrar(sobre, true, 'ErrorNotice');
     }
 

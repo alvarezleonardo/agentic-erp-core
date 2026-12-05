@@ -4,8 +4,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+### Corregido
+
+- Un error devuelto por una tool pasa por `quitarSecretos` antes de llegar al modelo, igual que un resultado correcto: un `confirmation_token` o una credencial en el cuerpo del error ya no se le muestran.
+- Una excepción del transporte MCP ya no se escapa del bucle del agente, del modo directo ni del `Confirmador`. En el bucle el modelo recibe `TOOL_NO_DISPONIBLE` (y el código queda disponible para `report_error`); en modo directo sale un `ErrorNotice` reintentable; al confirmar el resultado es `CONFIRMACION_SIN_RESPUESTA`, la propuesta queda abierta y repetir con la misma clave de idempotencia es seguro. Eventos de traza nuevos: `tool_excepcion` y `confirmacion_sin_respuesta` (sin token ni credencial).
+- `Confirmador` verifica el rol con `Permisos.puedeConfirmar` antes de llamar al servidor (opción `permisos`, que la `Sesion` pasa desde el orquestador): sin permiso devuelve `PERMISO_DENEGADO`, deja la traza `confirmacion_rechazada` y no consume la propuesta. El servidor sigue reverificando.
+
+### Cambiado
+
+- `Herramientas.desde(cliente, opciones?)` exige conformidad con el contrato: si `verificarConformidad` encuentra hallazgos de nivel `error`, lanza un `Error` que los lista. Opciones `capacidades` y `verificar: false` (solo pruebas). Quien use servidores falsos o catálogos parciales tiene que pasar `capacidades` o `verificar: false`.
+- Los argumentos que manda el modelo se validan con ajv contra el esquema que ve el modelo (sin campos reservados) antes de llamar al servidor; si no cumplen, la tool no se llama y el modelo recibe `PARAMETRO_INVALIDO`. Si el esquema del servidor no compila no se bloquea: se saltea esa tool y queda el evento de traza `validacion_args_omitida` una vez. No aplica a `confirmar_*`.
+
 ### Documentación
 
+- `CONTRACT.md`: la sección de conformidad describe lo que hace `Herramientas.desde`; los códigos generados por el orquestador; y `SalidaSerie` se documenta con su forma real (`x` y `series[].valores`, no `puntos`).
 - `README.md` pasa a ser la versión en inglés y el original en español queda en `README.es.md`; los dos se enlazan entre sí al principio.
 - Páginas del patrón proponer/confirmar en español (`docs/patron-proponer-confirmar.md`) y en inglés (`docs/propose-confirm-pattern.md`): el problema, la regla, las garantías que existen en el código, un diagrama de secuencia y un ejemplo mínimo con fragmentos del repositorio. Los dos README las enlazan.
 - `package.json` (raíz y paquetes): `description` en inglés y `keywords` unificadas (`ai-agents`, `agentic-ai`, `mcp`, `model-context-protocol`, `erp`, `human-in-the-loop`, `guardrails`, entre otras) más las propias de cada paquete. Sin cambios de código ni de versión.
