@@ -5,6 +5,7 @@ export * from './ProposalStore.js';
 export * from './Herramientas.js';
 export * from './permisos.js';
 export * from './memoria.js';
+export * from './persistencia.js';
 export * from './agentes.js';
 export * from './Router.js';
 export * from './ContractValidator.js';

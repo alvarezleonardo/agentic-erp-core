@@ -27,6 +27,11 @@ export interface IntencionPrevia {
   foco?: { tipo: string; id: string };
 }
 
+export interface EstadoMemoriaSesion {
+  foco?: { tipo: string; id: string };
+  ultimas: IntencionPrevia[];
+}
+
 /** Memoria corta de la sesión: foco y últimas intenciones (ventana de 5). Sirve para "y a ese proveedor pedile más". */
 export class MemoriaSesion {
   foco: { tipo: string; id: string } | undefined;
@@ -36,6 +41,17 @@ export class MemoriaSesion {
     this.ultimas.push(i);
     if (this.ultimas.length > 5) this.ultimas.shift();
     if (i.foco) this.foco = i.foco;
+  }
+
+  exportar(): EstadoMemoriaSesion {
+    return structuredClone({ ultimas: this.ultimas, ...(this.foco ? { foco: this.foco } : {}) });
+  }
+
+  static restaurar(e: EstadoMemoriaSesion): MemoriaSesion {
+    const m = new MemoriaSesion();
+    m.foco = e.foco ? { ...e.foco } : undefined;
+    m.ultimas.push(...structuredClone(e.ultimas).slice(-5));
+    return m;
   }
 
   texto(): string {

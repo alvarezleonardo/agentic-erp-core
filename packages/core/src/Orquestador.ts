@@ -9,11 +9,12 @@ import { ContractValidator } from './ContractValidator.js';
 import type { Herramientas } from './Herramientas.js';
 import { HIDRATADORES_BASE, type Hidratador } from './hidratacion.js';
 import { MemoriaIntencion, MemoriaSesion } from './memoria.js';
+import { VERSION_ESTADO_SESION, type AlmacenSesiones, type EstadoSesion } from './persistencia.js';
 import type { Permisos } from './permisos.js';
 import { ProposalStore, type Fuente } from './ProposalStore.js';
 import type { PlanRouter, Router } from './Router.js';
 import { Trace } from './trace.js';
-import { esObjeto, nuevoIntentId, nuevoSessionId, nuevoTraceId, type Obj } from './util.js';
+import { clonar, esObjeto, nuevoIntentId, nuevoSessionId, nuevoTraceId, type Obj } from './util.js';
 
 export interface OpcionesOrquestador {
   router: Router;
@@ -44,6 +45,11 @@ export interface OpcionesOrquestador {
    * una lista. Los `preparar_*` siempre se muestran con `ConfirmationCard`.
    */
   componentesPorTool?: Readonly<Record<string, string>>;
+  /**
+   * Si está, cada `Sesion` guarda su foto (`EstadoSesion`) al terminar de procesar un mensaje, y `Orquestador.retomar` la
+   * recupera en otro proceso o instancia. Un fallo al guardar no rompe la respuesta: queda el evento de traza `sesion_no_guardada`.
+   */
+  almacenSesiones?: AlmacenSesiones;
 }
 
 export const CLAVES_IGNORADAS_EN_MEMORIA: readonly string[] = ['id', 'tenant_id'];
@@ -79,13 +85,31 @@ export class Orquestador {
   crearSesion(contexto: ContextoSesion): Sesion {
     return new Sesion(this, contexto);
   }
+
+  /**
+   * Retoma una sesión desde su foto. Se rechaza si la versión es desconocida o si `tenant`/`usuario` no son los de la foto
+   * (el rol sí puede cambiar: lo decide quien autentica). Una aclaración en curso (`pendiente`) no se retoma: la persona vuelve a pedir.
+   */
+  retomarSesion(estado: EstadoSesion, contexto: ContextoSesion): Sesion {
+    if (!esObjeto(estado) || estado.version !== VERSION_ESTADO_SESION) throw new Error(`Versión de foto de sesión desconocida: ${esObjeto(estado) ? String(estado.version) : typeof estado}`);
+    if (estado.tenant !== contexto.tenant || estado.usuario !== contexto.usuario) throw new Error('La foto de la sesión es de otra identidad (tenant o usuario): no se puede retomar');
+    return new Sesion(this, contexto, estado);
+  }
+
+  /** Carga la foto del almacén (`almacenSesiones`) y la retoma; `undefined` si no hay foto de ese `sessionId`. */
+  async retomar(sessionId: string, contexto: ContextoSesion): Promise<Sesion | undefined> {
+    const almacen = this.opciones.almacenSesiones;
+    if (!almacen) throw new Error('retomar necesita la opción almacenSesiones');
+    const estado = await almacen.cargar(sessionId);
+    return estado ? this.retomarSesion(estado, contexto) : undefined;
+  }
 }
 
 export class Sesion {
-  readonly sessionId = nuevoSessionId();
+  readonly sessionId: string;
   readonly store: ProposalStore;
   readonly compositor: Compositor;
-  readonly memoria = new MemoriaSesion();
+  readonly memoria: MemoriaSesion;
   /** Última corrida, para evals y pruebas. */
   ultimaCorrida: CorridaIntencion | undefined;
 
@@ -98,18 +122,60 @@ export class Sesion {
   constructor(
     private readonly orq: Orquestador,
     readonly contexto: ContextoSesion,
+    estado?: EstadoSesion,
   ) {
     const o = orq.opciones;
     const reloj = o.reloj ?? (() => new Date());
-    this.store = new ProposalStore(() => reloj().getTime());
+    this.sessionId = estado?.sessionId ?? nuevoSessionId();
+    this.store = estado ? ProposalStore.restaurar(estado.store, () => reloj().getTime()) : new ProposalStore(() => reloj().getTime());
+    this.memoria = estado ? MemoriaSesion.restaurar(estado.memoria) : new MemoriaSesion();
     this.hidratadores = o.hidratadores ? { ...HIDRATADORES_BASE, ...o.hidratadores } : HIDRATADORES_BASE;
     this.compositor = new Compositor(this.sessionId, orq.validador, this.store, reloj, this.hidratadores);
     this.runner = new AgentRunner({ llm: o.llm, herramientas: o.herramientas, trace: orq.trace, ...(o.permisos ? { permisos: o.permisos } : {}), ...(o.maxPasos ? { maxPasos: o.maxPasos } : {}) });
     this.confirmador = new Confirmador(this.store, o.herramientas, orq.trace, { reloj, ...(o.requiereStepUp ? { requiereStepUp: o.requiereStepUp } : {}), ...(o.permisos ? { permisos: o.permisos } : {}) });
+    if (!estado) return;
+    if (estado.soportados) this.compositor.soportados = clonar(estado.soportados);
+    if (estado.ultimaCorrida) this.ultimaCorrida = { ...estado.ultimaCorrida, texto: '', plan: { plan: [], origen: 'sin_clasificar', entidades: {} }, salidas: [] };
+    if (estado.intencionActual) this.intencionActual = { intentId: estado.intencionActual.intentId, control: new AbortController() };
+  }
+
+  /** Foto serializable de la sesión (ver `EstadoSesion`): sin tokens en claro, sin la aclaración en curso. */
+  exportar(): EstadoSesion {
+    return {
+      version: VERSION_ESTADO_SESION,
+      sessionId: this.sessionId,
+      tenant: this.contexto.tenant,
+      usuario: this.contexto.usuario,
+      guardadoEn: (this.orq.opciones.reloj ?? (() => new Date()))().toISOString(),
+      store: this.store.exportar(),
+      memoria: this.memoria.exportar(),
+      ...(this.compositor.soportados ? { soportados: clonar(this.compositor.soportados) } : {}),
+      ...(this.ultimaCorrida ? { ultimaCorrida: { intentId: this.ultimaCorrida.intentId, traceId: this.ultimaCorrida.traceId } } : {}),
+      ...(this.intencionActual ? { intencionActual: { intentId: this.intencionActual.intentId } } : {}),
+    };
+  }
+
+  /** Guarda la foto en `almacenSesiones`. Nunca lanza: un fallo del almacén no puede tapar la respuesta ni el error original. */
+  private async guardar(): Promise<void> {
+    const almacen = this.orq.opciones.almacenSesiones;
+    if (!almacen) return;
+    try {
+      await almacen.guardar(this.sessionId, this.exportar());
+    } catch (e) {
+      this.orq.trace.registrar(this.ultimaCorrida?.traceId ?? 'tr_sesion', this.ultimaCorrida?.intentId ?? 'int_sesion', 'sesion_no_guardada', { session_id: this.sessionId, mensaje: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   /** Punto de entrada único: recibe un mensaje de la superficie (validado contra client-message.schema.json) y devuelve los sobres que emite. */
   async manejar(msg: unknown): Promise<Sobre[]> {
+    try {
+      return await this.despachar(msg);
+    } finally {
+      await this.guardar();
+    }
+  }
+
+  private async despachar(msg: unknown): Promise<Sobre[]> {
     const v = this.orq.validador.validarMensajeCliente(msg);
     if (!v.ok) {
       const ctx = this.ctxOrquestador('int_invalido', 'tr_invalido');
@@ -123,7 +189,7 @@ export class Sesion {
         return [];
       case 'user.input': {
         const comando = comandoDeMensaje(m);
-        return comando ? this.comando(comando, typeof m['text'] === 'string' ? m['text'] : `[directo] ${comando.tool}`) : this.texto(String(m['text']));
+        return comando ? this.ejecutarComando(comando, typeof m['text'] === 'string' ? m['text'] : `[directo] ${comando.tool}`) : this.ejecutarTexto(String(m['text']));
       }
       case 'ui.dismissed':
         return this.alDescartar(String(m['intent_id']), m['reason'] === 'user');
@@ -132,8 +198,16 @@ export class Sesion {
     }
   }
 
-  /** Atajo de `user.input`. */
+  /** Atajo de `user.input`. Guarda la foto al terminar, igual que `manejar`. */
   async texto(texto: string): Promise<Sobre[]> {
+    try {
+      return await this.ejecutarTexto(texto);
+    } finally {
+      await this.guardar();
+    }
+  }
+
+  private async ejecutarTexto(texto: string): Promise<Sobre[]> {
     // Una intención nueva retira lo anterior: las propuestas abiertas quedan abandonadas.
     if (this.intencionActual) this.store.abandonarIntencion(this.intencionActual.intentId);
     this.pendiente = undefined;
@@ -168,6 +242,14 @@ export class Sesion {
    * guarda la propuesta y muestra su ConfirmationCard como en una corrida normal.
    */
   async comando(cmd: Comando, descripcion: string): Promise<Sobre[]> {
+    try {
+      return await this.ejecutarComando(cmd, descripcion);
+    } finally {
+      await this.guardar();
+    }
+  }
+
+  private async ejecutarComando(cmd: Comando, descripcion: string): Promise<Sobre[]> {
     if (this.intencionActual) this.store.abandonarIntencion(this.intencionActual.intentId);
     this.pendiente = undefined;
     const intentId = nuevoIntentId();

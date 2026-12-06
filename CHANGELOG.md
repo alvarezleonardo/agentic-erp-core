@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+### Agregado
+
+- Persistencia de sesiones: `Sesion.exportar()` devuelve un `EstadoSesion` JSON versionado y `Orquestador.retomarSesion(estado, contexto)` / `Orquestador.retomar(sessionId, contexto)` la retoman en otro proceso conservando el `sessionId`. Se rechaza una foto de otro `tenant` o `usuario` (el rol puede cambiar) y una versión desconocida. No se persiste la aclaración en curso (`pendiente`) ni las salidas de la última corrida.
+- El token de confirmación se guarda solo como hash (`token_sha256`) y la `salida` de la foto no lo lleva. Tras retomar, `ProposalStore.tokenCoincide` compara hashes en tiempo constante y el `Confirmador` usa el token que mandó la superficie; con el token en memoria nada cambia. `ProposalStore.exportar()` / `ProposalStore.restaurar()` y `MemoriaSesion.exportar()` / `MemoriaSesion.restaurar()`.
+- Puerto `AlmacenSesiones` (`guardar`, `cargar`, `borrar`) con `AlmacenSesionesMemoria` y `AlmacenSesionesArchivo` (un JSON por sesión, escritura atómica, permisos 0600, `sessionId` validado; un archivo corrupto lanza un error claro). Opción `almacenSesiones` en `OpcionesOrquestador`: la `Sesion` guarda al terminar cada mensaje (`manejar`, `texto()` y `comando()`), también si el manejo lanzó; un fallo del almacén deja el evento de traza `sesion_no_guardada` y no rompe la respuesta. Ayuda `sinPropuestasVigentes`.
+- `docs/adr/ADR-003-persistencia-de-sesiones.md`.
+
 ### Corregido
 
 - Un error devuelto por una tool pasa por `quitarSecretos` antes de llegar al modelo, igual que un resultado correcto: un `confirmation_token` o una credencial en el cuerpo del error ya no se le muestran.
@@ -17,6 +24,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Documentación
 
+- Los README (inglés y español) suman la sección de persistencia de sesiones y sacan el pendiente de persistencia del `ProposalStore`.
 - `CONTRACT.md`: la sección de conformidad describe lo que hace `Herramientas.desde`; los códigos generados por el orquestador; y `SalidaSerie` se documenta con su forma real (`x` y `series[].valores`, no `puntos`).
 - `README.md` pasa a ser la versión en inglés y el original en español queda en `README.es.md`; los dos se enlazan entre sí al principio.
 - Páginas del patrón proponer/confirmar en español (`docs/patron-proponer-confirmar.md`) y en inglés (`docs/propose-confirm-pattern.md`): el problema, la regla, las garantías que existen en el código, un diagrama de secuencia y un ejemplo mínimo con fragmentos del repositorio. Los dos README las enlazan.

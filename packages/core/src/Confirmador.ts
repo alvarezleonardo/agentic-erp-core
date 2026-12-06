@@ -95,7 +95,8 @@ export class Confirmador {
     }
     const autorizacion = depurarAutorizacion(nivel, sol.autorizacion);
 
-    const token = this.store.tokenDe(f.id);
+    // Una propuesta restaurada de una foto no tiene el token en claro: se usa el de la superficie, ya verificado contra el hash.
+    const token = this.store.tokenDe(f.id) ?? (f.token_sha256 ? sol.tokenSuperficie : undefined);
     if (!token) return falla('PROPUESTA_NO_VIGENTE', 'Esa propuesta ya no está vigente.');
     // La credencial de confirmación no se registra ni como valor (redactar() lo taparía igual); el motivo sí puede quedar en la traza.
     t('confirmacion_enviada', { tool: confirmarDe(f.tool), step_up: nivel, con_autorizacion: Boolean(autorizacion?.pin), ...(autorizacion?.motivo ? { motivo: autorizacion.motivo } : {}) });
