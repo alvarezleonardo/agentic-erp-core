@@ -33,11 +33,13 @@ export class ScriptedProvider implements LlmProvider {
   }
 
   async generate(req: LlmRequest): Promise<LlmResponse> {
-    this.llamadas.push(clonar(req));
+    // La señal de aborto no se clona ni se registra: es del llamador, no parte de lo que vio el modelo.
+    const { senal: _senal, ...sinSenal } = req;
+    this.llamadas.push(clonar(sinSenal));
     const paso = this.guion[this.cursor];
     if (!paso) throw new LlmError(`ScriptedProvider: se agotó el guion en la llamada ${this.cursor + 1} (${req.etiqueta})`);
     this.cursor++;
-    const respuesta = typeof paso === 'function' ? paso(clonar(req), this.cursor - 1) : paso;
+    const respuesta = typeof paso === 'function' ? paso(clonar(sinSenal), this.cursor - 1) : paso;
     return clonar(respuesta);
   }
 

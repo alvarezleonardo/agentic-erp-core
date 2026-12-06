@@ -109,6 +109,18 @@ npm run ejemplo:servidor   # the synthetic ERP as an MCP server over stdio
 
 To run against a real model, copy `.env.example` to `.env`, fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any endpoint compatible with `/chat/completions`) and run `npm run eval -- --proveedor=openai`. The provider respects a spend cap (`LLM_LIMITE_USD`). There are no keys in the repository.
 
+#### Retries and timeouts
+
+| Call | Retried? | Notes |
+|---|---|---|
+| LLM: network error, timeout, HTTP 408, 429, 5xx | Yes | `ProveedorConReintentos`: 3 attempts in total, 500 ms initial wait, factor 2, 8 s cap, jitter. Other 4xx and an exhausted budget are never retried. |
+| LLM: person cancels the run | No | The abort signal reaches the HTTP call (`LLM_CANCELADO`). |
+| Tool read (not `preparar_*` or `confirmar_*`) | Yes | Transport exception or timeout; 2 attempts in total (`intentosLectura`). A server error result (`ok: false`) is not an exception and is not retried. |
+| `preparar_*` | Only if the tool declares `idempotency_key` | The retry sends the same key and `id_intencion` (`intentosPreparar`, default 2). |
+| `confirmar_*` | Never on its own | The person decides; tapping confirm again with the same key is safe. |
+
+Each tool call has a timeout (`timeoutToolMs`, 30 000 ms by default; `0` or `Infinity` disables it), and `ClienteMcp` accepts `timeoutLlamadaMs` for the SDK request. Every retried tool call leaves a `tool_reintento` event in the trace. Compose the budget on the outside so the cap is checked once per logical call: `new ProveedorConPresupuesto(new ProveedorConReintentos(proveedor), uso)`.
+
 Minimal example (in memory, no network):
 
 ```ts

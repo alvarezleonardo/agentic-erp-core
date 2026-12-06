@@ -272,9 +272,10 @@ export class Sesion {
     if (!herramientas.existe(cmd.tool) || !dueno) return rechazar('COMANDO_DESCONOCIDO', 'Esa operación no existe.');
     if (permisos && !permisos.puede(cmd.tool, this.contexto.rol)) return rechazar('PERMISO_DENEGADO', 'No tenés permiso para esa operación.', 'Pedile el permiso a quien administra el sistema.');
 
-    const { resultado, argsLimpios, reservadosDescartados, excepcion, validacionOmitida } = await herramientas.invocar(cmd.tool, cmd.args, this.contexto, { intentId, callId: `cmd_${intentId}` });
+    const { resultado, argsLimpios, reservadosDescartados, excepcion, validacionOmitida, intentos } = await herramientas.invocar(cmd.tool, cmd.args, this.contexto, { intentId, callId: `cmd_${intentId}` });
     if (reservadosDescartados.length) t('campos_reservados_descartados', { tool: cmd.tool, campos: reservadosDescartados });
     if (validacionOmitida) t('validacion_args_omitida', { tool: cmd.tool, motivo: validacionOmitida });
+    if (intentos !== undefined && intentos > 1) t('tool_reintento', { tool: cmd.tool, intentos });
     if (excepcion !== undefined) t('tool_excepcion', { tool: cmd.tool, mensaje: excepcion });
     const ctxComp: ContextoComposicion = { intentId, traceId, agente: dueno.nombre, componentesPermitidos: [] };
     const cerrar = (sobre: Sobre, esError: boolean, componente: string, fuenteId?: string): Sobre[] => {

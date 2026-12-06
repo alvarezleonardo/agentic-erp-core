@@ -65,6 +65,7 @@ Valida, calcula y **guarda** una propuesta del lado del servidor. No tiene efect
 - `step_up` declara qué pide la confirmación además del token (ver «Step-up» más abajo): `none`, `motivo`, `supervisor` o `supervisor_y_motivo`. Sin el campo vale `requiere_step_up`.
 - `requiere_step_up: true` es el campo anterior y equivale a `step_up: "supervisor"`. Un servidor que declara `supervisor` o `supervisor_y_motivo` envía también `requiere_step_up: true` para los orquestadores que solo conocen ese campo; con `motivo` solo no lo envía (un motivo no es la autorización de otra persona).
 - La propuesta vence (`expira_en`). Si el servidor la rechaza como vencida, no se puede revivir: hay que preparar de nuevo.
+- Idempotencia de `preparar_X`: un servidor que declara `idempotency_key` en el esquema de un `preparar_*` permite que el orquestador lo reintente ante una falla del transporte (excepción o tiempo agotado), mandando la misma clave y el mismo `id_intencion`; con la misma clave tiene que devolver la misma propuesta, no crear otra. Sin ese campo el orquestador no reintenta un `preparar_*`. Un `confirmar_*` no se reintenta solo nunca.
 
 ### `confirmar_X`
 

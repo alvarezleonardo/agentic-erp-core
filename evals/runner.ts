@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OpenAiCompatibleProvider, ProveedorConPresupuesto, UsoLlm, type LlmProvider } from '@agentic-erp/llm';
+import { OpenAiCompatibleProvider, ProveedorConPresupuesto, ProveedorConReintentos, UsoLlm, type LlmProvider } from '@agentic-erp/llm';
 import { cargarFrases, correrFrase, desglosar, DIR_EVALS, generarReporte, MedidorUso, textoCosto, type ResultadoFrase } from './lib.js';
 
 /**
@@ -17,7 +17,7 @@ async function main(): Promise<void> {
   let llm: LlmProvider | undefined;
   let medidor: MedidorUso | undefined;
   if (real) {
-    medidor = new MedidorUso(new ProveedorConPresupuesto(OpenAiCompatibleProvider.desdeEntorno(), new UsoLlm({ archivo: '.uso-llm.json' })));
+    medidor = new MedidorUso(new ProveedorConPresupuesto(new ProveedorConReintentos(OpenAiCompatibleProvider.desdeEntorno()), new UsoLlm({ archivo: '.uso-llm.json' })));
     llm = medidor;
   }
 

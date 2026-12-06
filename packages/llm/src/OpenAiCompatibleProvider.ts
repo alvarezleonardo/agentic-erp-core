@@ -44,24 +44,39 @@ export class OpenAiCompatibleProvider implements LlmProvider {
       tools: req.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.parameters } })),
       tool_choice: req.toolMode === 'any' ? 'required' : 'auto',
     };
+    // El timeout propio y la señal de la persona se combinan; si la que cortó fue la de la persona, no es una falla del modelo.
+    const senal = req.senal ? AbortSignal.any([req.senal, AbortSignal.timeout(this.o.timeoutMs ?? 60_000)]) : AbortSignal.timeout(this.o.timeoutMs ?? 60_000);
+    const cancelada = (e: unknown): LlmError => new LlmError('Llamada al modelo cancelada', e, 'LLM_CANCELADO');
     let res: Response;
     try {
       res = await this.fetchImpl(`${this.o.baseUrl}/chat/completions`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${this.o.apiKey}` },
         body: JSON.stringify(cuerpo),
-        signal: AbortSignal.timeout(this.o.timeoutMs ?? 60_000),
+        signal: senal,
       });
     } catch (e) {
-      throw new LlmError('No se pudo contactar al modelo', e, 'LLM_NO_DISPONIBLE');
+      if (req.senal?.aborted) throw cancelada(e);
+      throw new LlmError('No se pudo contactar al modelo', e, 'LLM_NO_DISPONIBLE', { reintentable: true });
     }
-    if (!res.ok) throw new LlmError(`El modelo respondió ${res.status}`, await res.text().catch(() => ''), 'LLM_NO_DISPONIBLE');
-    const json = (await res.json()) as {
+    if (!res.ok) {
+      const detalle = await res.text().catch(() => '');
+      throw new LlmError(`El modelo respondió ${res.status}`, detalle, 'LLM_NO_DISPONIBLE', { reintentable: statusReintentable(res.status), status: res.status });
+    }
+    let json: {
       choices?: { message?: { content?: string | null; tool_calls?: { id: string; function: { name: string; arguments: string } }[] } }[];
       usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
+    try {
+      json = (await res.json()) as typeof json;
+    } catch (e) {
+      if (req.senal?.aborted) throw cancelada(e);
+      // Cuerpo ilegible con status ok: lo típico es una conexión cortada a mitad de la respuesta, que repetir suele arreglar.
+      throw new LlmError('No se pudo leer la respuesta del modelo', e, 'LLM_NO_DISPONIBLE', { reintentable: true, status: res.status });
+    }
     const msg = json.choices?.[0]?.message;
-    if (!msg) throw new LlmError('Respuesta del modelo sin mensaje', json, 'LLM_NO_DISPONIBLE');
+    // JSON válido pero sin mensaje: el endpoint respondió algo bien formado y inútil; repetir da lo mismo, no se reintenta.
+    if (!msg) throw new LlmError('Respuesta del modelo sin mensaje', json, 'LLM_NO_DISPONIBLE', { status: res.status });
     const toolCalls: LlmToolCall[] = (msg.tool_calls ?? []).map((c) => ({ id: c.id, name: c.function.name, args: parsearArgs(c.function.arguments) }));
     const entrada = json.usage?.prompt_tokens ?? 0;
     const salida = json.usage?.completion_tokens ?? 0;
@@ -72,6 +87,9 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     };
   }
 }
+
+/** Reintentable: tiempo agotado del servidor (408), límite de tasa (429) y fallas del servidor (5xx). El resto de los 4xx es un error del pedido o de la clave: repetir no lo arregla. */
+export const statusReintentable = (status: number): boolean => status === 408 || status === 429 || status >= 500;
 
 function parsearArgs(crudo: string): Obj {
   try {
