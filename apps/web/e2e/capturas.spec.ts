@@ -13,8 +13,17 @@ const anchos = [
   { nombre: '390', ancho: 390, alto: 844 },
 ];
 
+/**
+ * Espera a que las animaciones en curso terminen. Solo las que siguen corriendo: en Chromium sin ventana, la promesa
+ * `finished` de una transicion que ya termino puede quedar pendiente si no se dibuja otro cuadro (pasaba a 1440 px,
+ * donde no hay un cambio de pestana que fuerce uno) y colgaba la captura hasta el timeout. Tope de 3 s por las dudas.
+ */
 async function quieta(page: Page): Promise<void> {
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+  await page.evaluate(async () => {
+    await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+    const corriendo = document.getAnimations().filter((a) => a.playState === 'running' || a.pending);
+    await Promise.race([Promise.all(corriendo.map((a) => a.finished.catch(() => undefined))), new Promise((r) => setTimeout(r, 3000))]);
+  });
 }
 
 for (const v of anchos) {

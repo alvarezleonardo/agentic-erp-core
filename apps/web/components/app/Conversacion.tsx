@@ -8,6 +8,7 @@ import type { ContextoRecorrido } from '@/lib/cliente/recorridos';
 import { cn } from '@/lib/utils';
 import { EntradaFrase } from './EntradaFrase';
 import { GuiaRecorrido } from './GuiaRecorrido';
+import { mesaVacia, RECORRIDO_PRINCIPAL, Tesis } from './Tesis';
 
 function EntradaDeTurno({ turno, alSugerir, ocupado }: { turno: Turno; alSugerir: (t: string) => void; ocupado: boolean }) {
   const r = turno.resumen;
@@ -87,7 +88,8 @@ function EntradaDeTurno({ turno, alSugerir, ocupado }: { turno: Turno; alSugerir
   );
 }
 
-export function Conversacion({ estado, controlador, contextoRecorrido }: { estado: EstadoApp; controlador: Controlador; contextoRecorrido: ContextoRecorrido | undefined }) {
+/** `tesisCompacta`: en pantallas angostas la mesa es otra pestana, asi que la tesis tambien se ve aca (version corta, sin la muestra). */
+export function Conversacion({ estado, controlador, contextoRecorrido, tesisCompacta = false }: { estado: EstadoApp; controlador: Controlador; contextoRecorrido: ContextoRecorrido | undefined; tesisCompacta?: boolean }) {
   const sesion = estado.sesion;
   const fin = useRef<HTMLLIElement>(null);
   const activo = sesion?.recorridos.find((r) => r.id === estado.recorrido?.id);
@@ -100,6 +102,9 @@ export function Conversacion({ estado, controlador, contextoRecorrido }: { estad
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="max-h-[62%] shrink-0 space-y-3 overflow-y-auto border-b border-trazo p-3 sm:p-4">
+        {tesisCompacta && mesaVacia(estado) ? (
+          <Tesis compacta recorrido={sesion.recorridos.find((r) => r.id === RECORRIDO_PRINCIPAL)} ocupado={estado.ocupado} alIniciar={(r) => void controlador.iniciarRecorrido(r)} />
+        ) : null}
         {/* Con un recorrido en marcha la lista se pliega: la guia y la conversacion necesitan el lugar. */}
         <details open={!activo} className="group" data-lista-recorridos>
           <summary className="flex cursor-pointer items-baseline justify-between gap-3 py-1">
@@ -114,13 +119,17 @@ export function Conversacion({ estado, controlador, contextoRecorrido }: { estad
               <li key={r.id}>
                 <Button
                   variant="secondary"
-                  className={cn('h-full min-h-12 w-full justify-start text-left whitespace-normal', estado.recorrido?.id === r.id && 'border-papel bg-trazo')}
+                  className={cn('h-full min-h-12 w-full justify-start text-left whitespace-normal', 'hover:bg-carbon-2', estado.recorrido?.id === r.id && 'border-papel bg-carbon-2')}
                   aria-current={estado.recorrido?.id === r.id ? 'true' : undefined}
                   disabled={estado.ocupado}
                   onClick={() => void controlador.iniciarRecorrido(r)}
                   data-recorrido={r.id}
                 >
-                  {r.titulo}
+                  <span className="flex flex-col items-start gap-1">
+                    <span>{r.titulo}</span>
+                    <span className="text-sm font-normal text-tenue">{r.demuestra}</span>
+                    <span className="datos text-xs font-normal text-tenue">rol: {r.rol}</span>
+                  </span>
                 </Button>
               </li>
             ))}

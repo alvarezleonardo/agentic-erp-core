@@ -119,7 +119,7 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
       aria-labelledby={tituloId}
       data-componente="ConfirmationCard"
       data-estado={fase}
-      className="papel gu-entrada mx-auto w-full max-w-2xl rounded-md border border-tinta/40 p-5 sm:p-7"
+      className="papel talonario gu-entrada mx-auto w-full max-w-2xl rounded-md border border-tinta/40 p-5 sm:p-7"
     >
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
         <p className="font-semibold tracking-wider uppercase">Comprobante de propuesta</p>

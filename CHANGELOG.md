@@ -17,6 +17,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Meta tags de la demo (title, description, Open Graph y Twitter card, `robots`) e imagen de vista previa generada por la propia app, sin servicios externos.
 - `docs/demo/web.gif`: grabación del recorrido "egreso de caja que pide supervisor", con su spec de grabación (`apps/web/e2e/grabacion.spec.ts`, solo con `E2E_GRABACION`).
 - CI: job `e2e` que instala Chromium de Playwright, corre `npm run e2e` y sube el reporte como artefacto si falla.
+- `apps/web`: rediseño de la primera pantalla: la mesa vacía muestra la tesis ("El modelo propone. La persona decide.") con un comprobante de muestra anotado, cabecera en una fila con los estados en una franja, recorridos con descripción y rol, y bordes de talonario en el papel.
 
 ### Cambiado
 
