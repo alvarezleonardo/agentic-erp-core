@@ -1,6 +1,6 @@
 {
   "name": "@agentic-erp/mcp-client",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Composite MCP client: joins several MCP servers behind a single ToolClient port.",
   "license": "MIT",
@@ -38,7 +38,7 @@
     }
   },
   "dependencies": {
-    "@agentic-erp/mcp-contract": "0.2.0",
+    "@agentic-erp/mcp-contract": "0.3.0",
     "@modelcontextprotocol/sdk": "1.32.2"
   }
 }
