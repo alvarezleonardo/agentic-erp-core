@@ -15,3 +15,4 @@ export * from './AgentRunner.js';
 export * from './Confirmador.js';
 export * from './comando.js';
 export * from './Orquestador.js';
+export * from './otel.js';

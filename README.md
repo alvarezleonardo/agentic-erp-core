@@ -174,17 +174,44 @@ A proposal can demand more than the person's tap: `motivo` (a required text), `s
 
 ## Audit
 
-Every intent leaves a JSONL trace (`Trace`): router, agent, tools, proposals and confirmation, with secrets redacted. The demo prints how many events it recorded and checks that neither the token nor the confirmation credential appear in it. A real excerpt from a run (trimmed to 5 of the 10 events, values unedited):
+Every intent leaves a JSONL trace (`Trace`): router, agent, tools, proposals and confirmation, with secrets redacted. The demo prints how many events it recorded and checks that neither the token nor the confirmation credential appear in it. An excerpt from a run of `npm run ejemplo:auditoria` (trimmed to 5 of the 11 events; its clocks are fixed, so `duracion_ms` here is not a real timing):
 
 ```jsonl
-{"ts":"2026-11-16T15:12:47.805Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"tool_llamada","agente":"caja","tool":"preparar_movimiento_caja","args":{"tipo":"egreso","concepto":"Limpieza","importe":"85"}}
-{"ts":"2026-11-16T15:12:47.809Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"propuesta_guardada","agente":"caja","tool":"preparar_movimiento_caja","proposal_id":"prop_0001"}
-{"ts":"2026-11-16T15:12:47.819Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"directiva_final","agente":"caja","directiva":"render_ui","componente":"ConfirmationCard","fuente":"prop_0001","valida":true}
-{"ts":"2026-11-16T15:12:47.823Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"confirmacion_enviada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","step_up":"supervisor","con_autorizacion":true}
-{"ts":"2026-11-16T15:12:47.896Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"confirmacion_aplicada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","idempotente":false}
+{"ts":"2026-12-06T12:00:00.005Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"tool_llamada","agente":"caja","tool":"preparar_movimiento_caja","args":{"tipo":"egreso","concepto":"Limpieza","importe":"85"}}
+{"ts":"2026-12-06T12:00:00.006Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"propuesta_guardada","agente":"caja","tool":"preparar_movimiento_caja","proposal_id":"prop_0001","duracion_ms":7}
+{"ts":"2026-12-06T12:00:00.009Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"intencion_fin","resultado":"ok","duracion_ms":63,"llamadas_modelo":2,"entrada_tok":0,"salida_tok":0,"costo_usd":null,"tools":1}
+{"ts":"2026-12-06T12:00:00.010Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"confirmacion_enviada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","step_up":"supervisor","con_autorizacion":true}
+{"ts":"2026-12-06T12:00:00.011Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"confirmacion_aplicada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","idempotente":false,"duracion_ms":7}
 ```
 
 Three complete traces (happy path, wrong credential and retry) are in [`docs/ejemplos/auditoria.md`](docs/ejemplos/auditoria.md); regenerate them with `npm run ejemplo:auditoria`.
+
+### Observability
+
+Events that close an operation carry `duracion_ms` (integer, from an injectable monotonic clock: `ahoraMs` in the `Orquestador` options). `llm_respuesta` and `router` add the model usage when the provider reports it (`modelo`, `entrada_tok`, `salida_tok`, `costo_usd`: an estimate, `null` if there is none). Each intent ends with an `intencion_fin` event that carries the totals.
+
+| Group | Events | What they measure |
+|---|---|---|
+| Intent | `intencion_inicio`, `router`, `intencion_fin`, `aclaracion_resuelta`, `cancelada_por_persona` | `router`: classification time and model usage. `intencion_fin`: `resultado` (`ok`, `error`, `cancelada`, `aclaracion`), `codigo`, `duracion_ms`, `llamadas_modelo`, `entrada_tok`, `salida_tok`, `costo_usd`, `tools` |
+| Model | `llm_respuesta`, `llm_error` | `duracion_ms` of the call and its usage |
+| Tools | `tool_llamada`, `tool_ok`, `tool_error`, `tool_reintento`, `tool_excepcion`, `tool_bloqueada`, `propuesta_guardada`, `validacion_args_omitida`, `campos_reservados_descartados` | `tool_ok`, `tool_error` and `propuesta_guardada`: `duracion_ms` including retries; `tool_reintento`: `intentos` |
+| Agent and UI | `agente_inicio`, `agente_error`, `agente_cancelado`, `directiva_final`, `validacion_fallida`, `campo_descartado`, `codigo_error_inventado` | steps and validations, no timing |
+| Confirmation | `confirmacion_enviada`, `confirmacion_aplicada`, `confirmacion_rechazada`, `confirmacion_idempotente`, `confirmacion_sin_respuesta` | `duracion_ms` of the server call (applied, rejected by the server, no response) |
+| Session | `sesion_no_guardada`, `mensaje_invalido`, `ui_descartada`, `accion_desconocida`, `comando_directo`, `comando_rechazado`, `comando_componente_incompatible` | failures and rejected inputs |
+
+`new Trace({ alRegistrar })` calls a function with each event, already redacted, after storing it (an exception from the subscriber is caught). On top of that, `@agentic-erp/core` includes an OTLP/HTTP exporter with no dependencies: any backend that accepts OTLP works (an OpenTelemetry Collector, or whatever you already run). Attributes follow the OpenTelemetry GenAI semantic conventions (`gen_ai.*`), which are still in development and may change; own attributes use the `agentic_erp.` prefix.
+
+```ts
+import { ExportadorOtlp, Orquestador, Trace } from '@agentic-erp/core';
+
+const exportador = new ExportadorOtlp({ url: 'http://localhost:4318/v1/traces', servicio: 'mi-erp' });
+const trace = new Trace({ alRegistrar: exportador.alRegistrar });
+const orquestador = new Orquestador({ /* ... */ trace });
+// One span per intent, with child spans per model call, tool, router and confirmation.
+await exportador.vaciar(); // before shutting the process down
+```
+
+What does not leave: tool arguments, the person's text (unless you pass `incluirTexto: true`, which adds only the intent text to the root span), the step-up reason, error messages and result values. Only names, ids, codes, counts and durations. A failing collector never breaks the flow: `exportarOtlp` returns `{ ok: false, motivo }`. Confirmation events arrive after `intencion_fin`, so they are exported as a short trace (same `trace_id`, spans with no parent). The core does not read environment variables; if you want to configure the URL that way, do it in your own code.
 
 ## Tests
 
