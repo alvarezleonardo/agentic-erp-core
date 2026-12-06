@@ -170,7 +170,33 @@ interface AlertaGestion {
   por_que: string;
   area: string;
   referencia: string;
+  /** Qué se le recomienda hacer a la persona con esta alerta. Sale de los datos de la alerta; no cambia lo que devuelve `alertas_del_dia`. */
+  acciones?: AccionRecomendada[];
 }
+
+/**
+ * Lo que el servidor recomienda hacer con una alerta: una tool y sus argumentos, ya armados con datos de la alerta (códigos, fechas).
+ * `preparar` deja una propuesta para que la persona la confirme; `ver` es una lectura de detalle. Nunca trae un importe, una cantidad
+ * ni un precio elegidos a mano: lo que se calcula lo calcula el servidor al ejecutar la tool.
+ */
+export interface AccionRecomendada {
+  tipo: 'preparar' | 'ver';
+  /** Verbo exacto del botón: "Preparar el pago", "Preparar la orden de compra", "Preparar el cambio de precio" o "Ver el detalle". */
+  etiqueta: string;
+  tool: string;
+  args: Obj;
+  /** Rol con el que corre la acción. Para `preparar_*` es un rol con permiso (ROLES_POR_ESCRITURA). */
+  rol: string;
+  /** Aclaración corta de lo que hace, sin cifras que no salgan del servidor ("a Tecnoparts Mayorista, por transferencia"). */
+  detalle?: string;
+}
+
+/** Rol con el que corren las acciones de lectura y las preparaciones recomendadas. */
+const ROL_LECTURA_RECOMENDADO = 'lectura';
+const ROL_PREPARACION_RECOMENDADO = 'gerente';
+/** Cantidad que sugiere el servidor para reponer un artículo bajo el mínimo: llegar al doble del mínimo. */
+const cantidadSugerida = (a: Pick<Articulo, 'existencia' | 'minimo'>): number => a.minimo * 2 - a.existencia;
+const ver = (tool: string, args: Obj): AccionRecomendada => ({ tipo: 'ver', etiqueta: 'Ver el detalle', tool, args, rol: ROL_LECTURA_RECOMENDADO });
 
 /** Cómo se llama cada área en la tabla de alertas (la persona sabe a quién pedirle qué). */
 const NOMBRE_AREA: Record<string, string> = { ventas: 'Ventas', caja: 'Caja', tesoreria: 'Tesorería y bancos', pagos: 'Pagos a proveedores', cobranzas: 'Clientes y cobranzas', compras: 'Compras', precios: 'Precios y listas' };
@@ -654,7 +680,7 @@ export class ErpSintetico {
     if (proveedorId !== undefined && !this.datos.proveedores.some((p) => p.id === proveedorId)) throw new ErrorErp('NO_ENCONTRADO', `No existe el proveedor ${String(proveedorId)}.`, 'Listá los proveedores y probá de nuevo.');
     const arts = this.datos.articulos.filter((a) => a.existencia < a.minimo && (proveedorId === undefined || a.proveedor_id === proveedorId));
     const filas = arts.map((a) => {
-      const sugerida = a.minimo * 2 - a.existencia;
+      const sugerida = cantidadSugerida(a);
       return { articulo_id: a.id, nombre: a.nombre, proveedor_id: a.proveedor_id, proveedor: this.nombreProveedor(a.proveedor_id), existencia: a.existencia, minimo: a.minimo, sugerida, costo_estimado: dinero(multiplicar(a.costo, String(sugerida))) };
     });
     const total = sumarCentavos(filas.map((f) => centavosDeDinero(f.costo_estimado)));
@@ -1525,6 +1551,30 @@ export class ErpSintetico {
   }
 
   /**
+   * Una orden de compra recomendada por proveedor (una orden es de un solo proveedor) con los artículos bajo el mínimo que provee,
+   * cada uno con la cantidad que sugiere el servidor. Los que están sin stock van primero.
+   */
+  private accionesDeReposicion(bajo: Articulo[]): AccionRecomendada[] {
+    const porProveedor = new Map<string, Articulo[]>();
+    for (const a of [...bajo].sort((x, y) => Number(y.existencia === 0) - Number(x.existencia === 0))) porProveedor.set(a.proveedor_id, [...(porProveedor.get(a.proveedor_id) ?? []), a]);
+    return [...porProveedor].map(([proveedorId, arts]) => ({
+      tipo: 'preparar' as const,
+      etiqueta: 'Preparar la orden de compra',
+      tool: 'preparar_orden_compra',
+      args: { proveedor_id: proveedorId, items: arts.map((a) => ({ articulo_id: a.id, cantidad: cantidadSugerida(a) })) },
+      rol: ROL_PREPARACION_RECOMENDADO,
+      detalle: `a ${this.nombreProveedor(proveedorId)}, ${arts.length} ${arts.length === 1 ? 'artículo' : 'artículos'}`,
+    }));
+  }
+
+  /** Qué recomienda el servidor hacer con cada alerta del día (por `alerta_id`). Las alertas sin acción no figuran. No cambia ni escribe nada. */
+  accionesRecomendadasDelDia(): Record<string, AccionRecomendada[]> {
+    const out: Record<string, AccionRecomendada[]> = {};
+    for (const a of this.alertasGestion()) if (a.acciones && a.acciones.length > 0) out[a.id] = a.acciones;
+    return out;
+  }
+
+  /**
    * Todo lo que hoy requiere atención, juntando lo que ya calculan las otras áreas (sin recalcularlo: se llama a sus propias funciones).
    * Prioridad alta: faltante de caja o caída de ventas grandes, depósito con diferencia, facturas de proveedor vencidas o que vencen hoy,
    * factura duplicada, cliente excedido del límite, artículo bajo el costo o sin stock. Media: lo que vence en los próximos días,
@@ -1534,50 +1584,50 @@ export class ErpSintetico {
   private alertasGestion(): AlertaGestion[] {
     const out: AlertaGestion[] = [];
     for (const a of this.detectarAnomalias(sumarDias(HOY, -(DIAS_ANOMALIAS_ALERTA - 1)), HOY).anomalias) {
-      out.push({ id: a.id, prioridad: a.severidad, titulo: `${a.titulo} del ${a.fecha ?? ''}`.trim(), por_que: `${a.por_que} Observado ${a.observado}, esperado ${a.esperado}.`, area: a.id.startsWith('anom_caja_') ? 'caja' : 'ventas', referencia: a.fecha ?? a.id });
+      out.push({ id: a.id, prioridad: a.severidad, titulo: `${a.titulo} del ${a.fecha ?? ''}`.trim(), por_que: `${a.por_que} Observado ${a.observado}, esperado ${a.esperado}.`, area: a.id.startsWith('anom_caja_') ? 'caja' : 'ventas', referencia: a.fecha ?? a.id, ...(a.fecha ? { acciones: [a.id.startsWith('anom_caja_') ? ver('estado_caja', { fecha: a.fecha }) : ver('resumen_ventas', { desde: a.fecha, hasta: a.fecha, agrupar_por: 'articulo' })] } : {}) });
     }
     for (const x of this.cruzarDepositos()) {
       const d = x.deposito;
       if (x.estado === 'con_diferencia' && x.credito) {
-        out.push({ id: `alerta_deposito_${d.id}`, prioridad: 'alta', titulo: `Depósito del ${d.fecha} acreditado con diferencia`, por_que: `En caja salió ${fmt(d.importe)} y el banco acreditó ${fmt(x.credito.importe)}: diferencia de ${fmt(x.credito.importe - d.importe)}.`, area: 'tesoreria', referencia: d.id });
+        out.push({ id: `alerta_deposito_${d.id}`, prioridad: 'alta', titulo: `Depósito del ${d.fecha} acreditado con diferencia`, por_que: `En caja salió ${fmt(d.importe)} y el banco acreditó ${fmt(x.credito.importe)}: diferencia de ${fmt(x.credito.importe - d.importe)}.`, area: 'tesoreria', referencia: d.id, acciones: [ver('conciliar_depositos', { desde: d.fecha, hasta: d.fecha })] });
       } else if (x.estado === 'pendiente') {
         const fuera = HOY > sumarDias(d.fecha, VENTANA_ACREDITACION_DIAS);
-        out.push({ id: `alerta_deposito_${d.id}`, prioridad: fuera ? 'media' : 'baja', titulo: `Depósito del ${d.fecha} sin acreditar`, por_que: fuera ? `Salió de caja por ${fmt(d.importe)} y pasaron más de ${VENTANA_ACREDITACION_DIAS} días sin que el banco lo acredite.` : `Salió de caja por ${fmt(d.importe)} y todavía está dentro de los ${VENTANA_ACREDITACION_DIAS} días de acreditación.`, area: 'tesoreria', referencia: d.id });
+        out.push({ id: `alerta_deposito_${d.id}`, prioridad: fuera ? 'media' : 'baja', titulo: `Depósito del ${d.fecha} sin acreditar`, por_que: fuera ? `Salió de caja por ${fmt(d.importe)} y pasaron más de ${VENTANA_ACREDITACION_DIAS} días sin que el banco lo acredite.` : `Salió de caja por ${fmt(d.importe)} y todavía está dentro de los ${VENTANA_ACREDITACION_DIAS} días de acreditación.`, area: 'tesoreria', referencia: d.id, acciones: [ver('conciliar_depositos', { desde: d.fecha, hasta: d.fecha })] });
       }
     }
     const abiertas = this.cuentasAbiertas();
     const vencidas = abiertas.filter((f) => f.vencimiento < HOY);
     if (vencidas.length > 0) {
-      out.push({ id: 'alerta_facturas_proveedor_vencidas', prioridad: 'alta', titulo: `${vencidas.length} ${vencidas.length === 1 ? 'factura de proveedor vencida' : 'facturas de proveedores vencidas'} sin pagar`, por_que: `Suman ${fmt(sumarCentavos(vencidas.map((f) => saldoDeFacturaProveedor(f))))} y la más vieja venció el ${vencidas.map((f) => f.vencimiento).sort()[0]}.`, area: 'pagos', referencia: vencidas.map((f) => f.numero).join(', ') });
+      out.push({ id: 'alerta_facturas_proveedor_vencidas', prioridad: 'alta', titulo: `${vencidas.length} ${vencidas.length === 1 ? 'factura de proveedor vencida' : 'facturas de proveedores vencidas'} sin pagar`, por_que: `Suman ${fmt(sumarCentavos(vencidas.map((f) => saldoDeFacturaProveedor(f))))} y la más vieja venció el ${vencidas.map((f) => f.vencimiento).sort()[0]}.`, area: 'pagos', referencia: vencidas.map((f) => f.numero).join(', '), acciones: [ver('listar_cuentas_a_pagar', { solo_vencidas: true })] });
     }
     for (const f of abiertas.filter((x) => x.vencimiento >= HOY && x.vencimiento <= sumarDias(HOY, DIAS_VENCIMIENTO_ALERTA))) {
       const dias = diasEntre(HOY, f.vencimiento) - 1;
-      out.push({ id: `alerta_vencimiento_${f.id}`, prioridad: dias === 0 ? 'alta' : 'media', titulo: `${dias === 0 ? 'Vence hoy' : `Vence el ${f.vencimiento}`} la factura ${f.numero} de ${this.nombreProveedor(f.proveedor_id)}`, por_que: `Saldo de ${fmt(saldoDeFacturaProveedor(f))}; ${dias === 0 ? 'vence hoy' : `vence en ${dias} ${dias === 1 ? 'día' : 'días'}`}.`, area: 'pagos', referencia: f.numero });
+      out.push({ id: `alerta_vencimiento_${f.id}`, prioridad: dias === 0 ? 'alta' : 'media', titulo: `${dias === 0 ? 'Vence hoy' : `Vence el ${f.vencimiento}`} la factura ${f.numero} de ${this.nombreProveedor(f.proveedor_id)}`, por_que: `Saldo de ${fmt(saldoDeFacturaProveedor(f))}; ${dias === 0 ? 'vence hoy' : `vence en ${dias} ${dias === 1 ? 'día' : 'días'}`}.`, area: 'pagos', referencia: f.numero, acciones: [{ tipo: 'preparar', etiqueta: 'Preparar el pago', tool: 'preparar_pago_proveedor', args: { proveedor_id: f.proveedor_id, facturas: [f.numero], medio: 'transferencia' }, rol: ROL_PREPARACION_RECOMENDADO, detalle: `a ${this.nombreProveedor(f.proveedor_id)}, por transferencia` }] });
     }
     for (const f of abiertas) {
       const otras = this.duplicadasDe(f);
       if (otras.length > 0 && otras.every((o) => f.id < o.id)) {
-        out.push({ id: `alerta_duplicada_${f.id}`, prioridad: 'alta', titulo: `Posible factura duplicada ${f.numero} de ${this.nombreProveedor(f.proveedor_id)}`, por_que: `Hay otra factura abierta del mismo proveedor con el mismo número e importe (${fmt(f.importe)}): casi seguro una carga doble.`, area: 'pagos', referencia: [f, ...otras].map((x) => x.id).join(' y ') });
+        out.push({ id: `alerta_duplicada_${f.id}`, prioridad: 'alta', titulo: `Posible factura duplicada ${f.numero} de ${this.nombreProveedor(f.proveedor_id)}`, por_que: `Hay otra factura abierta del mismo proveedor con el mismo número e importe (${fmt(f.importe)}): casi seguro una carga doble.`, area: 'pagos', referencia: [f, ...otras].map((x) => x.id).join(' y '), acciones: [ver('estado_cuenta_proveedor', { proveedor_id: f.proveedor_id })] });
       }
     }
     for (const c of this.datos.clientes.filter((x) => this.estadoCliente(x) === 'limite_excedido')) {
       const saldo = this.saldoCliente(c.id);
-      out.push({ id: `alerta_limite_${c.id}`, prioridad: 'alta', titulo: `${c.nombre} excedió su límite de crédito`, por_que: `Debe ${fmt(saldo)} y su límite es ${fmt(c.limite_credito)}: lo excede en ${fmt(saldo - c.limite_credito)}.`, area: 'cobranzas', referencia: c.id });
+      out.push({ id: `alerta_limite_${c.id}`, prioridad: 'alta', titulo: `${c.nombre} excedió su límite de crédito`, por_que: `Debe ${fmt(saldo)} y su límite es ${fmt(c.limite_credito)}: lo excede en ${fmt(saldo - c.limite_credito)}.`, area: 'cobranzas', referencia: c.id, acciones: [ver('estado_cuenta_cliente', { cliente_id: c.id })] });
     }
     for (const f of this.listarDeudores({ antiguedad_minima: DIAS_DEUDA_CLIENTE_ALERTA }).filas) {
       const saldo = f['saldo_vencido'] as Dinero;
-      out.push({ id: `alerta_deuda_${String(f['cliente_id'])}`, prioridad: 'media', titulo: `${String(f['cliente'])} tiene deuda vencida de más de ${DIAS_DEUDA_CLIENTE_ALERTA} días`, por_que: `${saldo.monto} ${saldo.moneda} vencidos de más de ${DIAS_DEUDA_CLIENTE_ALERTA} días desde la emisión; la factura más vieja tiene ${String(f['antiguedad_maxima'])} días.`, area: 'cobranzas', referencia: String(f['cliente_id']) });
+      out.push({ id: `alerta_deuda_${String(f['cliente_id'])}`, prioridad: 'media', titulo: `${String(f['cliente'])} tiene deuda vencida de más de ${DIAS_DEUDA_CLIENTE_ALERTA} días`, por_que: `${saldo.monto} ${saldo.moneda} vencidos de más de ${DIAS_DEUDA_CLIENTE_ALERTA} días desde la emisión; la factura más vieja tiene ${String(f['antiguedad_maxima'])} días.`, area: 'cobranzas', referencia: String(f['cliente_id']), acciones: [ver('estado_cuenta_cliente', { cliente_id: String(f['cliente_id']) })] });
     }
     const bajo = this.datos.articulos.filter((a) => a.existencia < a.minimo);
     if (bajo.length > 0) {
       const sinStock = bajo.filter((a) => a.existencia === 0).length;
-      out.push({ id: 'alerta_stock_bajo_minimo', prioridad: sinStock > 0 ? 'alta' : 'media', titulo: `${bajo.length} ${bajo.length === 1 ? 'artículo bajo el mínimo' : 'artículos bajo el mínimo'}${sinStock > 0 ? `, ${sinStock} sin stock` : ''}`, por_que: 'La existencia es menor al mínimo configurado de cada artículo; conviene reponer.', area: 'compras', referencia: bajo.map((a) => a.id).join(', ') });
+      out.push({ id: 'alerta_stock_bajo_minimo', prioridad: sinStock > 0 ? 'alta' : 'media', titulo: `${bajo.length} ${bajo.length === 1 ? 'artículo bajo el mínimo' : 'artículos bajo el mínimo'}${sinStock > 0 ? `, ${sinStock} sin stock` : ''}`, por_que: 'La existencia es menor al mínimo configurado de cada artículo; conviene reponer.', area: 'compras', referencia: bajo.map((a) => a.id).join(', '), acciones: this.accionesDeReposicion(bajo) });
     }
     for (const f of this.articulosMargenBajo({}).filas) {
       const precio = f['precio'] as Dinero;
       const costo = f['costo'] as Dinero;
       const bajoCosto = f['estado'] === 'bajo_costo';
-      out.push({ id: `alerta_margen_${String(f['articulo_id'])}_${String(f['lista'])}`, prioridad: bajoCosto ? 'alta' : 'media', titulo: `${String(f['nombre'])} en ${String(f['lista'])}: ${bajoCosto ? 'precio bajo el costo' : 'margen bajo'}`, por_que: bajoCosto ? `El precio de ${precio.monto} ${precio.moneda} es menor que el costo de ${costo.monto} ${costo.moneda}.` : `El margen de ${String(f['margen_pct'])} % está por debajo del mínimo de ${textoPct(this.margenMinimoBp)} %.`, area: 'precios', referencia: String(f['articulo_id']) });
+      out.push({ id: `alerta_margen_${String(f['articulo_id'])}_${String(f['lista'])}`, prioridad: bajoCosto ? 'alta' : 'media', titulo: `${String(f['nombre'])} en ${String(f['lista'])}: ${bajoCosto ? 'precio bajo el costo' : 'margen bajo'}`, por_que: bajoCosto ? `El precio de ${precio.monto} ${precio.moneda} es menor que el costo de ${costo.monto} ${costo.moneda}.` : `El margen de ${String(f['margen_pct'])} % está por debajo del mínimo de ${textoPct(this.margenMinimoBp)} %.`, area: 'precios', referencia: String(f['articulo_id']), acciones: [{ tipo: 'preparar', etiqueta: 'Preparar el cambio de precio', tool: 'preparar_cambio_precio', args: { lista: String(f['lista']), modo: 'margen', valor: textoPct(this.margenMinimoBp), articulo_ids: [String(f['articulo_id'])] }, rol: ROL_PREPARACION_RECOMENDADO, detalle: `en ${String(f['lista'])}, al margen mínimo de ${textoPct(this.margenMinimoBp)} %` }] });
     }
     return out.sort((x, y) => ORDEN_PRIORIDAD[x.prioridad] - ORDEN_PRIORIDAD[y.prioridad]);
   }
