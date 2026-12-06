@@ -36,7 +36,7 @@ An agent that reads your ERP is easy. One you can trust to prepare a supplier or
 | Hybrid router | Spanish rules first; if they are not enough, the model classifies through a function call; if nothing classifies, the person is asked. |
 | Never left hanging | Every run ends in `render_ui`, `clarify` or `report_error`, even if the model goes down or the budget runs out. |
 
-The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md).
+The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). MCP elicitation for the step-up reason (experimental; the client opts in with `alPedirDatos` in `ClienteMcp`) is in [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md).
 
 The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)).
 

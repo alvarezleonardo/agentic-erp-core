@@ -2036,7 +2036,12 @@ export class ErpSintetico {
 
   // ------------------------------------------------------------------ escrituras: confirmar
 
-  async confirmar(tool: 'ajuste_stock' | 'orden_compra' | 'movimiento_caja' | 'nota_credito' | 'cobranza' | 'pago_proveedor' | 'transferencia_interna' | 'cambio_precio', a: Obj, ctx: ContextoSesion): Promise<ConfirmarSalida> {
+  /**
+   * `pedirMotivo` es opcional: si la propuesta pide motivo y no vino en `autorizacion`, se lo pide a la persona por
+   * otra vía (en el servidor MCP, elicitation). Se llama recién en el paso de step-up, después del token, la
+   * idempotencia y el vencimiento, y solo si el supervisor ya se verificó. Devuelve el texto o `undefined` si no hay.
+   */
+  async confirmar(tool: 'ajuste_stock' | 'orden_compra' | 'movimiento_caja' | 'nota_credito' | 'cobranza' | 'pago_proveedor' | 'transferencia_interna' | 'cambio_precio', a: Obj, ctx: ContextoSesion, pedirMotivo?: (tool: string) => Promise<string | undefined>): Promise<ConfirmarSalida> {
     this.exigirRol(`preparar_${tool}`, ctx);
     const p = typeof a['proposal_id'] === 'string' ? this.propuestas.get(a['proposal_id']) : undefined;
     if (!p || p.efecto.tipo !== tool) throw new ErrorErp('PROPUESTA_NO_ENCONTRADA', 'No existe esa propuesta.');
@@ -2065,7 +2070,12 @@ export class ErpSintetico {
         autorizo = au['usuario'];
       }
       if (pideMotivo(p.stepUp)) {
-        const texto = typeof au?.['motivo'] === 'string' ? au['motivo'].trim() : '';
+        let texto = typeof au?.['motivo'] === 'string' ? au['motivo'].trim() : '';
+        if (!texto && pedirMotivo) {
+          texto = ((await pedirMotivo(tool)) ?? '').trim();
+          // Mientras esperaba a la persona, otra llamada pudo confirmar la misma propuesta.
+          if (this.propuestas.get(p.id)?.estado === 'confirmada') throw new ErrorErp('PROPUESTA_YA_CONFIRMADA', 'Esa propuesta ya se confirmó.');
+        }
         if (!texto) throw new ErrorErp('STEP_UP_REQUERIDO', 'Esta operación necesita que indiques el motivo.', 'Escribí el motivo.');
         if (texto.length < 3 || texto.length > MAX_MOTIVO) throw new ErrorErp('PARAMETRO_INVALIDO', `El motivo debe tener entre 3 y ${MAX_MOTIVO} caracteres.`, 'Escribí el motivo de nuevo.');
         motivo = texto;

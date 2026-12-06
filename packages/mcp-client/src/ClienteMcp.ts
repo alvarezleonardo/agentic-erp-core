@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { esObjeto, type ContextoSesion, type Obj, type ResultadoTool, type ToolClient, type ToolMcp } from '@agentic-erp/mcp-contract';
@@ -14,6 +15,14 @@ export interface ServidorConectable {
 export interface OpcionesClienteMcp {
   /** Tiempo máximo de cada `callTool` en ms (el SDK lanza `McpError` `RequestTimeout`). Sin valor rige el del SDK (60 000). */
   timeoutLlamadaMs?: number;
+  /**
+   * EXPERIMENTAL. Atiende los pedidos de datos del servidor (`elicitation/create`, modo formulario). Solo si se pasa, el
+   * cliente declara la capacidad `elicitation`; sin ella el cliente es el de siempre. Recibe el mensaje y el esquema, nunca
+   * se registra lo que conteste la persona. Un pedido en modo URL se rechaza (`decline`); si la función lanza, se responde
+   * `cancel`. Corre dentro de la llamada a la tool abierta: `timeoutLlamadaMs` (y el `timeoutToolMs` de las `Herramientas`)
+   * tienen que dar tiempo a que la persona conteste.
+   */
+  alPedirDatos?: (pedido: { mensaje: string; esquema: Obj }) => Promise<{ accion: 'accept' | 'decline' | 'cancel'; contenido?: Obj }>;
 }
 
 /**
@@ -29,7 +38,20 @@ export class ClienteMcp implements ToolClient {
   ) {}
 
   static async conectar(transport: Transport, nombre = 'agentic-erp', opciones: OpcionesClienteMcp = {}): Promise<ClienteMcp> {
-    const client = new Client({ name: nombre, version: '0.1.0' }, { capabilities: {} });
+    const alPedirDatos = opciones.alPedirDatos;
+    const client = new Client({ name: nombre, version: '0.1.0' }, { capabilities: alPedirDatos ? { elicitation: { form: {} } } : {} });
+    if (alPedirDatos) {
+      client.setRequestHandler(ElicitRequestSchema, async (req) => {
+        const p = req.params;
+        if (p.mode === 'url') return { action: 'decline' as const };
+        try {
+          const r = await alPedirDatos({ mensaje: p.message, esquema: p.requestedSchema as Obj });
+          return r.accion === 'accept' ? { action: 'accept' as const, ...(r.contenido ? { content: r.contenido as Record<string, string | number | boolean | string[]> } : {}) } : { action: r.accion };
+        } catch {
+          return { action: 'cancel' as const };
+        }
+      });
+    }
     await client.connect(transport);
     return new ClienteMcp(client, opciones);
   }
