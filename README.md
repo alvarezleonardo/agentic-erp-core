@@ -36,7 +36,7 @@ An agent that reads your ERP is easy. One you can trust to prepare a supplier or
 | Hybrid router | Spanish rules first; if they are not enough, the model classifies through a function call; if nothing classifies, the person is asked. |
 | Never left hanging | Every run ends in `render_ui`, `clarify` or `report_error`, even if the model goes down or the budget runs out. |
 
-The full principles are in [ADR-001](docs/adr/ADR-001-principios.md).
+The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md).
 
 The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)).
 
@@ -134,6 +134,24 @@ const sobres = await sesion.texto('registrá un egreso de caja de 85 por limpiez
 4. Assemble the `Orquestador` as in `examples/erp-sintetico/src/despliegue.ts`.
 5. Add evals with your real phrases.
 
+## Session persistence
+
+With `almacenSesiones`, each `Sesion` saves a JSON snapshot after every message, and another process or instance can resume it. The snapshot keeps the confirmation token only as a SHA-256 hash: whoever reads the store gets no usable token, and the person confirms with the token the screen already received. Identity (`tenant`, `usuario`) must match when resuming; the role may change. A clarification in progress is not saved: the person asks again. See [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md).
+
+```ts
+const almacen = new AlmacenSesionesArchivo('./sesiones'); // single node; implement AlmacenSesiones over your DB or cache for several instances
+const orq = new Orquestador({ router, agentes, llm, herramientas, almacenSesiones: almacen });
+
+const sesion = orq.crearSesion(contexto);
+await sesion.texto('registrá un egreso de caja de 85 por limpieza'); // the snapshot is saved here
+
+// later, in another process:
+const retomada = await orq.retomar(sesionId, contexto); // undefined if there is no snapshot
+await retomada?.manejar(accionConfirmar); // confirms with the token sent by the screen
+```
+
+Cleaning old or expired snapshots is up to the adapter (`sinPropuestasVigentes` helps).
+
 ## Direct mode
 
 A surface that declares protocol 1.1 can send `user.input` with `comando: { tool, args }` instead of text (a button, a shortcut, or the fallback when there is no model). The `Orquestador` runs that tool through `Herramientas` without going through the LLM, with the same permissions, the same injected context and the same idempotency. `confirmar_*` is always rejected (only the `Confirmador` does it, in front of the person) and a `preparar_*` by command goes through the usual path: `ProposalStore` and a hydrated `ConfirmationCard`, executing nothing. The result of a read is shown with the component the integrator registers for that tool (`componentesPorTool`) or, if there is none, `DetailCard` for an object and `DataTable` for a list.
@@ -184,7 +202,6 @@ Runs against real models are added with `npm run eval -- --proveedor=openai`; th
 ## Pending
 
 - A reference surface (web client) for the components in `contracts/genui`.
-- Persistence of the `ProposalStore` for multi-instance deployments.
 - More domain examples and evals against real models.
 
 ## License

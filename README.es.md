@@ -34,7 +34,7 @@ Un agente que lee tu ERP es fácil. Uno en el que podés confiar para que prepar
 | Router híbrido | Reglas en español primero; si no alcanzan, el modelo clasifica por llamada a función; si nada clasifica, se le pregunta a la persona. |
 | Nunca queda en el aire | Toda corrida termina en `render_ui`, `clarify` o `report_error`, incluso si el modelo cae o se agota el presupuesto. |
 
-Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md).
+Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md).
 
 El patrón explicado de punta a punta, con diagrama y código real: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md) (también en inglés: [Propose/confirm pattern](docs/propose-confirm-pattern.md)).
 
@@ -132,6 +132,24 @@ const sobres = await sesion.texto('registrá un egreso de caja de 85 por limpiez
 4. Armá el `Orquestador` como en `examples/erp-sintetico/src/despliegue.ts`.
 5. Sumá evals con tus frases reales.
 
+## Persistencia de sesiones
+
+Con `almacenSesiones`, cada `Sesion` guarda una foto JSON después de cada mensaje y otro proceso o instancia puede retomarla. La foto guarda el token de confirmación solo como hash SHA-256: quien lea el almacén no obtiene un token utilizable, y la persona confirma con el token que la pantalla ya recibió. Al retomar tiene que coincidir la identidad (`tenant`, `usuario`); el rol puede cambiar. Una aclaración en curso no se guarda: la persona vuelve a pedir. Ver [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md).
+
+```ts
+const almacen = new AlmacenSesionesArchivo('./sesiones'); // un solo nodo; con varias instancias, implementá AlmacenSesiones sobre tu base o caché
+const orq = new Orquestador({ router, agentes, llm, herramientas, almacenSesiones: almacen });
+
+const sesion = orq.crearSesion(contexto);
+await sesion.texto('registrá un egreso de caja de 85 por limpieza'); // acá se guarda la foto
+
+// más tarde, en otro proceso:
+const retomada = await orq.retomar(sesionId, contexto); // undefined si no hay foto
+await retomada?.manejar(accionConfirmar); // confirma con el token que mandó la pantalla
+```
+
+La limpieza de fotos viejas o vencidas es del adaptador (ayuda `sinPropuestasVigentes`).
+
 ## Modo directo
 
 Una superficie que declara el protocolo 1.1 puede mandar `user.input` con `comando: { tool, args }` en vez de texto (un botón, un atajo, o el degradado cuando no hay modelo). El `Orquestador` ejecuta esa tool por `Herramientas` sin pasar por el LLM, con los mismos permisos, el mismo contexto inyectado y la misma idempotencia. `confirmar_*` se rechaza siempre (solo lo hace el `Confirmador` ante la persona) y un `preparar_*` por comando pasa por el camino de siempre: `ProposalStore` y `ConfirmationCard` hidratada, sin ejecutar nada. El resultado de una lectura se muestra con el componente que registre el integrador para esa tool (`componentesPorTool`) o, si no hay, `DetailCard` para un objeto y `DataTable` para una lista.
@@ -182,7 +200,6 @@ Las corridas contra modelos reales se agregan con `npm run eval -- --proveedor=o
 ## Pendiente
 
 - Superficie de referencia (cliente web) para los componentes de `contracts/genui`.
-- Persistencia del `ProposalStore` para despliegues con varias instancias.
 - Más ejemplos de dominio y evals contra modelos reales.
 
 ## Licencia

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { tokenCoincide } from '@agentic-erp/mcp-contract';
 import { clonar, esObjeto, quitarSecretos, type Obj } from './util.js';
 
@@ -18,7 +19,17 @@ export interface Fuente {
   estado: EstadoFuente;
   creadaEn: number;
   confirmadaCon?: { idempotencyKey: string; resultado: Obj };
+  /** Solo en propuestas restauradas de una foto: hash (hex) del token, que ya no está en `salida`. */
+  token_sha256?: string;
 }
+
+/** Foto serializable del almacén. El token de cada propuesta se reemplaza por su hash. */
+export interface EstadoProposalStore {
+  fuentes: Fuente[];
+  contador: number;
+}
+
+const sha256Hex = (texto: string): string => createHash('sha256').update(texto).digest('hex');
 
 const TTL_LIMPIEZA_MS = 15 * 60_000;
 
@@ -32,6 +43,30 @@ export class ProposalStore {
   private contador = 0;
 
   constructor(private readonly reloj: () => number = Date.now) {}
+
+  /**
+   * Foto JSON del almacén. Las propuestas salen con `token_sha256` y sin `confirmation_token`: quien lea la foto
+   * no obtiene un token utilizable. Si la propuesta ya venía restaurada conserva su hash.
+   */
+  exportar(): EstadoProposalStore {
+    const fuentes = [...this.fuentes.values()].map((f): Fuente => {
+      const c = clonar(f);
+      const token = c.salida['confirmation_token'];
+      if (typeof token === 'string') c.token_sha256 = sha256Hex(token);
+      delete c.salida['confirmation_token'];
+      return c;
+    });
+    return { fuentes, contador: this.contador };
+  }
+
+  /** Arma un almacén desde una foto. Las propuestas quedan sin token en claro: se confirman con el que mande la superficie. */
+  static restaurar(estado: EstadoProposalStore, reloj: () => number = Date.now): ProposalStore {
+    if (!estado || !Array.isArray(estado.fuentes) || typeof estado.contador !== 'number') throw new Error('Foto de ProposalStore inválida');
+    const s = new ProposalStore(reloj);
+    for (const f of estado.fuentes) s.fuentes.set(f.id, clonar(f));
+    s.contador = estado.contador;
+    return s;
+  }
 
   /** Guarda una propuesta (salida de preparar_*). Marca como reemplazada la anterior abierta de la misma intención y tool. */
   guardarPropuesta(tool: string, args: Obj, salida: Obj, intentId: string, agente: string): Fuente {
@@ -75,9 +110,11 @@ export class ProposalStore {
   /** Compara, en tiempo constante, el token que mandó la superficie con el guardado (en cualquier estado de la propuesta). */
   tokenCoincide(id: string, candidato: string | undefined): boolean {
     const f = this.fuentes.get(id);
-    const real = f?.kind === 'proposal' ? f.salida['confirmation_token'] : undefined;
-    if (typeof real !== 'string' || !candidato) return false;
-    return tokenCoincide(real, candidato);
+    if (f?.kind !== 'proposal' || !candidato) return false;
+    const real = f.salida['confirmation_token'];
+    if (typeof real === 'string') return tokenCoincide(real, candidato);
+    // Restaurada de una foto: solo está el hash; se compara el hash del candidato en tiempo constante.
+    return typeof f.token_sha256 === 'string' && tokenCoincide(f.token_sha256, sha256Hex(candidato));
   }
 
   marcar(id: string, estado: EstadoFuente): void {
@@ -104,7 +141,7 @@ export class ProposalStore {
     return ids;
   }
 
-  /** Todos los tokens guardados (solo para que las pruebas verifiquen que no se filtraron). */
+  /** Todos los tokens EN CLARO en memoria (una sesión retomada no los tiene; solo para que las pruebas verifiquen que no se filtraron). */
   tokensGuardados(): string[] {
     return [...this.fuentes.values()].map((f) => f.salida['confirmation_token']).filter((t): t is string => typeof t === 'string');
   }
