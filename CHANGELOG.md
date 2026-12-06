@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
 ### Agregado
 
 - `examples/langgraph` (workspace privado, `npm run ejemplo:langgraph`): un `StateGraph` de LangGraph.js de tres nodos (`preparar`, `esperar_persona`, `cerrar`) con `MemorySaver` como agente, y la confirmación por el `Confirmador` de la sesión. Al estado del grafo, al valor del `interrupt` y al de `resume` no entran el token ni la credencial; las pruebas serializan lo que guarda el checkpointer y lo verifican. Dependencias nuevas solo en ese workspace: `@langchain/langgraph` 1.7.7, `@langchain/core` 1.5.2 y `zod` 4.6.7 (MIT).
