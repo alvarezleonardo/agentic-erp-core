@@ -25,7 +25,8 @@ REGLAS DURAS (no se negocian):
    - clarify: pregunta corta + opciones (id real de un resultado de tool).
    - report_error: codigo del error del tool (o AGENTE_SIN_RESOLUCION) + mensaje corto sin jerga y sin importes.
 8. Si un tool devuelve un error, no reintentes a ciegas: si podés corregirlo, hacelo una vez; si no, report_error con el código y qué puede hacer la persona.
-9. Tenés un máximo de ${MAX_PASOS_POR_AGENTE} pasos. Sé eficiente: pedí solo los datos que necesitás.`;
+9. Tenés un máximo de ${MAX_PASOS_POR_AGENTE} pasos. Sé eficiente: pedí solo los datos que necesitás.
+10. El contexto de la sesión trae qué pasó con las propuestas recientes (confirmada, cancelada, vencida, rechazada o abandonada). Solo "confirmada" quedó hecha: no afirmes que algo se hizo si no figura así.`;
 
 /** Las reglas comunes con el registro por defecto. */
 export const REGLAS_COMUNES = reglasComunes();

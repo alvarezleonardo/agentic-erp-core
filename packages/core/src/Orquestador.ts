@@ -8,7 +8,7 @@ import { Confirmador, type ResultadoConfirmacion } from './Confirmador.js';
 import { ContractValidator } from './ContractValidator.js';
 import type { Herramientas } from './Herramientas.js';
 import { HIDRATADORES_BASE, type Hidratador } from './hidratacion.js';
-import { MemoriaIntencion, MemoriaSesion } from './memoria.js';
+import { MemoriaIntencion, MemoriaSesion, type DesenlacePropuesta } from './memoria.js';
 import { VERSION_ESTADO_SESION, type AlmacenSesiones, type EstadoSesion } from './persistencia.js';
 import type { Permisos } from './permisos.js';
 import { ProposalStore, type Fuente } from './ProposalStore.js';
@@ -219,7 +219,7 @@ export class Sesion {
 
   private async ejecutarTexto(texto: string): Promise<Sobre[]> {
     // Una intención nueva retira lo anterior: las propuestas abiertas quedan abandonadas.
-    if (this.intencionActual) this.store.abandonarIntencion(this.intencionActual.intentId);
+    if (this.intencionActual) this.anotarCierre(this.store.abandonarIntencion(this.intencionActual.intentId), 'abandonada');
     this.pendiente = undefined;
     const intentId = nuevoIntentId();
     const traceId = nuevoTraceId();
@@ -265,7 +265,7 @@ export class Sesion {
   }
 
   private async ejecutarComando(cmd: Comando, descripcion: string): Promise<Sobre[]> {
-    if (this.intencionActual) this.store.abandonarIntencion(this.intencionActual.intentId);
+    if (this.intencionActual) this.anotarCierre(this.store.abandonarIntencion(this.intencionActual.intentId), 'abandonada');
     this.pendiente = undefined;
     const intentId = nuevoIntentId();
     const traceId = nuevoTraceId();
@@ -419,6 +419,7 @@ export class Sesion {
       if (!proposalId) return [this.compositor.sobreToast(this.ctxOrquestador(intentId, traceId), 'error', 'Falta indicar qué confirmar.')];
       const conf = esObjeto(m['confirmation']) ? m['confirmation'] : {};
       const step = esObjeto(conf['step_up']) ? conf['step_up'] : undefined;
+      const estadoAntes = fuente?.estado;
       const r = await this.confirmador.confirmar(
         {
           proposalId,
@@ -429,10 +430,12 @@ export class Sesion {
         this.contexto,
         traceId,
       );
+      this.anotarConfirmacion(r, fuente, estadoAntes);
       return this.respuestaDeConfirmacion(r, { intentId, traceId, agente });
     }
     if (accion === 'cancelar') {
       const abandonadas = this.store.abandonarIntencion(intentId);
+      this.anotarCierre(abandonadas, 'cancelada');
       this.orq.trace.registrar(traceId, intentId, 'cancelada_por_persona', { propuestas: abandonadas });
       this.pendiente = undefined;
       return [this.compositor.sobreDismiss(intentId, traceId, agente)];
@@ -441,6 +444,29 @@ export class Sesion {
     if (accion === 'elegir' && typeof m['option_id'] === 'string') return this.alElegir(m['option_id'], intentId);
     this.orq.trace.registrar(traceId, intentId, 'accion_desconocida', { accion });
     return [];
+  }
+
+  /** Anota en la memoria de la sesión el desenlace de propuestas que se acaban de cerrar (solo tool, id y desenlace). */
+  private anotarCierre(ids: readonly string[], desenlace: DesenlacePropuesta): void {
+    for (const id of ids) {
+      const f = this.store.get(id);
+      if (f) this.memoria.anotarDesenlace({ proposalId: id, tool: f.tool, desenlace });
+    }
+  }
+
+  /**
+   * Qué le cuenta la confirmación a la memoria. Un rechazo corregible (credencial incorrecta, falta step-up, sin respuesta,
+   * token inválido) no anota nada: la propuesta sigue abierta. Los cierres definitivos son los que el `Confirmador` ya
+   * resolvió: vencida, ya confirmada (se aplicó antes) y el resto de lo que dejó la propuesta abandonada.
+   */
+  private anotarConfirmacion(r: ResultadoConfirmacion, antes: Fuente | undefined, estadoAntes: Fuente['estado'] | undefined): void {
+    if (antes?.kind !== 'proposal') return;
+    const anotar = (desenlace: DesenlacePropuesta): void => this.memoria.anotarDesenlace({ proposalId: antes.id, tool: antes.tool, desenlace });
+    if (r.ok) return anotar('confirmada');
+    if (r.codigo === 'PROPUESTA_YA_CONFIRMADA') return anotar('confirmada');
+    if (r.codigo === 'PROPUESTA_EXPIRADA') return anotar('vencida');
+    // Estaba abierta y ahora no: el rechazo la cerró de forma definitiva.
+    if (estadoAntes === 'abierta' && this.store.get(antes.id)?.estado === 'abandonada') anotar('rechazada');
   }
 
   private respuestaDeConfirmacion(r: ResultadoConfirmacion, c: { intentId: string; traceId: string; agente: string }): Sobre[] {
@@ -477,6 +503,7 @@ export class Sesion {
   private alDescartar(intentId: string, porPersona: boolean): Sobre[] {
     if (porPersona && this.intencionActual?.intentId === intentId) this.intencionActual.control.abort();
     const abandonadas = this.store.abandonarIntencion(intentId);
+    this.anotarCierre(abandonadas, porPersona ? 'cancelada' : 'abandonada');
     this.orq.trace.registrar('tr_descarte', intentId, 'ui_descartada', { por_persona: porPersona, propuestas: abandonadas });
     return [];
   }

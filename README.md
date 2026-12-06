@@ -49,7 +49,7 @@ Placed in the loop described by [IBM](https://www.ibm.com/think/topics/agentic-a
 | Perceive | `Router` (Spanish rules and, if they are not enough, classification by the model), `Permisos` per role, session context injected by `Herramientas` |
 | Reason and plan | Each domain agent's `AgentRunner` (a bounded 6-step loop), with the domain plan built by the `Router` |
 | Act | The agent's reads and `preparar_*` tools; the `Compositor` builds the screen and the person confirms. Only the `Confirmador` calls `confirmar_*` |
-| Learn or adapt | None. `MemoriaIntencion` and `MemoriaSesion` keep ids, focus and the last 5 intents to pick the thread back up; they do not change behavior across sessions |
+| Learn or adapt | None. `MemoriaIntencion` and `MemoriaSesion` keep ids, focus, the last 5 intents and the outcome of the last 5 proposals (confirmed, canceled, expired, rejected or abandoned; tool and id only, no amounts or reasons) to pick the thread back up; they do not change behavior across sessions |
 | Orchestrate | `Orquestador`: runs the plan's agents in a fixed order; the traces (`Trace`) leave every step auditable |
 
 The core does not learn or adapt by itself, and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write.
