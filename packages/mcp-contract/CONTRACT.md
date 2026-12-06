@@ -92,6 +92,7 @@ Salida: `{ estado: "confirmado", idempotente, resultado, mensaje }`.
 | `supervisor` | usuario y credencial de otra persona con rol superior | `{ usuario, pin }` |
 | `supervisor_y_motivo` | las dos cosas | `{ usuario, pin, motivo }` |
 
+- Experimental: un servidor PUEDE pedir el motivo faltante por elicitation de MCP (`elicitation/create`, modo formulario) cuando el cliente declaró la capacidad, en el paso 6 y después de verificar token, idempotencia y supervisor. Si la persona rechaza o cancela, responde `STEP_UP_REQUERIDO` sin consumir la propuesta. El usuario y la credencial de un supervisor NUNCA se piden por elicitation: la especificación de MCP prohíbe pedir credenciales por formulario. Ver [ADR-004](../../docs/adr/ADR-004-elicitation-del-motivo.md).
 - `autorizacion` (el valor anterior de la acción de la tarjeta) sigue aceptándose como alias de `supervisor`.
 - La credencial y el motivo van de la pantalla al servidor dentro de `ui.action` → `confirmar_*`. **Nunca entran al modelo** y la credencial de confirmación **nunca queda en las trazas** (`redactar` y `quitarSecretos` cubren cualquier campo `pin`). El motivo sí puede quedar en trazas y en la auditoría del servidor.
 - El orquestador solo comprueba que no falte nada y pasa al servidor únicamente lo que el nivel pide. Quién puede autorizar, que sea otra persona y que la credencial de confirmación sea correcta lo decide el servidor.
