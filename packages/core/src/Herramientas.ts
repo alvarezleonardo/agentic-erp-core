@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { LlmToolDeclaration } from '@agentic-erp/llm';
-import { CAMPOS_RESERVADOS, esquemaParaModelo, verificarConformidad, type Autorizacion, type Capacidad, type ContextoSesion, type ResultadoTool, type ToolClient, type ToolMcp } from '@agentic-erp/mcp-contract';
+import { calcularEsperaMs, esperarMs, POLITICA_ESPERA, type LlmToolDeclaration, type PoliticaEspera } from '@agentic-erp/llm';
+import { CAMPOS_RESERVADOS, esPreparar, esquemaParaModelo, verificarConformidad, type Autorizacion, type Capacidad, type ContextoSesion, type ResultadoTool, type ToolClient, type ToolMcp } from '@agentic-erp/mcp-contract';
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormatsModulo from 'ajv-formats';
 import { esObjeto, type Obj } from './util.js';
@@ -8,7 +8,22 @@ import { esObjeto, type Obj } from './util.js';
 // ajv-formats es CommonJS: con NodeNext el export por defecto llega envuelto en `.default`.
 const addFormats = (addFormatsModulo as unknown as { default: (a: Ajv2020) => void }).default;
 
-export interface OpcionesDesde {
+export interface OpcionesHerramientas {
+  /** Tiempo máximo de cada llamada al servidor. 0 o `Infinity` lo desactiva. Por defecto 30 000. */
+  timeoutToolMs?: number;
+  /** Intentos en total (el primero incluido) de una lectura que falla por el transporte o por tiempo. Por defecto 2. */
+  intentosLectura?: number;
+  /** Ídem para `preparar_*`, y solo si el esquema de la tool declara `idempotency_key`. Por defecto 2. */
+  intentosPreparar?: number;
+  /** Backoff entre intentos (mismos valores por defecto que los reintentos del LLM). */
+  espera?: Partial<PoliticaEspera>;
+  /** Inyectable para pruebas: por defecto espera de verdad. */
+  esperar?: (ms: number) => Promise<void>;
+  /** Inyectable para pruebas: por defecto `Math.random`. */
+  azar?: () => number;
+}
+
+export interface OpcionesDesde extends OpcionesHerramientas {
   /** Capacidades que declara el servidor (se pasan a `verificarConformidad`). Sin ellas se exigen todas. */
   capacidades?: readonly Capacidad[];
   /** `false` saltea la verificación de conformidad (solo para pruebas con servidores falsos). Por defecto se verifica. */
@@ -26,6 +41,19 @@ export interface InvocacionTool {
   excepcion?: string;
   /** Solo la primera vez por tool: el esquema del servidor no compiló y no se validan sus argumentos (el servidor es la autoridad). */
   validacionOmitida?: string;
+  /** Llamadas hechas al servidor (1 si no hubo reintentos): el llamador deja `tool_reintento` en la traza si es mayor a 1. */
+  intentos?: number;
+}
+
+/** La llamada al servidor no respondió a tiempo. Se trata como una falla del transporte. */
+export class TiempoAgotadoTool extends Error {
+  constructor(
+    readonly tool: string,
+    readonly timeoutMs: number,
+  ) {
+    super(`Tiempo agotado (${timeoutMs} ms) llamando a ${tool}`);
+    this.name = 'TiempoAgotadoTool';
+  }
 }
 
 const formatearErrores = (errs: ErrorObject[] | null | undefined): string =>
@@ -55,6 +83,7 @@ export class Herramientas {
   constructor(
     tools: readonly ToolMcp[],
     private readonly mcp: ToolClient,
+    private readonly opciones: OpcionesHerramientas = {},
   ) {
     for (const t of tools) {
       const props = esObjeto(t.esquema['properties']) ? t.esquema['properties'] : {};
@@ -77,7 +106,7 @@ export class Herramientas {
         throw new Error(`El servidor MCP no cumple el contrato:\n- ${errores.map((h) => (h.tool ? `${h.tool}: ${h.mensaje}` : h.mensaje)).join('\n- ')}`);
       }
     }
-    return new Herramientas(tools, mcp);
+    return new Herramientas(tools, mcp, opciones);
   }
 
   nombres(): string[] {
@@ -123,13 +152,41 @@ export class Herramientas {
       completos['idempotency_key'] = `idk_${createHash('sha256').update(`${ref.intentId}:${ref.callId}`).digest('hex').slice(0, 32)}`;
     }
     if (r.inyectados.includes('id_intencion')) completos['id_intencion'] = `int_${randomUUID()}`;
+    // Un preparar_* solo se repite si el servidor deduplica por idempotency_key: sin ella un reintento podría crear dos propuestas.
+    // Los argumentos (con la clave y el id_intencion de arriba) se arman una sola vez: todos los intentos mandan lo mismo.
+    const intentosMax = esPreparar(nombre) ? (r.inyectados.includes('idempotency_key') ? (this.opciones.intentosPreparar ?? 2) : 1) : (this.opciones.intentosLectura ?? 2);
+    let intentos = 0;
+    for (;;) {
+      intentos++;
+      try {
+        const resultado = await this.conTimeout(nombre, () => this.mcp.llamar(nombre, completos, { ...contexto, origen: 'agente' }));
+        return { resultado, argsLimpios, reservadosDescartados, intentos, ...aviso };
+      } catch (e) {
+        if (intentos < intentosMax) {
+          await (this.opciones.esperar ?? esperarMs)(calcularEsperaMs(intentos, { ...POLITICA_ESPERA, ...this.opciones.espera }, this.opciones.azar));
+          continue;
+        }
+        // El transporte falló (servidor caído, tiempo agotado): no se escapa al bucle; se trata como una tool no disponible.
+        const datos = { codigo: 'TOOL_NO_DISPONIBLE', mensaje: `No pude comunicarme con el servidor para ${nombre}.`, accion_sugerida: 'Probá de nuevo en unos segundos.' };
+        return { resultado: { ok: false, datos }, argsLimpios, reservadosDescartados, excepcion: e instanceof Error ? e.message : String(e), intentos, ...aviso };
+      }
+    }
+  }
+
+  /** Corta la espera a los `timeoutToolMs`. No aborta la llamada subyacente (el `ToolClient` no lo permite): el timer se limpia siempre. */
+  private async conTimeout<T>(nombre: string, llamar: () => Promise<T>): Promise<T> {
+    const ms = this.opciones.timeoutToolMs ?? 30_000;
+    if (!(ms > 0) || !Number.isFinite(ms)) return llamar();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const vencido = new Promise<never>((_, rechazar) => {
+      timer = setTimeout(() => rechazar(new TiempoAgotadoTool(nombre, ms)), ms);
+    });
+    const llamada = llamar();
     try {
-      const resultado = await this.mcp.llamar(nombre, completos, { ...contexto, origen: 'agente' });
-      return { resultado, argsLimpios, reservadosDescartados, ...aviso };
-    } catch (e) {
-      // El transporte falló (servidor caído, tiempo agotado): no se escapa al bucle; se trata como una tool no disponible.
-      const datos = { codigo: 'TOOL_NO_DISPONIBLE', mensaje: `No pude comunicarme con el servidor para ${nombre}.`, accion_sugerida: 'Probá de nuevo en unos segundos.' };
-      return { resultado: { ok: false, datos }, argsLimpios, reservadosDescartados, excepcion: e instanceof Error ? e.message : String(e), ...aviso };
+      return await Promise.race([llamada, vencido]);
+    } finally {
+      clearTimeout(timer);
+      llamada.catch(() => undefined);
     }
   }
 
@@ -161,6 +218,8 @@ export class Herramientas {
     contexto: ContextoSesion,
   ): Promise<ResultadoTool> {
     if (!this.registro.has(nombre)) throw new Error(`tool desconocida: ${nombre}`);
-    return this.mcp.llamar(nombre, { ...args }, { ...contexto, origen: 'humano' });
+    // Nunca se reintenta sola: si falla o vence no se sabe si el servidor aplicó el cambio, y decidir si repetir es de la persona
+    // (el Confirmador deja la propuesta abierta y repetir con la misma clave es seguro). Solo se acota el tiempo.
+    return this.conTimeout(nombre, () => this.mcp.llamar(nombre, { ...args }, { ...contexto, origen: 'humano' }));
   }
 }

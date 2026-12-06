@@ -87,7 +87,7 @@ export class AgentRunner {
       t('agente_cancelado');
       return { sobre: compositor.sobreToast(ctxComp, 'info', 'Cancelado'), esError: false, cancelado: true, componente: 'StatusToast', acciones: [] };
     };
-    /** La llamada al modelo no se puede abortar de verdad: se deja de esperarla en cuanto la persona cancela. */
+    /** Red de seguridad: la señal también viaja en la request y un proveedor que la respeta corta la llamada, pero uno que la ignore no tiene que retener a la persona. */
     const hastaCancelar = async <T>(p: Promise<T>): Promise<T | typeof CANCELADA> => {
       const senal = intencion.senal;
       if (!senal) return p;
@@ -109,10 +109,12 @@ export class AgentRunner {
       if (cancelada()) return salidaCancelada();
       let respuesta;
       try {
-        const r = await hastaCancelar(llm.generate({ system: sistema, messages: hist, tools, toolMode: 'any', etiqueta: `agente:${agente.nombre}` }));
+        const r = await hastaCancelar(llm.generate({ system: sistema, messages: hist, tools, toolMode: 'any', etiqueta: `agente:${agente.nombre}`, ...(intencion.senal ? { senal: intencion.senal } : {}) }));
         if (r === CANCELADA) return salidaCancelada();
         respuesta = r;
       } catch (e) {
+        // Un aborto de la persona hace fallar la llamada: no es una falla del modelo.
+        if (cancelada()) return salidaCancelada();
         t('llm_error', { mensaje: e instanceof Error ? e.message : String(e) });
         if (e instanceof LlmError && e.codigo === 'PRESUPUESTO_AGOTADO') return error('PRESUPUESTO_AGOTADO', 'Se agotó el presupuesto del asistente.', 'Avisar a quien administra el sistema.', false);
         return error('LLM_NO_DISPONIBLE', 'No pude consultar al asistente en este momento. Probá de nuevo en unos segundos.', 'Reintentar el pedido.', true);
@@ -214,9 +216,10 @@ export class AgentRunner {
     if (!disponibles.includes(call.name)) return bloqueada('sin_permiso_o_inexistente', `No tenés permiso para usar ${call.name}.`, 'PERMISO_DENEGADO');
 
     t('tool_llamada', { tool: call.name, args: clonar(call.args) });
-    const { resultado, argsLimpios, reservadosDescartados, argsInvalidos, excepcion, validacionOmitida } = await herramientas.invocar(call.name, call.args, contexto, { intentId: intencion.intentId, callId: call.id });
+    const { resultado, argsLimpios, reservadosDescartados, argsInvalidos, excepcion, validacionOmitida, intentos } = await herramientas.invocar(call.name, call.args, contexto, { intentId: intencion.intentId, callId: call.id });
     if (reservadosDescartados.length) t('campos_reservados_descartados', { tool: call.name, campos: reservadosDescartados });
     if (validacionOmitida) t('validacion_args_omitida', { tool: call.name, motivo: validacionOmitida });
+    if (intentos !== undefined && intentos > 1) t('tool_reintento', { tool: call.name, intentos });
     if (excepcion !== undefined) t('tool_excepcion', { tool: call.name, mensaje: excepcion });
 
     if (!resultado.ok) {

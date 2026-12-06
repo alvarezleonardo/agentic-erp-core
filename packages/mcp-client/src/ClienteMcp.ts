@@ -11,6 +11,11 @@ export interface ServidorConectable {
   close(): Promise<void>;
 }
 
+export interface OpcionesClienteMcp {
+  /** Tiempo máximo de cada `callTool` en ms (el SDK lanza `McpError` `RequestTimeout`). Sin valor rige el del SDK (60 000). */
+  timeoutLlamadaMs?: number;
+}
+
 /**
  * Cliente de UN servidor MCP, expuesto como `ToolClient`. Inyecta `contexto` en las tools que lo declaran,
  * traduce la respuesta MCP a `{ ok, datos }` y convierte `isError` en un `ErrorTool` del contrato.
@@ -18,29 +23,32 @@ export interface ServidorConectable {
 export class ClienteMcp implements ToolClient {
   private tools: ToolMcp[] | undefined;
 
-  private constructor(private readonly client: Client) {}
+  private constructor(
+    private readonly client: Client,
+    private readonly opciones: OpcionesClienteMcp = {},
+  ) {}
 
-  static async conectar(transport: Transport, nombre = 'agentic-erp'): Promise<ClienteMcp> {
+  static async conectar(transport: Transport, nombre = 'agentic-erp', opciones: OpcionesClienteMcp = {}): Promise<ClienteMcp> {
     const client = new Client({ name: nombre, version: '0.1.0' }, { capabilities: {} });
     await client.connect(transport);
-    return new ClienteMcp(client);
+    return new ClienteMcp(client, opciones);
   }
 
   /** Lanza un servidor MCP como proceso hijo y habla con él por stdio. */
-  static stdio(comando: string, args: string[] = [], env?: Record<string, string>): Promise<ClienteMcp> {
-    return ClienteMcp.conectar(new StdioClientTransport({ command: comando, args, ...(env ? { env } : {}) }));
+  static stdio(comando: string, args: string[] = [], env?: Record<string, string>, opciones: OpcionesClienteMcp = {}): Promise<ClienteMcp> {
+    return ClienteMcp.conectar(new StdioClientTransport({ command: comando, args, ...(env ? { env } : {}) }), 'agentic-erp', opciones);
   }
 
   /** Habla con un servidor MCP por Streamable HTTP. */
-  static http(url: string): Promise<ClienteMcp> {
-    return ClienteMcp.conectar(new StreamableHTTPClientTransport(new URL(url)));
+  static http(url: string, opciones: OpcionesClienteMcp = {}): Promise<ClienteMcp> {
+    return ClienteMcp.conectar(new StreamableHTTPClientTransport(new URL(url)), 'agentic-erp', opciones);
   }
 
   /** Conecta un servidor que corre en este mismo proceso (pruebas, evals, demos), con el protocolo MCP real de por medio. */
-  static async enMemoria(servidor: ServidorConectable): Promise<ClienteMcp> {
+  static async enMemoria(servidor: ServidorConectable, opciones: OpcionesClienteMcp = {}): Promise<ClienteMcp> {
     const [cliente, srv] = InMemoryTransport.createLinkedPair();
     await servidor.connect(srv);
-    return ClienteMcp.conectar(cliente);
+    return ClienteMcp.conectar(cliente, 'agentic-erp', opciones);
   }
 
   async listarTools(): Promise<ToolMcp[]> {
@@ -60,7 +68,7 @@ export class ClienteMcp implements ToolClient {
     const def = tools.find((t) => t.nombre === nombre);
     const recibeContexto = esObjeto(def?.esquema['properties']) && 'contexto' in def.esquema['properties'];
     const completos: Obj = contexto && recibeContexto ? { ...args, contexto } : { ...args };
-    const res = await this.client.callTool({ name: nombre, arguments: completos });
+    const res = await this.client.callTool({ name: nombre, arguments: completos }, undefined, this.opciones.timeoutLlamadaMs ? { timeout: this.opciones.timeoutLlamadaMs } : undefined);
     const datos = extraerDatos(res as { content?: unknown; structuredContent?: unknown; isError?: boolean });
     return { ok: res.isError !== true, datos };
   }

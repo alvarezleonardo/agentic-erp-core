@@ -107,6 +107,18 @@ npm run ejemplo:servidor   # el ERP sintético como servidor MCP por stdio
 
 Para correr contra un modelo real, copiá `.env.example` a `.env`, completá `LLM_BASE_URL`, `LLM_API_KEY` y `LLM_MODEL` (cualquier endpoint compatible con `/chat/completions`) y ejecutá `npm run eval -- --proveedor=openai`. El proveedor respeta un tope de gasto (`LLM_LIMITE_USD`). No hay claves en el repositorio.
 
+#### Reintentos y tiempos de espera
+
+| Llamada | ¿Se reintenta? | Notas |
+|---|---|---|
+| LLM: error de red, tiempo agotado, HTTP 408, 429, 5xx | Sí | `ProveedorConReintentos`: 3 intentos en total, 500 ms de espera inicial, factor 2, tope de 8 s, con jitter. El resto de los 4xx y el presupuesto agotado nunca se reintentan. |
+| LLM: la persona cancela la corrida | No | La señal de aborto llega a la llamada HTTP (`LLM_CANCELADO`). |
+| Tool de lectura (ni `preparar_*` ni `confirmar_*`) | Sí | Excepción del transporte o tiempo agotado; 2 intentos en total (`intentosLectura`). Un resultado de error del servidor (`ok: false`) no es una excepción y no se reintenta. |
+| `preparar_*` | Solo si la tool declara `idempotency_key` | El reintento manda la misma clave y el mismo `id_intencion` (`intentosPreparar`, 2 por defecto). |
+| `confirmar_*` | Nunca solo | Decide la persona; tocar confirmar de nuevo con la misma clave es seguro. |
+
+Cada llamada a una tool tiene un tiempo máximo (`timeoutToolMs`, 30 000 ms por defecto; `0` o `Infinity` lo desactiva), y `ClienteMcp` acepta `timeoutLlamadaMs` para la request del SDK. Cada llamada a una tool que se reintentó deja un evento `tool_reintento` en la traza. El presupuesto va por fuera para que el tope se verifique una vez por llamada lógica: `new ProveedorConPresupuesto(new ProveedorConReintentos(proveedor), uso)`.
+
 Ejemplo mínimo (en memoria, sin red):
 
 ```ts
