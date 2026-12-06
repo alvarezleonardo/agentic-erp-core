@@ -38,7 +38,7 @@ An agent that reads your ERP is easy. One you can trust to prepare a supplier or
 
 The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). MCP elicitation for the step-up reason (experimental; the client opts in with `alPedirDatos` in `ClienteMcp`) is in [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md).
 
-The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)).
+The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)). How it combines with LangGraph: [LangGraph and propose/confirm](docs/langgraph-comparison.md) (also in Spanish: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md)).
 
 ## Where it fits in the agentic loop
 
@@ -89,6 +89,7 @@ packages/
 contracts/genui/ versioned generic components (JSON Schema)
 examples/erp-sintetico/  deterministic ERP (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and price lists, daily operations) + router rules
   src/agentes/<area>/    one agent per folder: agente.ts and playbook.md (the prompt)
+examples/langgraph/      a LangGraph.js graph as the agent, with confirmation through the Confirmador
 evals/           73 golden phrases, runner and report
 tests/           end-to-end security tests
 docs/adr/        design decisions
