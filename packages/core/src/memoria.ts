@@ -27,10 +27,50 @@ export interface IntencionPrevia {
   foco?: { tipo: string; id: string };
 }
 
-/** Memoria corta de la sesión: foco y últimas intenciones (ventana de 5). Sirve para "y a ese proveedor pedile más". */
+/**
+ * Qué pasó con una propuesta, desde lo que sabe el orquestador. `rechazada` es un cierre definitivo del servidor;
+ * `abandonada` es una propuesta que nadie aplicó ni canceló a propósito (llegó otra intención o la pantalla la retiró por
+ * `superseded` o `timeout`). Ninguno se aplicó salvo `confirmada`.
+ */
+export type DesenlacePropuesta = 'confirmada' | 'cancelada' | 'vencida' | 'rechazada' | 'abandonada';
+
+export interface DesenlaceAnotado {
+  proposalId: string;
+  tool: string;
+  desenlace: DesenlacePropuesta;
+}
+
+const DESENLACES: ReadonlySet<string> = new Set<DesenlacePropuesta>(['confirmada', 'cancelada', 'vencida', 'rechazada', 'abandonada']);
+/** Lo que entra al texto del modelo es solo tool, id y desenlace; un id o una tool con espacios u otros signos no se anota. */
+const IDENTIFICADOR = /^[A-Za-z0-9_.:-]{1,80}$/;
+const esDesenlace = (d: unknown): d is DesenlaceAnotado =>
+  typeof d === 'object' && d !== null && typeof (d as DesenlaceAnotado).proposalId === 'string' && IDENTIFICADOR.test((d as DesenlaceAnotado).proposalId) && typeof (d as DesenlaceAnotado).tool === 'string' && IDENTIFICADOR.test((d as DesenlaceAnotado).tool) && DESENLACES.has((d as DesenlaceAnotado).desenlace);
+
+export interface EstadoMemoriaSesion {
+  foco?: { tipo: string; id: string };
+  ultimas: IntencionPrevia[];
+  /** Opcional: una foto anterior a este campo se restaura igual, sin desenlaces. */
+  desenlaces?: DesenlaceAnotado[];
+}
+
+/**
+ * Memoria corta de la sesión: foco, últimas intenciones y desenlace de las últimas propuestas (ventanas de 5). Sirve para
+ * "y a ese proveedor pedile más" y para "¿quedó hecho lo anterior?". Del desenlace guarda solo tool, id y estado: nunca
+ * montos, motivos, usuarios ni tokens.
+ */
 export class MemoriaSesion {
   foco: { tipo: string; id: string } | undefined;
   readonly ultimas: IntencionPrevia[] = [];
+  readonly desenlaces: DesenlaceAnotado[] = [];
+
+  /** Anota (o actualiza, sin duplicar) qué pasó con una propuesta. Ignora un id o una tool con forma rara. */
+  anotarDesenlace(d: DesenlaceAnotado): void {
+    if (!esDesenlace(d)) return;
+    const i = this.desenlaces.findIndex((x) => x.proposalId === d.proposalId);
+    if (i >= 0) this.desenlaces.splice(i, 1);
+    this.desenlaces.push({ proposalId: d.proposalId, tool: d.tool, desenlace: d.desenlace });
+    if (this.desenlaces.length > 5) this.desenlaces.shift();
+  }
 
   recordar(i: IntencionPrevia): void {
     this.ultimas.push(i);
@@ -38,9 +78,22 @@ export class MemoriaSesion {
     if (i.foco) this.foco = i.foco;
   }
 
+  exportar(): EstadoMemoriaSesion {
+    return structuredClone({ ultimas: this.ultimas, ...(this.foco ? { foco: this.foco } : {}), ...(this.desenlaces.length ? { desenlaces: this.desenlaces } : {}) });
+  }
+
+  static restaurar(e: EstadoMemoriaSesion): MemoriaSesion {
+    const m = new MemoriaSesion();
+    m.foco = e.foco ? { ...e.foco } : undefined;
+    m.ultimas.push(...structuredClone(e.ultimas).slice(-5));
+    for (const d of Array.isArray(e.desenlaces) ? e.desenlaces.slice(-5) : []) m.anotarDesenlace(d);
+    return m;
+  }
+
   texto(): string {
     const foco = this.foco ? `En foco: ${this.foco.tipo} ${this.foco.id}.` : 'Sin foco.';
     const prev = this.ultimas.length ? ` Intenciones previas: ${this.ultimas.map((u) => `"${u.texto}" (${u.dominios.join('+') || 'sin clasificar'})`).join('; ')}.` : '';
-    return foco + prev;
+    const props = this.desenlaces.length ? ` Propuestas recientes: ${this.desenlaces.map((d) => `${d.tool} ${d.proposalId} ${d.desenlace}`).join('; ')}.` : '';
+    return foco + prev + props;
   }
 }

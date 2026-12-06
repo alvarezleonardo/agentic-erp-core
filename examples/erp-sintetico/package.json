@@ -29,6 +29,12 @@
     "synthetic-data",
     "mcp-server"
   ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
   "scripts": {
     "demo": "tsx src/demo.ts",
     "auditoria": "tsx src/auditoria.ts"

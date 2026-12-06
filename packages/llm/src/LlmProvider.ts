@@ -35,6 +35,8 @@ export interface LlmRequest {
   toolMode: 'auto' | 'any';
   /** Quién llama ('router', 'agente:ventas'): sirve para trazas y guiones de prueba. */
   etiqueta: string;
+  /** La persona canceló: el proveedor que la soporte corta la llamada de red y lanza `LLM_CANCELADO`. */
+  senal?: AbortSignal;
 }
 
 /** Lo que costó una llamada (estimado con la tabla de precios). Solo lo informan los proveedores que cobran. */
@@ -57,15 +59,29 @@ export interface LlmProvider {
   generate(req: LlmRequest): Promise<LlmResponse>;
 }
 
-export type CodigoLlm = 'PRESUPUESTO_AGOTADO' | 'LLM_NO_DISPONIBLE';
+export type CodigoLlm = 'PRESUPUESTO_AGOTADO' | 'LLM_NO_DISPONIBLE' | 'LLM_CANCELADO';
+
+export interface OpcionesLlmError {
+  /** Repetir la misma llamada puede funcionar (red, tiempo agotado, 408, 429, 5xx). Por defecto `false`. */
+  reintentable?: boolean;
+  /** Estado HTTP, si el fallo vino de una respuesta. */
+  status?: number;
+}
 
 export class LlmError extends Error {
+  readonly reintentable: boolean;
+  readonly status?: number;
+
   constructor(
     mensaje: string,
     readonly causa?: unknown,
     readonly codigo?: CodigoLlm,
+    opciones: OpcionesLlmError = {},
   ) {
     super(mensaje);
     this.name = 'LlmError';
+    // Presupuesto agotado y cancelación nunca se reintentan, pase lo que pase.
+    this.reintentable = codigo === 'PRESUPUESTO_AGOTADO' || codigo === 'LLM_CANCELADO' ? false : (opciones.reintentable ?? false);
+    if (opciones.status !== undefined) this.status = opciones.status;
   }
 }

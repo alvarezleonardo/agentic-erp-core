@@ -8,7 +8,7 @@ La idea de fondo: **el agente propone y la persona decide**. El servidor es la a
 
 1. Toda tool recibe `contexto` (objeto requerido) con `{ tenant, usuario, rol, sucursal?, origen? }`. Lo inyecta el orquestador; el modelo no lo ve ni lo fija. El servidor **debe** volver a verificar permisos con ese `contexto`.
 2. Los campos reservados son `contexto`, `idempotency_key` e `id_intencion`. Se ocultan del esquema que ve el modelo.
-3. Éxito: un objeto JSON (en `structuredContent` o como texto JSON). Error: respuesta MCP con `isError: true` y un objeto `{ codigo, mensaje, accion_sugerida? }`. Los códigos con significado fijo son: `PERMISO_DENEGADO`, `PROPUESTA_NO_ENCONTRADA`, `PROPUESTA_EXPIRADA`, `PROPUESTA_YA_CONFIRMADA`, `TOKEN_INVALIDO`, `STEP_UP_REQUERIDO`, `AUTORIZACION_INVALIDA`, `PARAMETRO_INVALIDO`, `NO_ENCONTRADO`. Un servidor puede agregar códigos propios.
+3. Éxito: un objeto JSON (en `structuredContent` o como texto JSON). Error: respuesta MCP con `isError: true` y un objeto `{ codigo, mensaje, accion_sugerida? }`. Los códigos con significado fijo son: `PERMISO_DENEGADO`, `PROPUESTA_NO_ENCONTRADA`, `PROPUESTA_EXPIRADA`, `PROPUESTA_YA_CONFIRMADA`, `TOKEN_INVALIDO`, `STEP_UP_REQUERIDO`, `AUTORIZACION_INVALIDA`, `PARAMETRO_INVALIDO`, `NO_ENCONTRADO`. Un servidor puede agregar códigos propios. El orquestador también genera códigos por su cuenta, sin llegar al servidor: `PARAMETRO_INVALIDO` (los argumentos del modelo no cumplen el esquema de la tool, que se valida antes de llamar), `TOOL_NO_DISPONIBLE` (el transporte lanzó una excepción al llamar una tool) y `CONFIRMACION_SIN_RESPUESTA` (la excepción ocurrió al confirmar: no se sabe si el servidor aplicó el cambio, la propuesta sigue abierta y repetir la confirmación con la misma clave de idempotencia es seguro).
 4. Dinero: `{ monto: "1234.50", moneda: "USD" }`. Siempre un string con dos decimales; el servidor calcula en centavos enteros.
 5. Fechas: `AAAA-MM-DD`; instantes en ISO 8601 UTC.
 6. Convención de nombres: lecturas con prefijo `listar_`, `obtener_`, `consultar_`, `resumen_`, `ranking_`, `serie_`, `detectar_`, `sugerir_` o `consumir_`. Escrituras en pares `preparar_X` / `confirmar_X`.
@@ -33,7 +33,7 @@ Las lecturas devuelven una de tres formas, que los componentes genéricos saben 
 
 - **Tabla** (`SalidaTabla`): `{ titulo?, columnas: [{ id, etiqueta, tipo? }], filas: [{...}], total_filas? }`.
 - **Detalle** (`SalidaDetalle`): `{ titulo, campos: [{ etiqueta, valor }] }`.
-- **Serie** (`SalidaSerie`): `{ titulo?, unidad, puntos: [{ x, y }] }`.
+- **Serie** (`SalidaSerie`): `{ titulo?, unidad?, tipo?: 'linea' | 'barras', x: string[], series: [{ id, etiqueta, valores: string[] }] }`. `x` son las etiquetas del eje horizontal y cada serie trae un valor (string decimal) por cada una.
 
 El orquestador guarda la lectura en el `ProposalStore` y el modelo recibe un `source_id`. Los datos que se muestran salen de esa fuente, no de lo que el modelo escriba.
 
@@ -65,6 +65,7 @@ Valida, calcula y **guarda** una propuesta del lado del servidor. No tiene efect
 - `step_up` declara qué pide la confirmación además del token (ver «Step-up» más abajo): `none`, `motivo`, `supervisor` o `supervisor_y_motivo`. Sin el campo vale `requiere_step_up`.
 - `requiere_step_up: true` es el campo anterior y equivale a `step_up: "supervisor"`. Un servidor que declara `supervisor` o `supervisor_y_motivo` envía también `requiere_step_up: true` para los orquestadores que solo conocen ese campo; con `motivo` solo no lo envía (un motivo no es la autorización de otra persona).
 - La propuesta vence (`expira_en`). Si el servidor la rechaza como vencida, no se puede revivir: hay que preparar de nuevo.
+- Idempotencia de `preparar_X`: un servidor que declara `idempotency_key` en el esquema de un `preparar_*` permite que el orquestador lo reintente ante una falla del transporte (excepción o tiempo agotado), mandando la misma clave y el mismo `id_intencion`; con la misma clave tiene que devolver la misma propuesta, no crear otra. Sin ese campo el orquestador no reintenta un `preparar_*`. Un `confirmar_*` no se reintenta solo nunca.
 
 ### `confirmar_X`
 
@@ -91,6 +92,7 @@ Salida: `{ estado: "confirmado", idempotente, resultado, mensaje }`.
 | `supervisor` | usuario y credencial de otra persona con rol superior | `{ usuario, pin }` |
 | `supervisor_y_motivo` | las dos cosas | `{ usuario, pin, motivo }` |
 
+- Experimental: un servidor PUEDE pedir el motivo faltante por elicitation de MCP (`elicitation/create`, modo formulario) cuando el cliente declaró la capacidad, en el paso 6 y después de verificar token, idempotencia y supervisor. Si la persona rechaza o cancela, responde `STEP_UP_REQUERIDO` sin consumir la propuesta. El usuario y la credencial de un supervisor NUNCA se piden por elicitation: la especificación de MCP prohíbe pedir credenciales por formulario. Ver [ADR-004](../../docs/adr/ADR-004-elicitation-del-motivo.md).
 - `autorizacion` (el valor anterior de la acción de la tarjeta) sigue aceptándose como alias de `supervisor`.
 - La credencial y el motivo van de la pantalla al servidor dentro de `ui.action` → `confirmar_*`. **Nunca entran al modelo** y la credencial de confirmación **nunca queda en las trazas** (`redactar` y `quitarSecretos` cubren cualquier campo `pin`). El motivo sí puede quedar en trazas y en la auditoría del servidor.
 - El orquestador solo comprueba que no falte nada y pasa al servidor únicamente lo que el nivel pide. Quién puede autorizar, que sea otra persona y que la credencial de confirmación sea correcta lo decide el servidor.
@@ -101,7 +103,9 @@ El orquestador **no expone** `confirmar_*` al modelo. Las llama el `Confirmador`
 
 ## 5. Conformidad
 
-`verificarConformidad(tools)` revisa, sin ejecutar nada: tools de las capacidades declaradas presentes, `contexto` requerido en todas, pares `preparar_`/`confirmar_` completos, la entrada de `confirmar_` con token e idempotencia, y que ningún campo con nombre de secreto (`pin`, `password`, `secret`) aparezca fuera de las tools `confirmar_*` (donde viaja dentro de `autorizacion`, junto con el motivo). Un servidor que no pasa esa verificación no se conecta.
+`verificarConformidad(tools, { capacidades? })` revisa, sin ejecutar nada: tools de las capacidades declaradas presentes, `contexto` requerido en todas, pares `preparar_`/`confirmar_` completos, la entrada de `confirmar_` con token e idempotencia, y que ningún campo con nombre de secreto (`pin`, `password`, `secret`) aparezca fuera de las tools `confirmar_*` (donde viaja dentro de `autorizacion`, junto con el motivo). Los hallazgos son de nivel `error` o `aviso`; solo los `error` hacen fallar la verificación.
+
+`Herramientas.desde(cliente, opciones?)` ejecuta esta verificación al conectar: un servidor que no la pasa no se conecta y `desde` lanza un `Error` que lista los hallazgos de nivel `error` (los `aviso` no bloquean). `opciones.capacidades` se pasa tal cual a `verificarConformidad`; `opciones.verificar: false` saltea la verificación y es solo para pruebas con servidores falsos. El constructor `new Herramientas(tools, cliente)` no verifica nada.
 
 ## 6. Kit de servidor conforme
 

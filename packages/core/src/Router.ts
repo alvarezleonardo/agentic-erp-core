@@ -1,4 +1,4 @@
-import { LlmError, type LlmProvider } from '@agentic-erp/llm';
+import { LlmError, type LlmProvider, type UsoRespuesta } from '@agentic-erp/llm';
 
 /** Un dominio al que el router puede mandar una intención. */
 export interface DominioDef {
@@ -31,6 +31,10 @@ export interface PlanRouter {
   entidades: Record<string, string>;
   /** Presente cuando el modelo no estuvo disponible y no hubo regla. */
   motivo?: 'llm_no_disponible';
+  /** true si hubo una llamada al modelo para clasificar (aunque haya fallado o devuelto un plan vacío). */
+  consultoModelo?: boolean;
+  /** Uso del modelo en esa llamada, si el proveedor lo informa. */
+  uso?: UsoRespuesta;
 }
 
 export interface OpcionesRouter {
@@ -104,13 +108,13 @@ export class Router {
         ],
       });
     } catch (e) {
-      if (e instanceof LlmError) return { plan: [], origen: 'sin_clasificar', entidades, motivo: 'llm_no_disponible' };
+      if (e instanceof LlmError) return { plan: [], origen: 'sin_clasificar', entidades, motivo: 'llm_no_disponible', consultoModelo: true };
       throw e;
     }
     const llamada = respuesta.toolCalls.find((c) => c.name === 'plan_intent');
     const crudos = Array.isArray(llamada?.args['dominios']) ? (llamada.args['dominios'] as unknown[]) : [];
     const plan = this.orden.filter((d) => crudos.includes(d));
-    return { plan, origen: plan.length ? 'llm' : 'sin_clasificar', entidades };
+    return { plan, origen: plan.length ? 'llm' : 'sin_clasificar', entidades, consultoModelo: true, ...(respuesta.uso ? { uso: respuesta.uso } : {}) };
   }
 
   private promptDelClasificador(): string {

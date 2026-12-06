@@ -7,8 +7,8 @@ import type { Herramientas } from './Herramientas.js';
 import type { MemoriaIntencion } from './memoria.js';
 import type { Permisos } from './permisos.js';
 import { ProposalStore } from './ProposalStore.js';
-import { resumenResultado, type Trace } from './trace.js';
-import { clonar, type Obj } from './util.js';
+import { camposDeUso, duracionMs, relojMsPorDefecto, resumenResultado, type MedicionIntencion, type RelojMs, type Trace } from './trace.js';
+import { clonar, quitarSecretos, type Obj } from './util.js';
 
 /** Códigos que el orquestador mismo le pide a los agentes (el prompt común los nombra). */
 export const CODIGOS_PROPIOS: ReadonlySet<string> = new Set(['AGENTE_SIN_RESOLUCION', 'PERMISO_DENEGADO']);
@@ -26,6 +26,8 @@ export interface ContextoIntencion {
   accionesServidor?: Map<string, string>;
   /** La persona canceló la intención en curso: el loop corta entre pasos. */
   senal?: AbortSignal;
+  /** Acumulador del evento `intencion_fin`: el runner le suma llamadas al modelo, tokens, costo y tools. */
+  medicion?: MedicionIntencion;
 }
 
 export interface SalidaAgente {
@@ -47,6 +49,8 @@ export interface DepsRunner {
   trace: Trace;
   permisos?: Permisos;
   maxPasos?: number;
+  /** Reloj monótono para las duraciones de las trazas (por defecto `performance.now`). */
+  ahoraMs?: RelojMs;
 }
 
 const CANCELADA = Symbol('cancelada');
@@ -60,6 +64,7 @@ export class AgentRunner {
 
   async ejecutar(agente: AgentConfig, intencion: ContextoIntencion, contexto: ContextoSesion, store: ProposalStore, compositor: Compositor, entrada: string, contextoNegocio?: string): Promise<SalidaAgente> {
     const { trace, llm, herramientas } = this.deps;
+    const ahoraMs = this.deps.ahoraMs ?? relojMsPorDefecto;
     const maxPasos = agente.maxPasos ?? this.deps.maxPasos ?? MAX_PASOS_POR_AGENTE;
     const ctxComp = { intentId: intencion.intentId, traceId: intencion.traceId, agente: agente.nombre, componentesPermitidos: agente.componentes };
     const t = (evento: string, datos: Record<string, unknown> = {}): void => trace.registrar(intencion.traceId, intencion.intentId, evento, { agente: agente.nombre, ...datos });
@@ -87,7 +92,7 @@ export class AgentRunner {
       t('agente_cancelado');
       return { sobre: compositor.sobreToast(ctxComp, 'info', 'Cancelado'), esError: false, cancelado: true, componente: 'StatusToast', acciones: [] };
     };
-    /** La llamada al modelo no se puede abortar de verdad: se deja de esperarla en cuanto la persona cancela. */
+    /** Red de seguridad: la señal también viaja en la request y un proveedor que la respeta corta la llamada, pero uno que la ignore no tiene que retener a la persona. */
     const hastaCancelar = async <T>(p: Promise<T>): Promise<T | typeof CANCELADA> => {
       const senal = intencion.senal;
       if (!senal) return p;
@@ -108,17 +113,22 @@ export class AgentRunner {
     for (let paso = 1; paso <= maxPasos; paso++) {
       if (cancelada()) return salidaCancelada();
       let respuesta;
+      const inicioLlm = ahoraMs();
       try {
-        const r = await hastaCancelar(llm.generate({ system: sistema, messages: hist, tools, toolMode: 'any', etiqueta: `agente:${agente.nombre}` }));
+        const r = await hastaCancelar(llm.generate({ system: sistema, messages: hist, tools, toolMode: 'any', etiqueta: `agente:${agente.nombre}`, ...(intencion.senal ? { senal: intencion.senal } : {}) }));
         if (r === CANCELADA) return salidaCancelada();
         respuesta = r;
       } catch (e) {
-        t('llm_error', { mensaje: e instanceof Error ? e.message : String(e) });
+        // Un aborto de la persona hace fallar la llamada: no es una falla del modelo.
+        if (cancelada()) return salidaCancelada();
+        intencion.medicion?.llamadaModelo();
+        t('llm_error', { duracion_ms: duracionMs(inicioLlm, ahoraMs()), ...(e instanceof LlmError && e.codigo ? { codigo: e.codigo } : {}), mensaje: e instanceof Error ? e.message : String(e) });
         if (e instanceof LlmError && e.codigo === 'PRESUPUESTO_AGOTADO') return error('PRESUPUESTO_AGOTADO', 'Se agotó el presupuesto del asistente.', 'Avisar a quien administra el sistema.', false);
         return error('LLM_NO_DISPONIBLE', 'No pude consultar al asistente en este momento. Probá de nuevo en unos segundos.', 'Reintentar el pedido.', true);
       }
       if (cancelada()) return salidaCancelada();
-      t('llm_respuesta', { paso, llamadas: respuesta.toolCalls.map((c) => c.name), texto: respuesta.text ? true : false });
+      intencion.medicion?.llamadaModelo(respuesta.uso);
+      t('llm_respuesta', { paso, llamadas: respuesta.toolCalls.map((c) => c.name), texto: respuesta.text ? true : false, duracion_ms: duracionMs(inicioLlm, ahoraMs()), ...camposDeUso(respuesta.uso) });
       hist.push({ role: 'assistant', toolCalls: respuesta.toolCalls, ...(respuesta.text ? { text: respuesta.text } : {}), ...(respuesta.raw !== undefined ? { raw: respuesta.raw } : {}) });
 
       if (respuesta.toolCalls.length === 0) {
@@ -214,8 +224,15 @@ export class AgentRunner {
     if (!disponibles.includes(call.name)) return bloqueada('sin_permiso_o_inexistente', `No tenés permiso para usar ${call.name}.`, 'PERMISO_DENEGADO');
 
     t('tool_llamada', { tool: call.name, args: clonar(call.args) });
-    const { resultado, argsLimpios, reservadosDescartados } = await herramientas.invocar(call.name, call.args, contexto, { intentId: intencion.intentId, callId: call.id });
+    if (intencion.medicion) intencion.medicion.tools++;
+    const ahoraMs = this.deps.ahoraMs ?? relojMsPorDefecto;
+    const inicioTool = ahoraMs();
+    const { resultado, argsLimpios, reservadosDescartados, argsInvalidos, excepcion, validacionOmitida, intentos } = await herramientas.invocar(call.name, call.args, contexto, { intentId: intencion.intentId, callId: call.id });
+    const duracion_ms = duracionMs(inicioTool, ahoraMs());
     if (reservadosDescartados.length) t('campos_reservados_descartados', { tool: call.name, campos: reservadosDescartados });
+    if (validacionOmitida) t('validacion_args_omitida', { tool: call.name, motivo: validacionOmitida });
+    if (intentos !== undefined && intentos > 1) t('tool_reintento', { tool: call.name, intentos });
+    if (excepcion !== undefined) t('tool_excepcion', { tool: call.name, mensaje: excepcion });
 
     if (!resultado.ok) {
       const codigo = resultado.datos['codigo'];
@@ -223,21 +240,23 @@ export class AgentRunner {
         intencion.codigos.add(codigo);
         const accion = resultado.datos['accion_sugerida'];
         // "Probá con otro período." es para la persona; "Verificá con listar_x." es para el modelo y no se muestra.
-        if (typeof accion === 'string' && accion.trim() && !/\b[a-z]+_[a-z_]+\b/.test(accion)) (intencion.accionesServidor ??= new Map()).set(codigo, accion.trim());
+        // La de PARAMETRO_INVALIDO local también es para el modelo (le dice cómo corregir sus argumentos).
+        if (!argsInvalidos && typeof accion === 'string' && accion.trim() && !/\b[a-z]+_[a-z_]+\b/.test(accion)) (intencion.accionesServidor ??= new Map()).set(codigo, accion.trim());
       }
-      t('tool_error', { tool: call.name, resultado: resumenResultado(resultado.datos) });
-      return { callId: call.id, name: call.name, result: resultado.datos };
+      t('tool_error', { tool: call.name, resultado: resumenResultado(resultado.datos), duracion_ms });
+      // Un error del servidor puede traer campos con nombre de secreto: se limpian igual que un resultado ok.
+      return { callId: call.id, name: call.name, result: quitarSecretos(resultado.datos) };
     }
 
     const salida: Obj = resultado.datos;
     intencion.memoria.absorber(salida);
     if (esPreparar(call.name) && typeof salida['proposal_id'] === 'string' && typeof salida['confirmation_token'] === 'string') {
       const fuente = store.guardarPropuesta(call.name, argsLimpios, salida, intencion.intentId, agente.nombre);
-      t('propuesta_guardada', { tool: call.name, proposal_id: fuente.id });
+      t('propuesta_guardada', { tool: call.name, proposal_id: fuente.id, duracion_ms });
       return { callId: call.id, name: call.name, result: ProposalStore.paraLlm(salida) };
     }
     const fuente = store.guardarLectura(call.name, argsLimpios, salida, intencion.intentId, agente.nombre);
-    t('tool_ok', { tool: call.name, resultado: resumenResultado(salida), source_id: fuente.id });
+    t('tool_ok', { tool: call.name, resultado: resumenResultado(salida), source_id: fuente.id, duracion_ms });
     return { callId: call.id, name: call.name, result: ProposalStore.paraLlm(salida, fuente) };
   }
 }

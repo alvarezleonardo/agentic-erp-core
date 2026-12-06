@@ -8,12 +8,13 @@ import { Confirmador, type ResultadoConfirmacion } from './Confirmador.js';
 import { ContractValidator } from './ContractValidator.js';
 import type { Herramientas } from './Herramientas.js';
 import { HIDRATADORES_BASE, type Hidratador } from './hidratacion.js';
-import { MemoriaIntencion, MemoriaSesion } from './memoria.js';
+import { MemoriaIntencion, MemoriaSesion, type DesenlacePropuesta } from './memoria.js';
+import { VERSION_ESTADO_SESION, type AlmacenSesiones, type EstadoSesion } from './persistencia.js';
 import type { Permisos } from './permisos.js';
 import { ProposalStore, type Fuente } from './ProposalStore.js';
 import type { PlanRouter, Router } from './Router.js';
-import { Trace } from './trace.js';
-import { esObjeto, nuevoIntentId, nuevoSessionId, nuevoTraceId, type Obj } from './util.js';
+import { MedicionIntencion, Trace, camposDeUso, duracionMs, relojMsPorDefecto, type RelojMs } from './trace.js';
+import { clonar, esObjeto, nuevoIntentId, nuevoSessionId, nuevoTraceId, type Obj } from './util.js';
 
 export interface OpcionesOrquestador {
   router: Router;
@@ -25,6 +26,11 @@ export interface OpcionesOrquestador {
   trace?: Trace;
   maxPasos?: number;
   reloj?: () => Date;
+  /**
+   * Reloj monótono en milisegundos para las duraciones de las trazas (`duracion_ms`), por defecto `performance.now`.
+   * Con uno fijo o con paso constante las duraciones son deterministas (pruebas, documentación).
+   */
+  ahoraMs?: RelojMs;
   /** Política de step-up del despliegue, además de `requiere_step_up` que declara cada propuesta. */
   requiereStepUp?: (fuente: Fuente) => boolean;
   /** Hidratadores propios, además de los genéricos. */
@@ -44,6 +50,11 @@ export interface OpcionesOrquestador {
    * una lista. Los `preparar_*` siempre se muestran con `ConfirmationCard`.
    */
   componentesPorTool?: Readonly<Record<string, string>>;
+  /**
+   * Si está, cada `Sesion` guarda su foto (`EstadoSesion`) al terminar de procesar un mensaje, y `Orquestador.retomar` la
+   * recupera en otro proceso o instancia. Un fallo al guardar no rompe la respuesta: queda el evento de traza `sesion_no_guardada`.
+   */
+  almacenSesiones?: AlmacenSesiones;
 }
 
 export const CLAVES_IGNORADAS_EN_MEMORIA: readonly string[] = ['id', 'tenant_id'];
@@ -56,6 +67,9 @@ export interface CorridaIntencion {
   plan: PlanRouter;
   salidas: { dominio: string; salida: SalidaAgente }[];
 }
+
+/** Cómo terminó una intención (o un tramo): `aclaracion` quiere decir que quedó esperando una elección de la persona. */
+export type ResultadoIntencion = 'ok' | 'error' | 'cancelada' | 'aclaracion';
 
 type Pendiente =
   | { tipo: 'dominio'; texto: string; ctx: ContextoIntencion }
@@ -79,37 +93,99 @@ export class Orquestador {
   crearSesion(contexto: ContextoSesion): Sesion {
     return new Sesion(this, contexto);
   }
+
+  /**
+   * Retoma una sesión desde su foto. Se rechaza si la versión es desconocida o si `tenant`/`usuario` no son los de la foto
+   * (el rol sí puede cambiar: lo decide quien autentica). Una aclaración en curso (`pendiente`) no se retoma: la persona vuelve a pedir.
+   */
+  retomarSesion(estado: EstadoSesion, contexto: ContextoSesion): Sesion {
+    if (!esObjeto(estado) || estado.version !== VERSION_ESTADO_SESION) throw new Error(`Versión de foto de sesión desconocida: ${esObjeto(estado) ? String(estado.version) : typeof estado}`);
+    if (estado.tenant !== contexto.tenant || estado.usuario !== contexto.usuario) throw new Error('La foto de la sesión es de otra identidad (tenant o usuario): no se puede retomar');
+    return new Sesion(this, contexto, estado);
+  }
+
+  /** Carga la foto del almacén (`almacenSesiones`) y la retoma; `undefined` si no hay foto de ese `sessionId`. */
+  async retomar(sessionId: string, contexto: ContextoSesion): Promise<Sesion | undefined> {
+    const almacen = this.opciones.almacenSesiones;
+    if (!almacen) throw new Error('retomar necesita la opción almacenSesiones');
+    const estado = await almacen.cargar(sessionId);
+    return estado ? this.retomarSesion(estado, contexto) : undefined;
+  }
 }
 
 export class Sesion {
-  readonly sessionId = nuevoSessionId();
+  readonly sessionId: string;
   readonly store: ProposalStore;
   readonly compositor: Compositor;
-  readonly memoria = new MemoriaSesion();
+  readonly memoria: MemoriaSesion;
   /** Última corrida, para evals y pruebas. */
   ultimaCorrida: CorridaIntencion | undefined;
 
   private readonly runner: AgentRunner;
   private readonly confirmador: Confirmador;
   private readonly hidratadores: Readonly<Record<string, Hidratador>>;
+  private readonly ahoraMs: RelojMs;
   private pendiente: Pendiente | undefined;
   private intencionActual: { intentId: string; control: AbortController } | undefined;
 
   constructor(
     private readonly orq: Orquestador,
     readonly contexto: ContextoSesion,
+    estado?: EstadoSesion,
   ) {
     const o = orq.opciones;
     const reloj = o.reloj ?? (() => new Date());
-    this.store = new ProposalStore(() => reloj().getTime());
+    this.ahoraMs = o.ahoraMs ?? relojMsPorDefecto;
+    this.sessionId = estado?.sessionId ?? nuevoSessionId();
+    this.store = estado ? ProposalStore.restaurar(estado.store, () => reloj().getTime()) : new ProposalStore(() => reloj().getTime());
+    this.memoria = estado ? MemoriaSesion.restaurar(estado.memoria) : new MemoriaSesion();
     this.hidratadores = o.hidratadores ? { ...HIDRATADORES_BASE, ...o.hidratadores } : HIDRATADORES_BASE;
     this.compositor = new Compositor(this.sessionId, orq.validador, this.store, reloj, this.hidratadores);
-    this.runner = new AgentRunner({ llm: o.llm, herramientas: o.herramientas, trace: orq.trace, ...(o.permisos ? { permisos: o.permisos } : {}), ...(o.maxPasos ? { maxPasos: o.maxPasos } : {}) });
-    this.confirmador = new Confirmador(this.store, o.herramientas, orq.trace, { reloj, ...(o.requiereStepUp ? { requiereStepUp: o.requiereStepUp } : {}) });
+    this.runner = new AgentRunner({ llm: o.llm, herramientas: o.herramientas, trace: orq.trace, ahoraMs: this.ahoraMs, ...(o.permisos ? { permisos: o.permisos } : {}), ...(o.maxPasos ? { maxPasos: o.maxPasos } : {}) });
+    this.confirmador = new Confirmador(this.store, o.herramientas, orq.trace, { reloj, ahoraMs: this.ahoraMs, ...(o.requiereStepUp ? { requiereStepUp: o.requiereStepUp } : {}), ...(o.permisos ? { permisos: o.permisos } : {}) });
+    if (!estado) return;
+    if (estado.soportados) this.compositor.soportados = clonar(estado.soportados);
+    if (estado.ultimaCorrida) this.ultimaCorrida = { ...estado.ultimaCorrida, texto: '', plan: { plan: [], origen: 'sin_clasificar', entidades: {} }, salidas: [] };
+    if (estado.intencionActual) this.intencionActual = { intentId: estado.intencionActual.intentId, control: new AbortController() };
+  }
+
+  /** Foto serializable de la sesión (ver `EstadoSesion`): sin tokens en claro, sin la aclaración en curso. */
+  exportar(): EstadoSesion {
+    return {
+      version: VERSION_ESTADO_SESION,
+      sessionId: this.sessionId,
+      tenant: this.contexto.tenant,
+      usuario: this.contexto.usuario,
+      guardadoEn: (this.orq.opciones.reloj ?? (() => new Date()))().toISOString(),
+      store: this.store.exportar(),
+      memoria: this.memoria.exportar(),
+      ...(this.compositor.soportados ? { soportados: clonar(this.compositor.soportados) } : {}),
+      ...(this.ultimaCorrida ? { ultimaCorrida: { intentId: this.ultimaCorrida.intentId, traceId: this.ultimaCorrida.traceId } } : {}),
+      ...(this.intencionActual ? { intencionActual: { intentId: this.intencionActual.intentId } } : {}),
+    };
+  }
+
+  /** Guarda la foto en `almacenSesiones`. Nunca lanza: un fallo del almacén no puede tapar la respuesta ni el error original. */
+  private async guardar(): Promise<void> {
+    const almacen = this.orq.opciones.almacenSesiones;
+    if (!almacen) return;
+    try {
+      await almacen.guardar(this.sessionId, this.exportar());
+    } catch (e) {
+      this.orq.trace.registrar(this.ultimaCorrida?.traceId ?? 'tr_sesion', this.ultimaCorrida?.intentId ?? 'int_sesion', 'sesion_no_guardada', { session_id: this.sessionId, mensaje: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   /** Punto de entrada único: recibe un mensaje de la superficie (validado contra client-message.schema.json) y devuelve los sobres que emite. */
   async manejar(msg: unknown): Promise<Sobre[]> {
+    try {
+      return await this.despachar(msg);
+    } finally {
+      await this.guardar();
+    }
+  }
+
+  private async despachar(msg: unknown): Promise<Sobre[]> {
     const v = this.orq.validador.validarMensajeCliente(msg);
     if (!v.ok) {
       const ctx = this.ctxOrquestador('int_invalido', 'tr_invalido');
@@ -123,7 +199,7 @@ export class Sesion {
         return [];
       case 'user.input': {
         const comando = comandoDeMensaje(m);
-        return comando ? this.comando(comando, typeof m['text'] === 'string' ? m['text'] : `[directo] ${comando.tool}`) : this.texto(String(m['text']));
+        return comando ? this.ejecutarComando(comando, typeof m['text'] === 'string' ? m['text'] : `[directo] ${comando.tool}`) : this.ejecutarTexto(String(m['text']));
       }
       case 'ui.dismissed':
         return this.alDescartar(String(m['intent_id']), m['reason'] === 'user');
@@ -132,22 +208,34 @@ export class Sesion {
     }
   }
 
-  /** Atajo de `user.input`. */
+  /** Atajo de `user.input`. Guarda la foto al terminar, igual que `manejar`. */
   async texto(texto: string): Promise<Sobre[]> {
+    try {
+      return await this.ejecutarTexto(texto);
+    } finally {
+      await this.guardar();
+    }
+  }
+
+  private async ejecutarTexto(texto: string): Promise<Sobre[]> {
     // Una intención nueva retira lo anterior: las propuestas abiertas quedan abandonadas.
-    if (this.intencionActual) this.store.abandonarIntencion(this.intencionActual.intentId);
+    if (this.intencionActual) this.anotarCierre(this.store.abandonarIntencion(this.intencionActual.intentId), 'abandonada');
     this.pendiente = undefined;
     const intentId = nuevoIntentId();
     const traceId = nuevoTraceId();
     const control = new AbortController();
     this.intencionActual = { intentId, control };
-    const ctx: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), senal: control.signal };
+    const medicion = new MedicionIntencion(this.ahoraMs());
+    const ctx: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), senal: control.signal, medicion };
     const emitidos: Sobre[] = [];
     const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, datos);
 
     t('intencion_inicio', { texto, rol: this.contexto.rol });
+    const inicioRouter = this.ahoraMs();
     const plan = await this.orq.opciones.router.enrutar(texto);
-    t('router', { plan: plan.plan, origen: plan.origen, ...(plan.motivo ? { motivo: plan.motivo } : {}) });
+    const duracionRouter = duracionMs(inicioRouter, this.ahoraMs());
+    if (plan.consultoModelo) medicion.llamadaModelo(plan.uso);
+    t('router', { plan: plan.plan, origen: plan.origen, ...(plan.motivo ? { motivo: plan.motivo } : {}), duracion_ms: duracionRouter, ...camposDeUso(plan.uso) });
     this.ultimaCorrida = { intentId, traceId, texto, plan, salidas: [] };
 
     if (plan.plan.length === 0) {
@@ -155,6 +243,7 @@ export class Sesion {
       const dominios = this.orq.opciones.agentes.todos().map((a) => ({ id: a.dominio, etiqueta: a.descripcion }));
       this.pendiente = { tipo: 'dominio', texto, ctx };
       emitidos.push(this.compositor.sobreClarificacionFija(this.ctxOrquestador(intentId, traceId), '¿Con qué área querés trabajar?', dominios));
+      this.cerrarIntencion(ctx, 'aclaracion');
       return emitidos;
     }
     await this.ejecutarPlan(ctx, plan.plan, texto, texto, emitidos);
@@ -168,12 +257,33 @@ export class Sesion {
    * guarda la propuesta y muestra su ConfirmationCard como en una corrida normal.
    */
   async comando(cmd: Comando, descripcion: string): Promise<Sobre[]> {
-    if (this.intencionActual) this.store.abandonarIntencion(this.intencionActual.intentId);
+    try {
+      return await this.ejecutarComando(cmd, descripcion);
+    } finally {
+      await this.guardar();
+    }
+  }
+
+  private async ejecutarComando(cmd: Comando, descripcion: string): Promise<Sobre[]> {
+    if (this.intencionActual) this.anotarCierre(this.store.abandonarIntencion(this.intencionActual.intentId), 'abandonada');
     this.pendiente = undefined;
     const intentId = nuevoIntentId();
     const traceId = nuevoTraceId();
     const control = new AbortController();
     this.intencionActual = { intentId, control };
+    const ctxFin: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), medicion: new MedicionIntencion(this.ahoraMs()) };
+    // Cualquier salida que no marque otra cosa (incluida una excepción) cuenta como error.
+    const desenlace: { resultado: ResultadoIntencion; codigo?: string } = { resultado: 'error', codigo: 'INTERNO' };
+    try {
+      return await this.cuerpoComando(cmd, descripcion, ctxFin, desenlace);
+    } finally {
+      this.cerrarIntencion(ctxFin, desenlace.resultado, desenlace.codigo);
+    }
+  }
+
+  private async cuerpoComando(cmd: Comando, descripcion: string, ctxFin: ContextoIntencion, desenlace: { resultado: ResultadoIntencion; codigo?: string }): Promise<Sobre[]> {
+    const { intentId, traceId } = ctxFin;
+    const med = ctxFin.medicion;
     const { herramientas, permisos, agentes } = this.orq.opciones;
     const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, datos);
     const dueno = agentes.todos().find((a) => a.tools.includes(cmd.tool));
@@ -184,16 +294,28 @@ export class Sesion {
     const ctxError = this.ctxOrquestador(intentId, traceId, dueno?.nombre ?? 'orquestador');
     const rechazar = (codigo: string, mensaje: string, accion?: string): Sobre[] => {
       t('comando_rechazado', { tool: cmd.tool, codigo });
+      desenlace.codigo = codigo;
       return [this.compositor.sobreError(ctxError, codigo, mensaje, accion, false)];
     };
     if (esConfirmar(cmd.tool)) return rechazar('COMANDO_NO_PERMITIDO', 'Confirmar no se puede pedir como comando: lo hace la persona desde la tarjeta de confirmación.');
     if (!herramientas.existe(cmd.tool) || !dueno) return rechazar('COMANDO_DESCONOCIDO', 'Esa operación no existe.');
     if (permisos && !permisos.puede(cmd.tool, this.contexto.rol)) return rechazar('PERMISO_DENEGADO', 'No tenés permiso para esa operación.', 'Pedile el permiso a quien administra el sistema.');
 
-    const { resultado, argsLimpios, reservadosDescartados } = await herramientas.invocar(cmd.tool, cmd.args, this.contexto, { intentId, callId: `cmd_${intentId}` });
+    if (med) med.tools++;
+    const inicioTool = this.ahoraMs();
+    const { resultado, argsLimpios, reservadosDescartados, excepcion, validacionOmitida, intentos } = await herramientas.invocar(cmd.tool, cmd.args, this.contexto, { intentId, callId: `cmd_${intentId}` });
+    const duracion_ms = duracionMs(inicioTool, this.ahoraMs());
     if (reservadosDescartados.length) t('campos_reservados_descartados', { tool: cmd.tool, campos: reservadosDescartados });
+    if (validacionOmitida) t('validacion_args_omitida', { tool: cmd.tool, motivo: validacionOmitida });
+    if (intentos !== undefined && intentos > 1) t('tool_reintento', { tool: cmd.tool, intentos });
+    if (excepcion !== undefined) t('tool_excepcion', { tool: cmd.tool, mensaje: excepcion });
     const ctxComp: ContextoComposicion = { intentId, traceId, agente: dueno.nombre, componentesPermitidos: [] };
-    const cerrar = (sobre: Sobre, esError: boolean, componente: string, fuenteId?: string): Sobre[] => {
+    const cerrar = (sobre: Sobre, esError: boolean, componente: string, fuenteId?: string, codigo?: string): Sobre[] => {
+      if (esError) desenlace.codigo = codigo ?? 'COMANDO_FALLIDO';
+      else {
+        desenlace.resultado = 'ok';
+        delete desenlace.codigo;
+      }
       this.ultimaCorrida?.salidas.push({ dominio: dueno.dominio, salida: { sobre, esError, componente, ...(fuenteId ? { fuenteId } : {}), acciones: [] } });
       return [sobre];
     };
@@ -201,9 +323,9 @@ export class Sesion {
     if (!resultado.ok) {
       const codigo = typeof resultado.datos['codigo'] === 'string' ? resultado.datos['codigo'] : 'COMANDO_FALLIDO';
       const accion = typeof resultado.datos['accion_sugerida'] === 'string' ? resultado.datos['accion_sugerida'] : undefined;
-      t('tool_error', { tool: cmd.tool, codigo });
-      const sobre = this.compositor.sobreError(ctxError, codigo, typeof resultado.datos['mensaje'] === 'string' ? resultado.datos['mensaje'] : 'No se pudo completar la operación.', accion, false);
-      return cerrar(sobre, true, 'ErrorNotice');
+      t('tool_error', { tool: cmd.tool, codigo, duracion_ms });
+      const sobre = this.compositor.sobreError(ctxError, codigo, typeof resultado.datos['mensaje'] === 'string' ? resultado.datos['mensaje'] : 'No se pudo completar la operación.', accion, excepcion !== undefined);
+      return cerrar(sobre, true, 'ErrorNotice', undefined, codigo);
     }
 
     const salida: Obj = resultado.datos;
@@ -212,10 +334,10 @@ export class Sesion {
     let directiva: { componente: string; fuente: string; salida: Obj } | undefined;
     if (esPreparar(cmd.tool) && typeof salida['proposal_id'] === 'string' && typeof salida['confirmation_token'] === 'string') {
       const f = this.store.guardarPropuesta(cmd.tool, argsLimpios, salida, intentId, dueno.nombre);
-      t('propuesta_guardada', { tool: cmd.tool, proposal_id: f.id });
+      t('propuesta_guardada', { tool: cmd.tool, proposal_id: f.id, duracion_ms });
       directiva = { componente: 'ConfirmationCard', fuente: f.id, salida };
     } else if (esPreparar(cmd.tool)) {
-      return cerrar(this.compositor.sobreError(ctxError, 'RESPUESTA_INVALIDA', 'El servidor no devolvió una propuesta válida.', undefined, false), true, 'ErrorNotice');
+      return cerrar(this.compositor.sobreError(ctxError, 'RESPUESTA_INVALIDA', 'El servidor no devolvió una propuesta válida.', undefined, false), true, 'ErrorNotice', undefined, 'RESPUESTA_INVALIDA');
     } else {
       const pedido = this.orq.opciones.componentesPorTool?.[cmd.tool];
       let fuente = this.store.guardarLectura(cmd.tool, argsLimpios, salida, intentId, dueno.nombre);
@@ -226,25 +348,28 @@ export class Sesion {
         fuente = this.store.guardarLectura(cmd.tool, argsLimpios, vista.salida, intentId, dueno.nombre);
         componente = vista.componente;
       }
-      t('tool_ok', { tool: cmd.tool, source_id: fuente.id, componente });
+      t('tool_ok', { tool: cmd.tool, source_id: fuente.id, componente, duracion_ms });
       directiva = { componente, fuente: fuente.id, salida };
     }
 
     const comp = this.compositor.componer({ tipo: 'render_ui', component: directiva.componente, proposal_id: directiva.fuente }, { ...ctxComp, componentesPermitidos: [directiva.componente] });
     if (!comp.ok) {
       t('validacion_fallida', { errores: comp.errores });
-      return cerrar(this.compositor.sobreError(ctxError, 'UI_INVALIDA', 'No pude armar la pantalla para esto.', undefined, true), true, 'ErrorNotice');
+      return cerrar(this.compositor.sobreError(ctxError, 'UI_INVALIDA', 'No pude armar la pantalla para esto.', undefined, true), true, 'ErrorNotice', undefined, 'UI_INVALIDA');
     }
     t('directiva_final', { directiva: 'comando', componente: directiva.componente, fuente: comp.fuenteId, valida: true });
     this.ultimaCorrida?.salidas.push({ dominio: dueno.dominio, salida: { sobre: comp.sobre, esError: false, componente: directiva.componente, ...(comp.fuenteId ? { fuenteId: comp.fuenteId } : {}), acciones: comp.acciones } });
     const f = foco(memoria, this.orq.opciones.clavesIgnoradasEnMemoria);
     this.memoria.recordar({ texto: descripcion, dominios: [dueno.dominio], ...(f ? { foco: f } : {}) });
+    desenlace.resultado = 'ok';
+    delete desenlace.codigo;
     return [comp.sobre];
   }
 
   private async ejecutarPlan(ctx: ContextoIntencion, dominios: string[], texto: string, entradaPrimera: string, emitidos: Sobre[]): Promise<void> {
     const { agentes, contextoDelNegocio } = this.orq.opciones;
     const extra = contextoDelNegocio?.(this.contexto);
+    let ultima: SalidaAgente | undefined;
     for (const [i, dominio] of dominios.entries()) {
       const agente = agentes.get(dominio);
       if (!agente) continue;
@@ -255,6 +380,7 @@ export class Sesion {
       emitidos.push(this.compositor.sobreStatus(ctx.intentId, ctx.traceId, agente.nombre, 'pensando'));
       const salida = await this.runner.ejecutar(agente, ctx, this.contexto, this.store, this.compositor, entrada, extra);
       this.ultimaCorrida?.salidas.push({ dominio, salida });
+      ultima = salida;
       emitidos.push(this.compositor.sobreStatus(ctx.intentId, ctx.traceId, agente.nombre, salida.esError ? 'error' : 'listo'));
       emitidos.push(salida.sobre);
       if (salida.cancelado || salida.esError) break;
@@ -265,6 +391,20 @@ export class Sesion {
       ctx.memoria.completados.push(dominio);
     }
     this.memoria.recordar({ texto, dominios: ctx.memoria.completados, ...(foco(ctx.memoria, this.orq.opciones.clavesIgnoradasEnMemoria) ? { foco: foco(ctx.memoria, this.orq.opciones.clavesIgnoradasEnMemoria)! } : {}) });
+    if (ultima?.cancelado) this.cerrarIntencion(ctx, 'cancelada');
+    else if (ultima?.esError) this.cerrarIntencion(ctx, 'error', ultima.codigoError);
+    else this.cerrarIntencion(ctx, this.pendiente?.tipo === 'aclaracion' ? 'aclaracion' : 'ok');
+  }
+
+  /**
+   * Cierra la corrida (o el tramo, si la intención se retoma tras una aclaración) con sus totales. La medición se marca como cerrada:
+   * un segundo cierre del mismo tramo no emite nada.
+   */
+  private cerrarIntencion(ctx: ContextoIntencion, resultado: ResultadoIntencion, codigo?: string): void {
+    const m = ctx.medicion;
+    if (!m || m.cerrada) return;
+    m.cerrada = true;
+    this.orq.trace.registrar(ctx.traceId, ctx.intentId, 'intencion_fin', { resultado, ...(codigo ? { codigo } : {}), duracion_ms: duracionMs(m.inicioMs, this.ahoraMs()), ...m.campos() });
   }
 
   private async alAccionar(m: Obj): Promise<Sobre[]> {
@@ -279,6 +419,7 @@ export class Sesion {
       if (!proposalId) return [this.compositor.sobreToast(this.ctxOrquestador(intentId, traceId), 'error', 'Falta indicar qué confirmar.')];
       const conf = esObjeto(m['confirmation']) ? m['confirmation'] : {};
       const step = esObjeto(conf['step_up']) ? conf['step_up'] : undefined;
+      const estadoAntes = fuente?.estado;
       const r = await this.confirmador.confirmar(
         {
           proposalId,
@@ -289,10 +430,12 @@ export class Sesion {
         this.contexto,
         traceId,
       );
+      this.anotarConfirmacion(r, fuente, estadoAntes);
       return this.respuestaDeConfirmacion(r, { intentId, traceId, agente });
     }
     if (accion === 'cancelar') {
       const abandonadas = this.store.abandonarIntencion(intentId);
+      this.anotarCierre(abandonadas, 'cancelada');
       this.orq.trace.registrar(traceId, intentId, 'cancelada_por_persona', { propuestas: abandonadas });
       this.pendiente = undefined;
       return [this.compositor.sobreDismiss(intentId, traceId, agente)];
@@ -301,6 +444,29 @@ export class Sesion {
     if (accion === 'elegir' && typeof m['option_id'] === 'string') return this.alElegir(m['option_id'], intentId);
     this.orq.trace.registrar(traceId, intentId, 'accion_desconocida', { accion });
     return [];
+  }
+
+  /** Anota en la memoria de la sesión el desenlace de propuestas que se acaban de cerrar (solo tool, id y desenlace). */
+  private anotarCierre(ids: readonly string[], desenlace: DesenlacePropuesta): void {
+    for (const id of ids) {
+      const f = this.store.get(id);
+      if (f) this.memoria.anotarDesenlace({ proposalId: id, tool: f.tool, desenlace });
+    }
+  }
+
+  /**
+   * Qué le cuenta la confirmación a la memoria. Un rechazo corregible (credencial incorrecta, falta step-up, sin respuesta,
+   * token inválido) no anota nada: la propuesta sigue abierta. Los cierres definitivos son los que el `Confirmador` ya
+   * resolvió: vencida, ya confirmada (se aplicó antes) y el resto de lo que dejó la propuesta abandonada.
+   */
+  private anotarConfirmacion(r: ResultadoConfirmacion, antes: Fuente | undefined, estadoAntes: Fuente['estado'] | undefined): void {
+    if (antes?.kind !== 'proposal') return;
+    const anotar = (desenlace: DesenlacePropuesta): void => this.memoria.anotarDesenlace({ proposalId: antes.id, tool: antes.tool, desenlace });
+    if (r.ok) return anotar('confirmada');
+    if (r.codigo === 'PROPUESTA_YA_CONFIRMADA') return anotar('confirmada');
+    if (r.codigo === 'PROPUESTA_EXPIRADA') return anotar('vencida');
+    // Estaba abierta y ahora no: el rechazo la cerró de forma definitiva.
+    if (estadoAntes === 'abierta' && this.store.get(antes.id)?.estado === 'abandonada') anotar('rechazada');
   }
 
   private respuestaDeConfirmacion(r: ResultadoConfirmacion, c: { intentId: string; traceId: string; agente: string }): Sobre[] {
@@ -320,6 +486,7 @@ export class Sesion {
     if (p.tipo === 'dominio') {
       if (!this.orq.opciones.agentes.get(opcionId)) return [];
       this.pendiente = undefined;
+      p.ctx.medicion = new MedicionIntencion(this.ahoraMs());
       this.ultimaCorrida = { intentId: p.ctx.intentId, traceId: p.ctx.traceId, texto: p.texto, plan: { plan: [opcionId], origen: 'sin_clasificar', entidades: {} }, salidas: [] };
       await this.ejecutarPlan(p.ctx, [opcionId], p.texto, p.texto, emitidos);
       return emitidos;
@@ -327,6 +494,7 @@ export class Sesion {
     const opcion = p.opciones.find((o) => o.id === opcionId);
     if (!opcion || p.ctx.intentId !== intentId) return [];
     this.pendiente = undefined;
+    p.ctx.medicion = new MedicionIntencion(this.ahoraMs());
     this.orq.trace.registrar(p.ctx.traceId, p.ctx.intentId, 'aclaracion_resuelta', { opcion: opcionId });
     await this.ejecutarPlan(p.ctx, [p.dominio, ...p.resto], p.texto, `La persona eligió la opción ${opcion.id} (${opcion.etiqueta}). Seguí con el pedido original.`, emitidos);
     return emitidos;
@@ -335,6 +503,7 @@ export class Sesion {
   private alDescartar(intentId: string, porPersona: boolean): Sobre[] {
     if (porPersona && this.intencionActual?.intentId === intentId) this.intencionActual.control.abort();
     const abandonadas = this.store.abandonarIntencion(intentId);
+    this.anotarCierre(abandonadas, porPersona ? 'cancelada' : 'abandonada');
     this.orq.trace.registrar('tr_descarte', intentId, 'ui_descartada', { por_persona: porPersona, propuestas: abandonadas });
     return [];
   }

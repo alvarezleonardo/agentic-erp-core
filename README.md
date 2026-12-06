@@ -65,9 +65,9 @@ An agent that reads your ERP is easy. One you can trust to prepare a supplier or
 | Hybrid router | Spanish rules first; if they are not enough, the model classifies through a function call; if nothing classifies, the person is asked. |
 | Never left hanging | Every run ends in `render_ui`, `clarify` or `report_error`, even if the model goes down or the budget runs out. |
 
-The full principles are in [ADR-001](docs/adr/ADR-001-principios.md).
+The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). MCP elicitation for the step-up reason (experimental; the client opts in with `alPedirDatos` in `ClienteMcp`) is in [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md).
 
-The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)).
+The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)). How it combines with LangGraph: [LangGraph and propose/confirm](docs/langgraph-comparison.md) (also in Spanish: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md)).
 
 ## Where it fits in the agentic loop
 
@@ -78,7 +78,7 @@ Placed in the loop described by [IBM](https://www.ibm.com/think/topics/agentic-a
 | Perceive | `Router` (Spanish rules and, if they are not enough, classification by the model), `Permisos` per role, session context injected by `Herramientas` |
 | Reason and plan | Each domain agent's `AgentRunner` (a bounded 6-step loop), with the domain plan built by the `Router` |
 | Act | The agent's reads and `preparar_*` tools; the `Compositor` builds the screen and the person confirms. Only the `Confirmador` calls `confirmar_*` |
-| Learn or adapt | None. `MemoriaIntencion` and `MemoriaSesion` keep ids, focus and the last 5 intents to pick the thread back up; they do not change behavior across sessions |
+| Learn or adapt | None. `MemoriaIntencion` and `MemoriaSesion` keep ids, focus, the last 5 intents and the outcome of the last 5 proposals (confirmed, canceled, expired, rejected or abandoned; tool and id only, no amounts or reasons) to pick the thread back up; they do not change behavior across sessions |
 | Orchestrate | `Orquestador`: runs the plan's agents in a fixed order; the traces (`Trace`) leave every step auditable |
 
 The core does not learn or adapt by itself, and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write.
@@ -119,6 +119,7 @@ contracts/genui/ versioned generic components (JSON Schema)
 apps/web/        reference web surface (Next.js): GenUI renderer, demo server, audit tape, e2e tests
 examples/erp-sintetico/  deterministic ERP (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and price lists, daily operations) + router rules
   src/agentes/<area>/    one agent per folder: agente.ts and playbook.md (the prompt)
+examples/langgraph/      a LangGraph.js graph as the agent, with confirmation through the Confirmador
 evals/           73 golden phrases, runner and report
 tests/           end-to-end security tests
 docs/adr/        design decisions
@@ -142,6 +143,31 @@ npm run e2e          # browser tests of the web demo (needs Chromium, see below)
 
 To run against a real model, copy `.env.example` to `.env`, fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any endpoint compatible with `/chat/completions`) and run `npm run eval -- --proveedor=openai`. The provider respects a spend cap (`LLM_LIMITE_USD`). There are no keys in the repository.
 
+With a real model the run only reports by default; to make it fail you add thresholds (the flags go after `--`):
+
+```bash
+npm run eval:real -- --umbral=0.9 --umbral-tools=0.9 --costo-max-usd=0.5 --latencia-max-ms=20000
+```
+
+- `--umbral=<0..1>`: minimum fraction of correct phrases. `--umbral-tools` and `--umbral-componente` apply the same to the tools and component columns.
+- `--costo-max-usd=<n>`: fails if the measured cost exceeds it, or if it cannot be computed (a model without a configured price).
+- `--latencia-max-ms=<n>`: fails if the p95 per phrase exceeds it. The report also gives the median and the maximum.
+- `--trayectoria=estricta|superconjunto`: how tools are compared. `estricta` requires the same list in the same order; `superconjunto` (default) only requires that the expected ones are among those used.
+
+If a threshold is not met the process exits with code 1 and prints which one, with the measured and the required value. An invalid flag exits with code 2. Offline the 100 % is always required and these flags are ignored. CI only runs the scripted mode: real runs need keys and cost money, so they are run by hand.
+
+#### Retries and timeouts
+
+| Call | Retried? | Notes |
+|---|---|---|
+| LLM: network error, timeout, HTTP 408, 429, 5xx | Yes | `ProveedorConReintentos`: 3 attempts in total, 500 ms initial wait, factor 2, 8 s cap, jitter. Other 4xx and an exhausted budget are never retried. |
+| LLM: person cancels the run | No | The abort signal reaches the HTTP call (`LLM_CANCELADO`). |
+| Tool read (not `preparar_*` or `confirmar_*`) | Yes | Transport exception or timeout; 2 attempts in total (`intentosLectura`). A server error result (`ok: false`) is not an exception and is not retried. |
+| `preparar_*` | Only if the tool declares `idempotency_key` | The retry sends the same key and `id_intencion` (`intentosPreparar`, default 2). |
+| `confirmar_*` | Never on its own | The person decides; tapping confirm again with the same key is safe. |
+
+Each tool call has a timeout (`timeoutToolMs`, 30 000 ms by default; `0` or `Infinity` disables it), and `ClienteMcp` accepts `timeoutLlamadaMs` for the SDK request. Every retried tool call leaves a `tool_reintento` event in the trace. Compose the budget on the outside so the cap is checked once per logical call: `new ProveedorConPresupuesto(new ProveedorConReintentos(proveedor), uso)`.
+
 Minimal example (in memory, no network):
 
 ```ts
@@ -161,11 +187,29 @@ const sobres = await sesion.texto('registrá un egreso de caja de 85 por limpiez
 
 ## Connect your ERP
 
-1. Expose your ERP as an MCP server that meets [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md) and check it with `verificarConformidad(tools)`.
+1. Expose your ERP as an MCP server that meets [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md) and check it with `verificarConformidad(tools)` (`Herramientas.desde` runs it when connecting and refuses a server that fails).
 2. Define your agents with `definirAgente` (prompt in Spanish, at most 15 tools, no `confirmar_*`).
 3. Write the router rules for your vocabulary.
 4. Assemble the `Orquestador` as in `examples/erp-sintetico/src/despliegue.ts`.
 5. Add evals with your real phrases.
+
+## Session persistence
+
+With `almacenSesiones`, each `Sesion` saves a JSON snapshot after every message, and another process or instance can resume it. The snapshot keeps the confirmation token only as a SHA-256 hash: whoever reads the store gets no usable token, and the person confirms with the token the screen already received. Identity (`tenant`, `usuario`) must match when resuming; the role may change. A clarification in progress is not saved: the person asks again. See [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md).
+
+```ts
+const almacen = new AlmacenSesionesArchivo('./sesiones'); // single node; implement AlmacenSesiones over your DB or cache for several instances
+const orq = new Orquestador({ router, agentes, llm, herramientas, almacenSesiones: almacen });
+
+const sesion = orq.crearSesion(contexto);
+await sesion.texto('registrá un egreso de caja de 85 por limpieza'); // the snapshot is saved here
+
+// later, in another process:
+const retomada = await orq.retomar(sesionId, contexto); // undefined if there is no snapshot
+await retomada?.manejar(accionConfirmar); // confirms with the token sent by the screen
+```
+
+Cleaning old or expired snapshots is up to the adapter (`sinPropuestasVigentes` helps).
 
 ## Direct mode
 
@@ -177,17 +221,44 @@ A proposal can demand more than the person's tap: `motivo` (a required text), `s
 
 ## Audit
 
-Every intent leaves a JSONL trace (`Trace`): router, agent, tools, proposals and confirmation, with secrets redacted. The demo prints how many events it recorded and checks that neither the token nor the confirmation credential appear in it. A real excerpt from a run (trimmed to 5 of the 10 events, values unedited):
+Every intent leaves a JSONL trace (`Trace`): router, agent, tools, proposals and confirmation, with secrets redacted. The demo prints how many events it recorded and checks that neither the token nor the confirmation credential appear in it. An excerpt from a run of `npm run ejemplo:auditoria` (trimmed to 5 of the 11 events; its clocks are fixed, so `duracion_ms` here is not a real timing):
 
 ```jsonl
-{"ts":"2026-11-16T15:12:47.805Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"tool_llamada","agente":"caja","tool":"preparar_movimiento_caja","args":{"tipo":"egreso","concepto":"Limpieza","importe":"85"}}
-{"ts":"2026-11-16T15:12:47.809Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"propuesta_guardada","agente":"caja","tool":"preparar_movimiento_caja","proposal_id":"prop_0001"}
-{"ts":"2026-11-16T15:12:47.819Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"directiva_final","agente":"caja","directiva":"render_ui","componente":"ConfirmationCard","fuente":"prop_0001","valida":true}
-{"ts":"2026-11-16T15:12:47.823Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"confirmacion_enviada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","step_up":"supervisor","con_autorizacion":true}
-{"ts":"2026-11-16T15:12:47.896Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"confirmacion_aplicada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","idempotente":false}
+{"ts":"2026-12-06T12:00:00.005Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"tool_llamada","agente":"caja","tool":"preparar_movimiento_caja","args":{"tipo":"egreso","concepto":"Limpieza","importe":"85"}}
+{"ts":"2026-12-06T12:00:00.006Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"propuesta_guardada","agente":"caja","tool":"preparar_movimiento_caja","proposal_id":"prop_0001","duracion_ms":7}
+{"ts":"2026-12-06T12:00:00.009Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"intencion_fin","resultado":"ok","duracion_ms":63,"llamadas_modelo":2,"entrada_tok":0,"salida_tok":0,"costo_usd":null,"tools":1}
+{"ts":"2026-12-06T12:00:00.010Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"confirmacion_enviada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","step_up":"supervisor","con_autorizacion":true}
+{"ts":"2026-12-06T12:00:00.011Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"confirmacion_aplicada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","idempotente":false,"duracion_ms":7}
 ```
 
 Three complete traces (happy path, wrong credential and retry) are in [`docs/ejemplos/auditoria.md`](docs/ejemplos/auditoria.md); regenerate them with `npm run ejemplo:auditoria`.
+
+### Observability
+
+Events that close an operation carry `duracion_ms` (integer, from an injectable monotonic clock: `ahoraMs` in the `Orquestador` options). `llm_respuesta` and `router` add the model usage when the provider reports it (`modelo`, `entrada_tok`, `salida_tok`, `costo_usd`: an estimate, `null` if there is none). Each intent ends with an `intencion_fin` event that carries the totals.
+
+| Group | Events | What they measure |
+|---|---|---|
+| Intent | `intencion_inicio`, `router`, `intencion_fin`, `aclaracion_resuelta`, `cancelada_por_persona` | `router`: classification time and model usage. `intencion_fin`: `resultado` (`ok`, `error`, `cancelada`, `aclaracion`), `codigo`, `duracion_ms`, `llamadas_modelo`, `entrada_tok`, `salida_tok`, `costo_usd`, `tools` |
+| Model | `llm_respuesta`, `llm_error` | `duracion_ms` of the call and its usage |
+| Tools | `tool_llamada`, `tool_ok`, `tool_error`, `tool_reintento`, `tool_excepcion`, `tool_bloqueada`, `propuesta_guardada`, `validacion_args_omitida`, `campos_reservados_descartados` | `tool_ok`, `tool_error` and `propuesta_guardada`: `duracion_ms` including retries; `tool_reintento`: `intentos` |
+| Agent and UI | `agente_inicio`, `agente_error`, `agente_cancelado`, `directiva_final`, `validacion_fallida`, `campo_descartado`, `codigo_error_inventado` | steps and validations, no timing |
+| Confirmation | `confirmacion_enviada`, `confirmacion_aplicada`, `confirmacion_rechazada`, `confirmacion_idempotente`, `confirmacion_sin_respuesta` | `duracion_ms` of the server call (applied, rejected by the server, no response) |
+| Session | `sesion_no_guardada`, `mensaje_invalido`, `ui_descartada`, `accion_desconocida`, `comando_directo`, `comando_rechazado`, `comando_componente_incompatible` | failures and rejected inputs |
+
+`new Trace({ alRegistrar })` calls a function with each event, already redacted, after storing it (an exception from the subscriber is caught). On top of that, `@agentic-erp/core` includes an OTLP/HTTP exporter with no dependencies: any backend that accepts OTLP works (an OpenTelemetry Collector, or whatever you already run). Attributes follow the OpenTelemetry GenAI semantic conventions (`gen_ai.*`), which are still in development and may change; own attributes use the `agentic_erp.` prefix.
+
+```ts
+import { ExportadorOtlp, Orquestador, Trace } from '@agentic-erp/core';
+
+const exportador = new ExportadorOtlp({ url: 'http://localhost:4318/v1/traces', servicio: 'mi-erp' });
+const trace = new Trace({ alRegistrar: exportador.alRegistrar });
+const orquestador = new Orquestador({ /* ... */ trace });
+// One span per intent, with child spans per model call, tool, router and confirmation.
+await exportador.vaciar(); // before shutting the process down
+```
+
+What does not leave: tool arguments, the person's text (unless you pass `incluirTexto: true`, which adds only the intent text to the root span), the step-up reason, error messages and result values. Only names, ids, codes, counts and durations. A failing collector never breaks the flow: `exportarOtlp` returns `{ ok: false, motivo }`. Confirmation events arrive after `intencion_fin`, so they are exported as a short trace (same `trace_id`, spans with no parent). The core does not read environment variables; if you want to configure the URL that way, do it in your own code.
 
 ## Tests
 
@@ -214,12 +285,11 @@ How to read it (each column counts phrases out of 73; the report also gives corr
 
 Each column is measured separately and does not change the overall pass criterion, which also requires tools, valid envelopes and step-up. With a real model the router origin is reported but does not fail the phrase.
 
-Runs against real models are added with `npm run eval -- --proveedor=openai`; the provider respects the spend cap `LLM_LIMITE_USD`.
+Runs against real models are added with `npm run eval:real` (see the thresholds above); the provider respects the spend cap `LLM_LIMITE_USD`. Latency per phrase is only reported with a real model: offline it measures the machine, not a model.
 
 ## Pending
 
-- Persistence of the `ProposalStore` for multi-instance deployments.
-- More domain examples and evals against real models.
+- More domain examples, and published results of evals against real models (the runner and its thresholds exist; there are no published results or scheduled run yet).
 
 ## License
 

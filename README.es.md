@@ -63,9 +63,9 @@ Un agente que lee tu ERP es fácil. Uno en el que podés confiar para que prepar
 | Router híbrido | Reglas en español primero; si no alcanzan, el modelo clasifica por llamada a función; si nada clasifica, se le pregunta a la persona. |
 | Nunca queda en el aire | Toda corrida termina en `render_ui`, `clarify` o `report_error`, incluso si el modelo cae o se agota el presupuesto. |
 
-Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md).
+Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). La elicitation de MCP para el motivo de un step-up (experimental; el cliente la activa con `alPedirDatos` en `ClienteMcp`) está en [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md).
 
-El patrón explicado de punta a punta, con diagrama y código real: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md) (también en inglés: [Propose/confirm pattern](docs/propose-confirm-pattern.md)).
+El patrón explicado de punta a punta, con diagrama y código real: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md) (también en inglés: [Propose/confirm pattern](docs/propose-confirm-pattern.md)). Cómo se combina con LangGraph: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md) (en inglés: [LangGraph and propose/confirm](docs/langgraph-comparison.md)).
 
 ## Dónde encaja en el ciclo agéntico
 
@@ -76,7 +76,7 @@ Ubicado en el ciclo que describen [IBM](https://www.ibm.com/mx-es/think/topics/a
 | Percibir | `Router` (reglas en español y, si no alcanzan, clasificación por el modelo), `Permisos` por rol, contexto de sesión que inyecta `Herramientas` |
 | Razonar y planificar | El `AgentRunner` de cada agente de dominio (bucle acotado de 6 pasos), con el plan de dominios que arma el `Router` |
 | Actuar | Lecturas y tools `preparar_*` del agente; el `Compositor` arma la pantalla y la persona confirma. Solo el `Confirmador` llama a `confirmar_*` |
-| Aprender o adaptarse | No hay. `MemoriaIntencion` y `MemoriaSesion` guardan ids, foco y las últimas 5 intenciones para retomar el hilo; no cambian el comportamiento entre sesiones |
+| Aprender o adaptarse | No hay. `MemoriaIntencion` y `MemoriaSesion` guardan ids, foco, las últimas 5 intenciones y el desenlace de las últimas 5 propuestas (confirmada, cancelada, vencida, rechazada o abandonada; solo tool e id, sin montos ni motivos) para retomar el hilo; no cambian el comportamiento entre sesiones |
 | Orquestar | `Orquestador`: corre los agentes del plan en orden fijo; las trazas (`Trace`) dejan cada paso auditable |
 
 El núcleo no aprende ni se adapta solo, y es una decisión: en un ERP pesan más la previsibilidad y la auditoría que la autonomía. IBM define la IA agéntica como un sistema que logra un objetivo "bajo poca supervisión"; acá la supervisión es obligatoria en toda escritura.
@@ -117,6 +117,7 @@ contracts/genui/ componentes genéricos versionados (JSON Schema)
 apps/web/        superficie web de referencia (Next.js): renderer de GenUI, servidor de la demo, cinta de auditoría, pruebas e2e
 examples/erp-sintetico/  ERP determinista (ventas, stock, compras, caja, facturación, cobranzas, pagos a proveedores, tesorería, precios y listas, gestión del día) + reglas del router
   src/agentes/<área>/    un agente por carpeta: agente.ts y playbook.md (el prompt)
+examples/langgraph/      un grafo de LangGraph.js como agente, con la confirmación por el Confirmador
 evals/           73 frases doradas, runner y reporte
 tests/           pruebas de seguridad de punta a punta
 docs/adr/        decisiones de diseño
@@ -140,6 +141,31 @@ npm run e2e          # pruebas de navegador de la demo web (necesita Chromium, v
 
 Para correr contra un modelo real, copiá `.env.example` a `.env`, completá `LLM_BASE_URL`, `LLM_API_KEY` y `LLM_MODEL` (cualquier endpoint compatible con `/chat/completions`) y ejecutá `npm run eval -- --proveedor=openai`. El proveedor respeta un tope de gasto (`LLM_LIMITE_USD`). No hay claves en el repositorio.
 
+Con un modelo real la corrida solo informa; para que falle se le suman umbrales (los flags van después de `--`):
+
+```bash
+npm run eval:real -- --umbral=0.9 --umbral-tools=0.9 --costo-max-usd=0.5 --latencia-max-ms=20000
+```
+
+- `--umbral=<0..1>`: fracción mínima de frases correctas. `--umbral-tools` y `--umbral-componente` hacen lo mismo sobre las columnas de tools y de componente.
+- `--costo-max-usd=<n>`: falla si el costo medido lo supera, o si no se puede calcular (modelo sin precio configurado).
+- `--latencia-max-ms=<n>`: falla si el p95 por frase lo supera. El reporte también da la mediana y el máximo.
+- `--trayectoria=estricta|superconjunto`: cómo se comparan las tools. `estricta` exige la misma lista en el mismo orden; `superconjunto` (por defecto) solo exige que las esperadas estén entre las usadas.
+
+Si un umbral no se cumple el proceso sale con código 1 e imprime cuál, con el valor medido y el exigido. Un flag inválido sale con código 2. Offline el 100 % es obligatorio siempre y estos flags se ignoran. En CI solo corre el modo guionado: las corridas reales necesitan claves y cuestan plata, así que se hacen a mano.
+
+#### Reintentos y tiempos de espera
+
+| Llamada | ¿Se reintenta? | Notas |
+|---|---|---|
+| LLM: error de red, tiempo agotado, HTTP 408, 429, 5xx | Sí | `ProveedorConReintentos`: 3 intentos en total, 500 ms de espera inicial, factor 2, tope de 8 s, con jitter. El resto de los 4xx y el presupuesto agotado nunca se reintentan. |
+| LLM: la persona cancela la corrida | No | La señal de aborto llega a la llamada HTTP (`LLM_CANCELADO`). |
+| Tool de lectura (ni `preparar_*` ni `confirmar_*`) | Sí | Excepción del transporte o tiempo agotado; 2 intentos en total (`intentosLectura`). Un resultado de error del servidor (`ok: false`) no es una excepción y no se reintenta. |
+| `preparar_*` | Solo si la tool declara `idempotency_key` | El reintento manda la misma clave y el mismo `id_intencion` (`intentosPreparar`, 2 por defecto). |
+| `confirmar_*` | Nunca solo | Decide la persona; tocar confirmar de nuevo con la misma clave es seguro. |
+
+Cada llamada a una tool tiene un tiempo máximo (`timeoutToolMs`, 30 000 ms por defecto; `0` o `Infinity` lo desactiva), y `ClienteMcp` acepta `timeoutLlamadaMs` para la request del SDK. Cada llamada a una tool que se reintentó deja un evento `tool_reintento` en la traza. El presupuesto va por fuera para que el tope se verifique una vez por llamada lógica: `new ProveedorConPresupuesto(new ProveedorConReintentos(proveedor), uso)`.
+
 Ejemplo mínimo (en memoria, sin red):
 
 ```ts
@@ -159,11 +185,29 @@ const sobres = await sesion.texto('registrá un egreso de caja de 85 por limpiez
 
 ## Conectar tu ERP
 
-1. Exponé tu ERP como servidor MCP que cumpla [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md) y comprobalo con `verificarConformidad(tools)`.
+1. Exponé tu ERP como servidor MCP que cumpla [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md) y comprobalo con `verificarConformidad(tools)` (`Herramientas.desde` la corre al conectar y rechaza al servidor que no la pasa).
 2. Definí tus agentes con `definirAgente` (prompt en español, ≤15 tools, sin `confirmar_*`).
 3. Escribí las reglas del router para tu vocabulario.
 4. Armá el `Orquestador` como en `examples/erp-sintetico/src/despliegue.ts`.
 5. Sumá evals con tus frases reales.
+
+## Persistencia de sesiones
+
+Con `almacenSesiones`, cada `Sesion` guarda una foto JSON después de cada mensaje y otro proceso o instancia puede retomarla. La foto guarda el token de confirmación solo como hash SHA-256: quien lea el almacén no obtiene un token utilizable, y la persona confirma con el token que la pantalla ya recibió. Al retomar tiene que coincidir la identidad (`tenant`, `usuario`); el rol puede cambiar. Una aclaración en curso no se guarda: la persona vuelve a pedir. Ver [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md).
+
+```ts
+const almacen = new AlmacenSesionesArchivo('./sesiones'); // un solo nodo; con varias instancias, implementá AlmacenSesiones sobre tu base o caché
+const orq = new Orquestador({ router, agentes, llm, herramientas, almacenSesiones: almacen });
+
+const sesion = orq.crearSesion(contexto);
+await sesion.texto('registrá un egreso de caja de 85 por limpieza'); // acá se guarda la foto
+
+// más tarde, en otro proceso:
+const retomada = await orq.retomar(sesionId, contexto); // undefined si no hay foto
+await retomada?.manejar(accionConfirmar); // confirma con el token que mandó la pantalla
+```
+
+La limpieza de fotos viejas o vencidas es del adaptador (ayuda `sinPropuestasVigentes`).
 
 ## Modo directo
 
@@ -175,17 +219,44 @@ Una propuesta puede exigir más que el toque de la persona: `motivo` (texto obli
 
 ## Auditoría
 
-Cada intención deja una traza JSONL (`Trace`): router, agente, tools, propuestas y confirmación, con los secretos redactados. La demo imprime cuántos eventos registró y verifica que ni el token ni la credencial de confirmación aparezcan en ella. Extracto real de una corrida (recortado a 5 de los 10 eventos, sin editar valores):
+Cada intención deja una traza JSONL (`Trace`): router, agente, tools, propuestas y confirmación, con los secretos redactados. La demo imprime cuántos eventos registró y verifica que ni el token ni la credencial de confirmación aparezcan en ella. Extracto de una corrida de `npm run ejemplo:auditoria` (recortado a 5 de los 11 eventos; sus relojes son fijos, así que acá `duracion_ms` no es un tiempo real):
 
 ```jsonl
-{"ts":"2026-11-16T15:12:47.805Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"tool_llamada","agente":"caja","tool":"preparar_movimiento_caja","args":{"tipo":"egreso","concepto":"Limpieza","importe":"85"}}
-{"ts":"2026-11-16T15:12:47.809Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"propuesta_guardada","agente":"caja","tool":"preparar_movimiento_caja","proposal_id":"prop_0001"}
-{"ts":"2026-11-16T15:12:47.819Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"directiva_final","agente":"caja","directiva":"render_ui","componente":"ConfirmationCard","fuente":"prop_0001","valida":true}
-{"ts":"2026-11-16T15:12:47.823Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"confirmacion_enviada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","step_up":"supervisor","con_autorizacion":true}
-{"ts":"2026-11-16T15:12:47.896Z","trace_id":"tr_4ee8d42b","intent_id":"int_7ge5re10g87p","evento":"confirmacion_aplicada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","idempotente":false}
+{"ts":"2026-12-06T12:00:00.005Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"tool_llamada","agente":"caja","tool":"preparar_movimiento_caja","args":{"tipo":"egreso","concepto":"Limpieza","importe":"85"}}
+{"ts":"2026-12-06T12:00:00.006Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"propuesta_guardada","agente":"caja","tool":"preparar_movimiento_caja","proposal_id":"prop_0001","duracion_ms":7}
+{"ts":"2026-12-06T12:00:00.009Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"intencion_fin","resultado":"ok","duracion_ms":63,"llamadas_modelo":2,"entrada_tok":0,"salida_tok":0,"costo_usd":null,"tools":1}
+{"ts":"2026-12-06T12:00:00.010Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"confirmacion_enviada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","step_up":"supervisor","con_autorizacion":true}
+{"ts":"2026-12-06T12:00:00.011Z","trace_id":"tr_aud01","intent_id":"int_aud01","evento":"confirmacion_aplicada","proposal_id":"prop_0001","tool":"confirmar_movimiento_caja","idempotente":false,"duracion_ms":7}
 ```
 
 Tres trazas completas (camino feliz, credencial incorrecta y reintento) en [`docs/ejemplos/auditoria.md`](docs/ejemplos/auditoria.md); se regeneran con `npm run ejemplo:auditoria`.
+
+### Observabilidad
+
+Los eventos que cierran una operación llevan `duracion_ms` (entero, de un reloj monótono inyectable: `ahoraMs` en las opciones del `Orquestador`). `llm_respuesta` y `router` suman el uso del modelo cuando el proveedor lo informa (`modelo`, `entrada_tok`, `salida_tok`, `costo_usd`: una estimación, `null` si no hay). Cada intención termina con un evento `intencion_fin` que trae los totales.
+
+| Grupo | Eventos | Qué miden |
+|---|---|---|
+| Intención | `intencion_inicio`, `router`, `intencion_fin`, `aclaracion_resuelta`, `cancelada_por_persona` | `router`: tiempo de la clasificación y uso del modelo. `intencion_fin`: `resultado` (`ok`, `error`, `cancelada`, `aclaracion`), `codigo`, `duracion_ms`, `llamadas_modelo`, `entrada_tok`, `salida_tok`, `costo_usd`, `tools` |
+| Modelo | `llm_respuesta`, `llm_error` | `duracion_ms` de la llamada y su uso |
+| Tools | `tool_llamada`, `tool_ok`, `tool_error`, `tool_reintento`, `tool_excepcion`, `tool_bloqueada`, `propuesta_guardada`, `validacion_args_omitida`, `campos_reservados_descartados` | `tool_ok`, `tool_error` y `propuesta_guardada`: `duracion_ms` con los reintentos incluidos; `tool_reintento`: `intentos` |
+| Agente y pantalla | `agente_inicio`, `agente_error`, `agente_cancelado`, `directiva_final`, `validacion_fallida`, `campo_descartado`, `codigo_error_inventado` | pasos y validaciones, sin tiempos |
+| Confirmación | `confirmacion_enviada`, `confirmacion_aplicada`, `confirmacion_rechazada`, `confirmacion_idempotente`, `confirmacion_sin_respuesta` | `duracion_ms` de la llamada al servidor (aplicada, rechazada por el servidor, sin respuesta) |
+| Sesión | `sesion_no_guardada`, `mensaje_invalido`, `ui_descartada`, `accion_desconocida`, `comando_directo`, `comando_rechazado`, `comando_componente_incompatible` | fallos y entradas rechazadas |
+
+`new Trace({ alRegistrar })` llama a una función con cada evento, ya redactado, después de guardarlo (una excepción del suscriptor se atrapa). Además, `@agentic-erp/core` trae un exportador OTLP/HTTP sin dependencias: sirve cualquier backend que reciba OTLP (un OpenTelemetry Collector o lo que ya uses). Los atributos siguen las convenciones semánticas de OpenTelemetry para GenAI (`gen_ai.*`), que todavía están en desarrollo y pueden cambiar; los propios llevan el prefijo `agentic_erp.`.
+
+```ts
+import { ExportadorOtlp, Orquestador, Trace } from '@agentic-erp/core';
+
+const exportador = new ExportadorOtlp({ url: 'http://localhost:4318/v1/traces', servicio: 'mi-erp' });
+const trace = new Trace({ alRegistrar: exportador.alRegistrar });
+const orquestador = new Orquestador({ /* ... */ trace });
+// Un span por intención, con spans hijos por llamada al modelo, tool, router y confirmación.
+await exportador.vaciar(); // antes de apagar el proceso
+```
+
+Lo que no sale: argumentos de tools, el texto de la persona (salvo que pases `incluirTexto: true`, que suma solo el texto de la intención al span raíz), el motivo del step-up, mensajes de error y valores de resultados. Solo nombres, ids, códigos, conteos y duraciones. Un colector caído nunca rompe el flujo: `exportarOtlp` devuelve `{ ok: false, motivo }`. Los eventos de confirmación llegan después de `intencion_fin`, así que se exportan como una traza corta (mismo `trace_id`, spans sin padre). El núcleo no lee variables de entorno; si querés configurar la URL así, hacelo en tu código.
 
 ## Pruebas
 
@@ -212,12 +283,11 @@ Cómo leerla (cada columna cuenta frases sobre 73; el reporte también informa t
 
 Cada columna se mide por separado y no cambia el criterio de acierto total, que además exige tools, sobres válidos y step-up. Con un modelo real el origen del router se informa pero no hace fallar la frase.
 
-Las corridas contra modelos reales se agregan con `npm run eval -- --proveedor=openai`; el proveedor respeta el tope de gasto `LLM_LIMITE_USD`.
+Las corridas contra modelos reales se agregan con `npm run eval:real` (umbrales arriba); el proveedor respeta el tope de gasto `LLM_LIMITE_USD`. La latencia por frase solo se informa con un modelo real: offline mide la máquina, no un modelo.
 
 ## Pendiente
 
-- Persistencia del `ProposalStore` para despliegues con varias instancias.
-- Más ejemplos de dominio y evals contra modelos reales.
+- Más ejemplos de dominio y resultados publicados de evals contra modelos reales (el runner y sus umbrales existen; todavía no hay resultados publicados ni una corrida programada).
 
 ## Licencia
 
