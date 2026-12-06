@@ -5,7 +5,8 @@ import { GenUiRenderer } from '@/components/genui/GenUiRenderer';
 import { Procedencia } from '@/components/genui/Procedencia';
 import type { Controlador, EstadoApp } from '@/lib/cliente/controlador';
 import { EntradaDeComprobante } from './EntradaDeComprobante';
-import { mesaVacia, RECORRIDO_PRINCIPAL, Tesis } from './Tesis';
+import { ParteDelDia } from './ParteDelDia';
+import { mesaVacia, Tesis } from './Tesis';
 
 /**
  * La mesa: lo que el agente puso sobre la mesa en el turno actual. Dibuja los sobres del slot principal con el
@@ -16,6 +17,8 @@ export function Mesa({ estado, controlador, visible }: { estado: EstadoApp; cont
   const { mesa } = estado;
   const comprobanteRef = useRef<HTMLDivElement>(null);
   const avisosRef = useRef<HTMLDivElement>(null);
+  const resultadoRef = useRef<HTMLDivElement>(null);
+  const versionAtendida = useRef(0);
   const pendiente = useRef<'comprobante' | 'aviso' | null>(null);
 
   const tarjeta = mesa.items.find((i) => i.sobre['component'] === 'ConfirmationCard');
@@ -34,9 +37,23 @@ export function Mesa({ estado, controlador, visible }: { estado: EstadoApp; cont
     const destino = pendiente.current === 'comprobante' ? comprobanteRef.current : avisosRef.current;
     if (!destino) return;
     pendiente.current = null;
-    destino.focus();
+    // El comprobante se trae por su borde de arriba: con el parte plegado encima, el foco solo no deja ver donde empieza.
+    if (destino === comprobanteRef.current) {
+      destino.focus({ preventScroll: true });
+      destino.scrollIntoView({ block: 'start' });
+    } else destino.focus();
   });
 
+  // Lo que se pidio desde el parte y no es un comprobante (un detalle, una tabla) se trae a la vista: el parte queda plegado arriba.
+  const desdeParte = estado.turnos.at(-1)?.desdeParte === true;
+  useLayoutEffect(() => {
+    if (mesa.version === versionAtendida.current) return;
+    if (!visible) return;
+    versionAtendida.current = mesa.version;
+    if (desdeParte && !tarjeta && resultadoRef.current) resultadoRef.current.focus();
+  });
+
+  const vacia = mesaVacia(estado);
   const antes = estado.escriturasAntes;
   const ahora = estado.garantias?.escriturasConfirmadas;
 
@@ -67,13 +84,17 @@ export function Mesa({ estado, controlador, visible }: { estado: EstadoApp; cont
         ))}
       </div>
 
-      {mesaVacia(estado) ? (
+      {vacia ? (
         <div data-mesa-vacia>
-          <Tesis recorrido={estado.sesion?.recorridos.find((r) => r.id === RECORRIDO_PRINCIPAL)} ocupado={estado.ocupado} alIniciar={(r) => void controlador.iniciarRecorrido(r)} />
+          <Tesis />
         </div>
       ) : null}
 
-      <div className="space-y-6">
+      <div className="mb-6">
+        <ParteDelDia parte={estado.parte} hechas={estado.accionesHechas} ocupado={estado.ocupado} accionEnCurso={estado.accionEnCurso} plegado={!vacia} alAccionar={(a, aviso) => void controlador.accionarDesdeParte(a, aviso.titulo)} alReintentar={() => void controlador.reintentarRevision()} />
+      </div>
+
+      <div ref={resultadoRef} tabIndex={-1} role="group" aria-label="Resultado" className="foco-programatico space-y-6 empty:hidden">
         {mesa.items.map((item) => {
           const esTarjeta = item.sobre['component'] === 'ConfirmationCard';
           const cuerpo = <GenUiRenderer sobre={item.sobre} onMensaje={(m) => controlador.enviarDesdeComponente(m)} reloj={controlador.reloj} {...(item.resultado ? { resultado: item.resultado } : {})} />;

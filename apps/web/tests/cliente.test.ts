@@ -3,6 +3,7 @@ import { PIN_SUPERVISOR_DE_PRUEBA } from '@ejemplo/erp-sintetico';
 import { afterEach, describe, expect, it } from 'vitest';
 import { GET as garantiasRuta } from '../app/api/sesion/[id]/garantias/route';
 import { POST as mensajeRuta } from '../app/api/sesion/[id]/mensaje/route';
+import { POST as revisionRuta } from '../app/api/sesion/[id]/revision/route';
 import { POST as crearSesionRuta } from '../app/api/sesion/route';
 import { Controlador, type EstadoApp } from '../lib/cliente/controlador';
 import { agruparPorArea, filtrarCatalogo, sinTildes, sugerirFrases } from '../lib/cliente/frases';
@@ -201,9 +202,10 @@ function fetchLocal(registroDeLlamadas: { url: string; cuerpo?: string }[] = [])
     const url = String(entrada);
     registroDeLlamadas.push({ url, ...(typeof init?.body === 'string' ? { cuerpo: init.body } : {}) });
     if (url === '/api/sesion') return crearSesionRuta(new Request('http://web.test/api/sesion', { method: 'POST' }));
-    const m = /^\/api\/sesion\/([^/]+)\/(mensaje|garantias)$/.exec(url);
+    const m = /^\/api\/sesion\/([^/]+)\/(mensaje|garantias|revision)$/.exec(url);
     if (!m) throw new Error(`url inesperada ${url}`);
     const ctx = { params: Promise.resolve({ id: decodeURIComponent(m[1]!) }) };
+    if (m[2] === 'revision') return revisionRuta(new Request(`http://web.test${url}`, { method: 'POST' }), ctx);
     return m[2] === 'mensaje' ? mensajeRuta(new Request(`http://web.test${url}`, { method: 'POST', body: init?.body as string }), ctx) : garantiasRuta(new Request(`http://web.test${url}`), ctx);
   }) as typeof fetch;
 }
@@ -358,7 +360,8 @@ describe('Controlador', () => {
     const e = c.obtener();
     expect(e.sesion?.sesionId).not.toBe(id);
     expect(e.turnos).toEqual([]);
-    expect(e.traza.length).toBeLessThanOrEqual(0);
+    // Solo queda la traza de la revision automatica de la sesion nueva (iniciada por el servidor).
+    expect(e.traza.every((ev) => ev['iniciada_por'] === 'servidor')).toBe(true);
     expect(e.mesa.items).toEqual([]);
   });
 
@@ -376,5 +379,95 @@ describe('Controlador', () => {
     expect(e.rol).toBe('gerente');
     expect(e.recorrido?.id).toBe('kpis-del-dia');
     expect(e.mesa.items.map((i) => i.sobre['component'])).toEqual(['KpiTiles']);
+  });
+});
+
+describe('Controlador: parte del dia', () => {
+  const listo = (e: EstadoApp) => {
+    expect(e.parte.estado).toBe('listo');
+    return e.parte as Extract<EstadoApp['parte'], { estado: 'listo' }>;
+  };
+
+  it('al abrir ya trae el parte del servidor y su traza automatica en la cinta, sin turnos de la persona', async () => {
+    const c = new Controlador({ fetch: fetchLocal(), ahora: Date.now });
+    await c.iniciar();
+    const e = c.obtener();
+    expect(listo(e).fecha).toBe('31/03/2026');
+    expect(listo(e).avisos.length).toBeGreaterThan(10);
+    expect(e.turnos).toEqual([]);
+    expect(e.traza.length).toBeGreaterThan(3);
+    expect(e.traza.every((ev) => ev['iniciada_por'] === 'servidor')).toBe(true);
+    expect(e.accionesHechas).toEqual([]);
+    expect(e.garantias).toBeUndefined();
+  });
+
+  it('tocar una recomendacion manda la tool y los args tal cual los dio el servidor, como turno de la persona con su rol', async () => {
+    const llamadas: { url: string; cuerpo?: string }[] = [];
+    const c = new Controlador({ fetch: fetchLocal(llamadas), ahora: Date.now });
+    await c.iniciar();
+    const aviso = listo(c.obtener()).avisos.find((a) => a.id === 'alerta_vencimiento_fpr_0008')!;
+    const accion = aviso.acciones[0]!;
+    await c.accionarDesdeParte(accion, aviso.titulo);
+    const e = c.obtener();
+    const enviado = JSON.parse(llamadas.filter((l) => l.url.endsWith('/mensaje')).at(-1)!.cuerpo!) as { rol: string; mensaje: Obj };
+    expect(enviado.rol).toBe('gerente');
+    expect(enviado.mensaje['comando']).toEqual({ tool: accion.tool, args: accion.args });
+    expect(e.turnos).toHaveLength(1);
+    expect(e.turnos[0]).toMatchObject({ desdeParte: true, rol: 'gerente', estado: 'listo', texto: `Preparar el pago: ${aviso.titulo}` });
+    expect(tarjetaAbierta(e)?.rol).toBe('gerente');
+    expect(e.garantias?.todasOk).toBe(true);
+    expect(e.accionEnCurso).toBeUndefined();
+    expect(e.ocupado).toBe(false);
+  });
+
+  it('un aviso queda hecho SOLO cuando el servidor confirma la propuesta: preparar, cancelar o una credencial incorrecta no lo marcan', async () => {
+    const c = new Controlador({ fetch: fetchLocal(), ahora: Date.now });
+    await c.iniciar();
+    const aviso = listo(c.obtener()).avisos.find((a) => a.id === 'alerta_vencimiento_fpr_0008')!;
+    const accion = aviso.acciones[0]!;
+    await c.accionarDesdeParte(accion, aviso.titulo);
+    expect(c.obtener().accionesHechas).toEqual([]);
+    const data = tarjetaAbierta(c.obtener())!.sobre['data'] as Obj;
+    const stepUp = data['step_up'] === 'supervisor' ? { usuario: 'supervisor1', pin: '0000' } : undefined;
+    if (stepUp) {
+      await c.enviarDesdeComponente(accionConfirmar(c.obtener(), stepUp, 'idk_parte_0001') as never);
+      expect(tarjetaAbierta(c.obtener())?.resultado?.tipo).toBe('rechazada');
+      expect(c.obtener().accionesHechas).toEqual([]);
+    }
+    await c.enviarDesdeComponente(accionConfirmar(c.obtener(), stepUp ? { usuario: 'supervisor1', pin: PIN_SUPERVISOR_DE_PRUEBA } : undefined, 'idk_parte_0002') as never);
+    expect(tarjetaAbierta(c.obtener())?.resultado?.tipo).toBe('confirmada');
+    expect(c.obtener().accionesHechas).toEqual([accion.id]);
+    expect(c.obtener().garantias?.escriturasConfirmadas).toBe(1);
+    // Seguir con otra cosa no lo des-marca.
+    await c.enviarFrase('resumen del día');
+    expect(c.obtener().accionesHechas).toEqual([accion.id]);
+  });
+
+  it('una recomendacion de lectura no se marca hecha ni escribe nada', async () => {
+    const c = new Controlador({ fetch: fetchLocal(), ahora: Date.now });
+    await c.iniciar();
+    const aviso = listo(c.obtener()).avisos.find((a) => a.id === 'alerta_limite_cli_07')!;
+    await c.accionarDesdeParte(aviso.acciones[0]!, aviso.titulo);
+    const e = c.obtener();
+    expect(e.mesa.items.map((i) => i.sobre['component'])).toEqual(['DetailCard']);
+    expect(e.mesa.items[0]?.rol).toBe('lectura');
+    expect(e.accionesHechas).toEqual([]);
+    expect(e.garantias?.escriturasConfirmadas).toBe(0);
+  });
+
+  it('reintentar la revision vuelve a pedirla; si falla queda el error y la app sigue usable', async () => {
+    let fallar = true;
+    const base = fetchLocal();
+    const c = new Controlador({ fetch: (async (u: RequestInfo | URL, i?: RequestInit) => (String(u).endsWith('/revision') && fallar ? Response.json({ codigo: 'ERROR_INTERNO', mensaje: 'Algo falló en el servidor. Probá de nuevo.' }, { status: 500 }) : base(u, i))) as typeof fetch, ahora: Date.now });
+    await c.iniciar();
+    await c.reintentarRevision();
+    expect(c.obtener().parte).toEqual({ estado: 'error', mensaje: 'Algo falló en el servidor. Probá de nuevo.' });
+    await c.enviarFrase('resumen del día');
+    expect(c.obtener().mesa.items.map((i) => i.sobre['component'])).toEqual(['KpiTiles']);
+    fallar = false;
+    const trazaAntes = c.obtener().traza.length;
+    await c.reintentarRevision();
+    expect(listo(c.obtener()).avisos.length).toBeGreaterThan(10);
+    expect(c.obtener().traza.length).toBeGreaterThan(trazaAntes);
   });
 });

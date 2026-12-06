@@ -190,7 +190,8 @@ describe('texto libre y errores', () => {
     expect(lineas).toEqual([{ tipo: 'aviso', codigo: 'SIN_GUION', mensaje: expect.any(String) }, { tipo: 'fin', horaServidor: expect.any(String) }]);
     const sw = registro().obtener(sesionId)!;
     expect(sw.proveedor.llamadas).toBe(0);
-    expect(sw.traza.eventos).toHaveLength(0);
+    // Lo unico que hay en la traza es la revision automatica de la apertura: el texto sin guion no registro nada.
+    expect(sw.traza.eventos.every((e) => e['iniciada_por'] === 'servidor')).toBe(true);
   });
 
   it('responder una aclaracion o un formulario cuyo guion ya termino da GUION_TERMINADO y no toca el modelo', async () => {

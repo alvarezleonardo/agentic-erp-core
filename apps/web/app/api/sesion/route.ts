@@ -3,6 +3,7 @@ import { catalogo, RECORRIDOS, ROLES_DEMO } from '@/lib/servidor/catalogo';
 import { errorInterno, errorJson, json } from '@/lib/servidor/http';
 import { ipDe, limitePorIp } from '@/lib/servidor/limiteIp';
 import { estadoModoReal } from '@/lib/servidor/modoReal';
+import { revisionAutomatica } from '@/lib/servidor/parte';
 import { MAX_MENSAJES_POR_SESION, registro } from '@/lib/servidor/sesiones';
 import type { RespuestaCrearSesion } from '@/lib/servidor/tipos';
 
@@ -20,6 +21,8 @@ export async function POST(req: Request): Promise<Response> {
     }
     const reg = registro();
     const sw = await reg.crear();
+    // La revision automatica del dia corre antes de que la persona escriba nada y no cuenta como mensaje suyo.
+    const parte = await sw.ejecutar(() => revisionAutomatica(sw));
     const cuerpo: RespuestaCrearSesion = {
       sesionId: sw.id,
       roles: [...ROLES_DEMO],
@@ -32,6 +35,7 @@ export async function POST(req: Request): Promise<Response> {
       modoReal: { ...estadoModoReal(), activo: sw.proveedor.esReal },
       vencimientoMs: reg.vencimientoMs,
       limiteDeMensajes: MAX_MENSAJES_POR_SESION,
+      parte,
     };
     return json(cuerpo, 201);
   } catch (e) {

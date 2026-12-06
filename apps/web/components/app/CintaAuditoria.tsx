@@ -93,6 +93,7 @@ export function CintaAuditoria({ estado, modo }: { estado: EstadoApp; modo: 'cin
             Último: {horaDe(ultimo.ts)} {ultimo.evento}
             {textoDe(ultimo['agente']) ? ` · ${textoDe(ultimo['agente'])}` : ''}
             {textoDe(ultimo['tool']) ? ` · ${textoDe(ultimo['tool'])}` : ''}
+            {ultimo['iniciada_por'] === 'servidor' ? ' · automática' : ''}
           </p>
         ) : null}
         {expandida ? (
@@ -122,6 +123,7 @@ export function CintaAuditoria({ estado, modo }: { estado: EstadoApp; modo: 'cin
                     <span className="text-tenue">{horaDe(e.ts)}</span> <span className="font-semibold">{e.evento}</span>
                     {textoDe(e['agente']) ? <span className="text-servidor"> · {textoDe(e['agente'])}</span> : null}
                     {textoDe(e['tool']) ? <span className="text-modelo"> · {textoDe(e['tool'])}</span> : null}
+                    {e['iniciada_por'] === 'servidor' ? <span className="text-tenue" data-automatico> · revisión automática, sin persona</span> : null}
                   </summary>
                   <pre className="datos mt-1 mb-2 rounded-md border border-trazo bg-carbon p-2 text-xs break-all whitespace-pre-wrap" data-json>
                     {JSON.stringify(e)}

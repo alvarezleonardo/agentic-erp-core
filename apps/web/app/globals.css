@@ -11,6 +11,8 @@
  *   servidor/carbon 7,83 persona/carbon 10,27   modelo/carbon 7,90  ok/carbon 9,99   rechazo/carbon 6,58
  *   (sobre carbon-2: 7,08 / 9,28 / 7,14 / 9,03 / 5,95)
  *   tinta/papel 13,71
+ * Parte del dia (sobre carbon-2, la hoja de libro): papel 13,34 (prioridad media y texto), rechazo 5,95 (prioridad alta), tenue 5,83
+ * (prioridad baja, el porque y la linea de referencia), ok 9,03 ("Hecho"). Las reglas de margen son decorativas (>= 3:1 de todos modos).
  * Los colores de procedencia y estado NO llegan a AA sobre papel claro (1,4 a 2,3): dentro de `.papel` se
  * redefinen con su variante oscura (mas abajo, con su contraste sobre papel).
  * Los bordes `trazo` (1,5 sobre carbon) son decorativos; todo borde que delimita un control usa `tenue`.

@@ -19,8 +19,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - CI: job `e2e` que instala Chromium de Playwright, corre `npm run e2e` y sube el reporte como artefacto si falla.
 - `apps/web`: rediseño de la primera pantalla: la mesa vacía muestra la tesis ("El modelo propone. La persona decide.") con un comprobante de muestra anotado, cabecera en una fila con los estados en una franja, recorridos con descripción y rol, y bordes de talonario en el papel.
 
+- `apps/web`: parte del día. Al crear la sesión el servidor corre `alertas_del_dia` por el modo directo del orquestador (`comando`, rol `lectura`, sin modelo) y la mesa abre con los avisos agrupados por prioridad en lugar de la mesa vacía; la muestra del comprobante queda detrás de "Ver el comprobante de muestra".
+  - Cada aviso trae la recomendación armada por el servidor (tool, args y rol): preparar el pago, la orden de compra o el cambio de precio, o "Ver el detalle". Al tocarla se ve el turno en la conversación y el resultado en la mesa; el aviso queda "Hecho" solo cuando el servidor confirma la propuesta. Estados de cargando, error con "Reintentar la revisión" (`POST /api/sesion/[id]/revision`) y sin novedades.
+  - La corrida automática queda en la traza con `iniciada_por: "servidor"` en cada evento, no cuenta como mensaje de la persona y no altera las garantías. Si cambia `examples/erp-sintetico`: `AccionRecomendada` y `accionesRecomendadasDelDia()`, sin tocar la salida de `alertas_del_dia`.
+  - En pantallas angostas, la conversación suma el conteo real y "Ver el parte del día", y la pestaña Mesa avisa que llegó.
+
 ### Cambiado
 
+- `apps/web`: los resúmenes de la `ConfirmationCard` y del `DetailCard` apilan etiqueta y valor en pantallas angostas (antes un valor largo quedaba cortado a 390 px).
 - README (los dos idiomas): arriba va el GIF de la demo web; el GIF de terminal pasa a la sección "Demo de terminal" / "Terminal demo". Sección nueva "Demo web" / "Web demo" con el límite conocido de las sesiones en memoria, y la superficie de referencia sale de "Pendiente".
 
 ## [0.3.0] - 2026-12-06
