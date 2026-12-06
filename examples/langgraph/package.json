@@ -1,0 +1,43 @@
+{
+  "name": "@agentic-erp/example-langgraph",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Un grafo de LangGraph.js como agente, con la confirmación de escrituras por el Confirmador de agentic-erp-core: el token y la credencial no entran al estado del grafo.",
+  "license": "MIT",
+  "author": {
+    "name": "Leonardo Alvarez",
+    "url": "https://github.com/alvarezleonardo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alvarezleonardo/agentic-erp-core.git",
+    "directory": "examples/langgraph"
+  },
+  "homepage": "https://github.com/alvarezleonardo/agentic-erp-core/tree/main/examples/langgraph#readme",
+  "bugs": {
+    "url": "https://github.com/alvarezleonardo/agentic-erp-core/issues"
+  },
+  "keywords": [
+    "agents",
+    "langgraph",
+    "mcp",
+    "erp",
+    "typescript",
+    "human-in-the-loop",
+    "example",
+    "checkpointer"
+  ],
+  "scripts": {
+    "demo": "tsx src/demo.ts"
+  },
+  "dependencies": {
+    "@agentic-erp/core": "0.2.0",
+    "@agentic-erp/example-erp-sintetico": "0.2.0",
+    "@agentic-erp/llm": "0.2.0",
+    "@agentic-erp/mcp-contract": "0.2.0",
+    "@langchain/core": "1.5.2",
+    "@langchain/langgraph": "1.7.7",
+    "zod": "4.6.7"
+  }
+}

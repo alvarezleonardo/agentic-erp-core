@@ -44,6 +44,7 @@
     "eval:real": "tsx evals/runner.ts --proveedor=openai",
     "demo": "tsx examples/erp-sintetico/src/demo.ts",
     "ejemplo:auditoria": "tsx examples/erp-sintetico/src/auditoria.ts",
+    "ejemplo:langgraph": "tsx examples/langgraph/src/demo.ts",
     "ejemplo:servidor": "tsx examples/erp-sintetico/src/main.ts",
     "check": "npm run typecheck && npm test && npm run eval"
   },

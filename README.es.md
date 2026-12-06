@@ -36,7 +36,7 @@ Un agente que lee tu ERP es fácil. Uno en el que podés confiar para que prepar
 
 Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md).
 
-El patrón explicado de punta a punta, con diagrama y código real: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md) (también en inglés: [Propose/confirm pattern](docs/propose-confirm-pattern.md)).
+El patrón explicado de punta a punta, con diagrama y código real: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md) (también en inglés: [Propose/confirm pattern](docs/propose-confirm-pattern.md)). Cómo se combina con LangGraph: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md) (en inglés: [LangGraph and propose/confirm](docs/langgraph-comparison.md)).
 
 ## Dónde encaja en el ciclo agéntico
 
@@ -87,6 +87,7 @@ packages/
 contracts/genui/ componentes genéricos versionados (JSON Schema)
 examples/erp-sintetico/  ERP determinista (ventas, stock, compras, caja, facturación, cobranzas, pagos a proveedores, tesorería, precios y listas, gestión del día) + reglas del router
   src/agentes/<área>/    un agente por carpeta: agente.ts y playbook.md (el prompt)
+examples/langgraph/      un grafo de LangGraph.js como agente, con la confirmación por el Confirmador
 evals/           73 frases doradas, runner y reporte
 tests/           pruebas de seguridad de punta a punta
 docs/adr/        decisiones de diseño
