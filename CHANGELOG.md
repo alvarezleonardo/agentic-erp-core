@@ -4,8 +4,6 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-06
-
 ### Agregado
 
 - `apps/web`: superficie web de referencia (Next.js 16, build con webpack) para los componentes de `contracts/genui`.
@@ -19,6 +17,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Meta tags de la demo (title, description, Open Graph y Twitter card, `robots`) e imagen de vista previa generada por la propia app, sin servicios externos.
 - `docs/demo/web.gif`: grabación del recorrido "egreso de caja que pide supervisor", con su spec de grabación (`apps/web/e2e/grabacion.spec.ts`, solo con `E2E_GRABACION`).
 - CI: job `e2e` que instala Chromium de Playwright, corre `npm run e2e` y sube el reporte como artefacto si falla.
+
+### Cambiado
+
+- README (los dos idiomas): arriba va el GIF de la demo web; el GIF de terminal pasa a la sección "Demo de terminal" / "Terminal demo". Sección nueva "Demo web" / "Web demo" con el límite conocido de las sesiones en memoria, y la superficie de referencia sale de "Pendiente".
+
+## [0.3.0] - 2026-12-06
+
+### Agregado
+
 - `examples/langgraph` (workspace privado, `npm run ejemplo:langgraph`): un `StateGraph` de LangGraph.js de tres nodos (`preparar`, `esperar_persona`, `cerrar`) con `MemorySaver` como agente, y la confirmación por el `Confirmador` de la sesión. Al estado del grafo, al valor del `interrupt` y al de `resume` no entran el token ni la credencial; las pruebas serializan lo que guarda el checkpointer y lo verifican. Dependencias nuevas solo en ese workspace: `@langchain/langgraph` 1.7.7, `@langchain/core` 1.5.2 y `zod` 4.6.7 (MIT).
 - `docs/comparacion-langgraph.md` y `docs/langgraph-comparison.md`: qué resuelve LangGraph, qué resuelve proponer/confirmar y cómo se usan juntos.
 - `@agentic-erp/example-erp-sintetico` declara `exports` (como `core`) para poder importarse desde otros workspaces.
@@ -58,7 +65,6 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 - `Herramientas.desde(cliente, opciones?)` exige conformidad con el contrato: si `verificarConformidad` encuentra hallazgos de nivel `error`, lanza un `Error` que los lista. Opciones `capacidades` y `verificar: false` (solo pruebas). Quien use servidores falsos o catálogos parciales tiene que pasar `capacidades` o `verificar: false`.
 - Los argumentos que manda el modelo se validan con ajv contra el esquema que ve el modelo (sin campos reservados) antes de llamar al servidor; si no cumplen, la tool no se llama y el modelo recibe `PARAMETRO_INVALIDO`. Si el esquema del servidor no compila no se bloquea: se saltea esa tool y queda el evento de traza `validacion_args_omitida` una vez. No aplica a `confirmar_*`.
-- README (los dos idiomas): arriba va el GIF de la demo web; el GIF de terminal pasa a la sección "Demo de terminal" / "Terminal demo". Sección nueva "Demo web" / "Web demo" con el límite conocido de las sesiones en memoria, y la superficie de referencia sale de "Pendiente".
 
 ### Documentación
 
