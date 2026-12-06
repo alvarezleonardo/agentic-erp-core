@@ -23,6 +23,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Aborto real de la llamada al modelo: `LlmRequest.senal`. `OpenAiCompatibleProvider` la combina con su timeout y un aborto de la persona sale como `LLM_CANCELADO` (nunca reintentable); `ScriptedProvider` la ignora y no la registra. `AgentRunner` pasa `intencion.senal`; `hastaCancelar` queda como red de seguridad.
 - Timeout por llamada a tools en `Herramientas` (`timeoutToolMs`, 30 000 ms; 0 o `Infinity` lo desactiva) y reintento ante excepción del transporte o tiempo agotado: lecturas (`intentosLectura`, 2) y `preparar_*` solo si declaran `idempotency_key`, con la misma clave e `id_intencion` en cada intento (`intentosPreparar`, 2). `confirmar_*` nunca se reintenta solo. `InvocacionTool.intentos` y evento de traza `tool_reintento`. `ClienteMcp` acepta `timeoutLlamadaMs` para `callTool`.
 
+- Evals contra un modelo real con umbrales: `--umbral`, `--umbral-tools`, `--umbral-componente` (fracción mínima, 0 a 1), `--costo-max-usd` (falla también si el costo no se puede calcular) y `--latencia-max-ms` (sobre el p95 por frase). Con uno incumplido el runner sale con código 1 y un bloque que dice cuál, con valor medido y exigido; un flag inválido o desconocido sale con 2. En offline el 100 % sigue siendo obligatorio y los umbrales se ignoran con un aviso. Script `npm run eval:real`. Parseo y evaluación en funciones puras de `evals/lib.ts` (`parsearOpcionesEval`, `evaluarUmbrales`).
+- Latencia por frase en los evals (reloj inyectable): mediana, p95 y máximo en el reporte y el JSON, solo con un modelo real; offline se omite porque mide la máquina.
+- `--trayectoria=estricta|superconjunto` para elegir cómo se comparan las tools con un modelo real (por defecto `superconjunto`, el comportamiento anterior); el reporte nombra el modo.
+
 ### Corregido
 
 - Un cuerpo ilegible en una respuesta ok del modelo ya no escapa como `SyntaxError`: sale como `LlmError` `LLM_NO_DISPONIBLE`.

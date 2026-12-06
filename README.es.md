@@ -107,6 +107,19 @@ npm run ejemplo:servidor   # el ERP sintético como servidor MCP por stdio
 
 Para correr contra un modelo real, copiá `.env.example` a `.env`, completá `LLM_BASE_URL`, `LLM_API_KEY` y `LLM_MODEL` (cualquier endpoint compatible con `/chat/completions`) y ejecutá `npm run eval -- --proveedor=openai`. El proveedor respeta un tope de gasto (`LLM_LIMITE_USD`). No hay claves en el repositorio.
 
+Con un modelo real la corrida solo informa; para que falle se le suman umbrales (los flags van después de `--`):
+
+```bash
+npm run eval:real -- --umbral=0.9 --umbral-tools=0.9 --costo-max-usd=0.5 --latencia-max-ms=20000
+```
+
+- `--umbral=<0..1>`: fracción mínima de frases correctas. `--umbral-tools` y `--umbral-componente` hacen lo mismo sobre las columnas de tools y de componente.
+- `--costo-max-usd=<n>`: falla si el costo medido lo supera, o si no se puede calcular (modelo sin precio configurado).
+- `--latencia-max-ms=<n>`: falla si el p95 por frase lo supera. El reporte también da la mediana y el máximo.
+- `--trayectoria=estricta|superconjunto`: cómo se comparan las tools. `estricta` exige la misma lista en el mismo orden; `superconjunto` (por defecto) solo exige que las esperadas estén entre las usadas.
+
+Si un umbral no se cumple el proceso sale con código 1 e imprime cuál, con el valor medido y el exigido. Un flag inválido sale con código 2. Offline el 100 % es obligatorio siempre y estos flags se ignoran. En CI solo corre el modo guionado: las corridas reales necesitan claves y cuestan plata, así que se hacen a mano.
+
 #### Reintentos y tiempos de espera
 
 | Llamada | ¿Se reintenta? | Notas |
@@ -234,12 +247,12 @@ Cómo leerla (cada columna cuenta frases sobre 73; el reporte también informa t
 
 Cada columna se mide por separado y no cambia el criterio de acierto total, que además exige tools, sobres válidos y step-up. Con un modelo real el origen del router se informa pero no hace fallar la frase.
 
-Las corridas contra modelos reales se agregan con `npm run eval -- --proveedor=openai`; el proveedor respeta el tope de gasto `LLM_LIMITE_USD`.
+Las corridas contra modelos reales se agregan con `npm run eval:real` (umbrales arriba); el proveedor respeta el tope de gasto `LLM_LIMITE_USD`. La latencia por frase solo se informa con un modelo real: offline mide la máquina, no un modelo.
 
 ## Pendiente
 
 - Superficie de referencia (cliente web) para los componentes de `contracts/genui`.
-- Más ejemplos de dominio y evals contra modelos reales.
+- Más ejemplos de dominio y resultados publicados de evals contra modelos reales (el runner y sus umbrales existen; todavía no hay resultados publicados ni una corrida programada).
 
 ## Licencia
 
