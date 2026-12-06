@@ -1,0 +1,63 @@
+import { expect, test, type Page } from '@playwright/test';
+import { abrir, abrirCinta, botonConfirmar, cargarAutorizacion, comprobante, leerCredencialesDemo, elegirRecorrido } from './ayudas';
+
+/**
+ * No es una prueba: saca las capturas de referencia de la aplicacion. Solo corre con `E2E_CAPTURAS=<carpeta>`.
+ *   E2E_CAPTURAS=/ruta/a/carpeta E2E_SIN_BUILD=1 npx playwright test e2e/capturas.spec.ts
+ */
+const CARPETA = process.env['E2E_CAPTURAS'];
+test.skip(!CARPETA, 'Definí E2E_CAPTURAS para sacar capturas.');
+
+const anchos = [
+  { nombre: '1440', ancho: 1440, alto: 900 },
+  { nombre: '390', ancho: 390, alto: 844 },
+];
+
+async function quieta(page: Page): Promise<void> {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
+}
+
+for (const v of anchos) {
+  test(`capturas a ${v.nombre} px`, async ({ page }) => {
+    const angosto = v.ancho < 1024;
+    const ir = async (pestana: 'Conversación' | 'Mesa' | 'Auditoría'): Promise<void> => {
+      if (angosto) await page.getByRole('tab', { name: new RegExp(pestana) }).click();
+    };
+    const sacar = async (nombre: string): Promise<void> => {
+      await quieta(page);
+      await page.screenshot({ path: `${CARPETA}/${nombre}-${v.nombre}.png` });
+    };
+    await page.setViewportSize({ width: v.ancho, height: v.alto });
+
+    await abrir(page);
+    await sacar('1-inicial');
+
+    await elegirRecorrido(page, 'egreso-con-supervisor');
+    await expect(page.locator('[data-guia]')).toBeVisible();
+    const { usuario, pin } = await leerCredencialesDemo(page);
+    await ir('Mesa');
+    await expect(comprobante(page)).toBeVisible();
+    await sacar('2-comprobante-step-up');
+
+    await cargarAutorizacion(page, usuario, '0000');
+    await botonConfirmar(page).click();
+    await expect(page.locator('[data-rechazo]')).toBeVisible();
+    await sacar('3-rechazo');
+
+    await page.getByLabel('Credencial del supervisor').fill(pin);
+    await botonConfirmar(page).click();
+    await expect(page.locator('[data-sello]')).toBeVisible();
+    await sacar('4-confirmado');
+
+    await ir('Conversación');
+    await elegirRecorrido(page, 'kpis-del-dia');
+    await ir('Mesa');
+    await expect(page.locator('[data-componente="KpiTiles"]')).toBeVisible();
+    await sacar('5-resumen-del-dia');
+
+    if (angosto) await ir('Auditoría');
+    else await abrirCinta(page);
+    await expect(page.locator('[data-cinta] [data-evento]').first()).toBeVisible();
+    await sacar('6-cinta-auditoria');
+  });
+}

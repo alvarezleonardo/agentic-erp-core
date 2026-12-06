@@ -1,0 +1,182 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+/*
+ * Identidad visual: una mesa de tesoreria sobre papel carbonico.
+ * La interfaz es oscura; la ConfirmationCard es un comprobante de papel claro (clase `.papel`), la unica superficie
+ * clara, porque es lo unico que una persona tiene que firmar.
+ *
+ * Contraste (WCAG 2.x, relacion de luminancia):
+ *   papel/carbon 14,75   papel/carbon-2 13,34   tenue/carbon 6,45   tenue/carbon-2 5,83
+ *   servidor/carbon 7,83 persona/carbon 10,27   modelo/carbon 7,90  ok/carbon 9,99   rechazo/carbon 6,58
+ *   (sobre carbon-2: 7,08 / 9,28 / 7,14 / 9,03 / 5,95)
+ *   tinta/papel 13,71
+ * Los colores de procedencia y estado NO llegan a AA sobre papel claro (1,4 a 2,3): dentro de `.papel` se
+ * redefinen con su variante oscura (mas abajo, con su contraste sobre papel).
+ * Los bordes `trazo` (1,5 sobre carbon) son decorativos; todo borde que delimita un control usa `tenue`.
+ */
+@theme {
+  --color-carbon: #14131f;
+  --color-carbon-2: #1e1c30;
+  --color-trazo: #34315a;
+  --color-papel: #ece6d6;
+  --color-tinta: #1b1a2b;
+  --color-tenue: #9a95b8;
+  --color-servidor: #7fa8ff;
+  --color-persona: #f2b84b;
+  --color-modelo: #b79cf0;
+  --color-ok: #5fd4a0;
+  --color-rechazo: #ff6b5e;
+
+  --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 4px;
+  --radius-xl: 6px;
+}
+
+/* Variantes oscuras para la superficie de papel (contraste sobre #ece6d6). */
+.papel {
+  --color-servidor: #1d4aa8; /* 6,49 */
+  --color-persona: #7a4a00; /* 6,01 */
+  --color-modelo: #5a3ea6; /* 6,30 */
+  --color-ok: #0b6444; /* 5,77 */
+  --color-rechazo: #a3261b; /* 5,91 */
+  --color-tenue: #58546f; /* 5,79 */
+  background-color: var(--color-papel);
+  color: var(--color-tinta);
+}
+
+/* Alias semanticos que usan los componentes de base (shadcn). */
+:root {
+  --radius: 4px;
+  --background: var(--color-carbon);
+  --foreground: var(--color-papel);
+  --card: var(--color-carbon-2);
+  --card-foreground: var(--color-papel);
+  --popover: var(--color-carbon-2);
+  --popover-foreground: var(--color-papel);
+  --primary: var(--color-papel);
+  --primary-foreground: var(--color-tinta);
+  --secondary: var(--color-carbon-2);
+  --secondary-foreground: var(--color-papel);
+  --muted: var(--color-carbon-2);
+  --muted-foreground: var(--color-tenue);
+  --accent: var(--color-trazo);
+  --accent-foreground: var(--color-papel);
+  --destructive: var(--color-rechazo);
+  --border: var(--color-trazo);
+  --input: var(--color-tenue);
+  --ring: var(--color-papel);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    font-family: var(--font-sans);
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+  }
+  /* Foco visible en todo lo operable; sobre papel va en tinta. */
+  :focus-visible {
+    outline: 2px solid var(--color-papel);
+    outline-offset: 2px;
+  }
+  .papel :focus-visible {
+    outline-color: var(--color-tinta);
+  }
+  /* Numerales tabulares donde hay datos y montos. */
+  .datos {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+}
+
+/*
+ * Movimiento: solo tres momentos, el resto queda quieto.
+ *   1. entrada del comprobante a la mesa  -> components/app/EntradaDeComprobante.tsx (BlurFade, Magic UI)
+ *   2. revelado del monto (esta clase)    -> de izquierda a derecha, por pasos, como impreso. Regla fija: el monto NUNCA
+ *      se anima con un contador ascendente: mostraria cifras que el servidor no calculo.
+ *   3. sello "Confirmado"                  -> components/app/Sello.tsx (motion)
+ * Con prefers-reduced-motion no hay animacion y el contenido es el mismo.
+ */
+@keyframes gu-impreso {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.gu-monto-revelado {
+  display: inline-block;
+  animation: gu-impreso 640ms steps(12, end) 380ms backwards;
+}
+
+/* Aparicion escalonada de las lineas de la cinta de auditoria: no cambia el orden ni el contenido. */
+@keyframes gu-linea {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.gu-linea {
+  animation: gu-linea 180ms ease-out backwards;
+  animation-delay: calc(var(--i, 0) * 28ms);
+}
+
+/* Foco que se mueve solo (al comprobante, al aviso): se ve siempre, no solo con teclado. */
+.foco-programatico:focus {
+  outline: 2px solid var(--color-papel);
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gu-monto-revelado,
+  .gu-linea {
+    animation: none !important;
+  }
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

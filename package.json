@@ -35,10 +35,11 @@
   },
   "workspaces": [
     "packages/*",
-    "examples/*"
+    "examples/*",
+    "apps/*"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web",
     "test": "vitest run",
     "eval": "tsx evals/runner.ts",
     "eval:real": "tsx evals/runner.ts --proveedor=openai",
@@ -46,7 +47,11 @@
     "ejemplo:auditoria": "tsx examples/erp-sintetico/src/auditoria.ts",
     "ejemplo:langgraph": "tsx examples/langgraph/src/demo.ts",
     "ejemplo:servidor": "tsx examples/erp-sintetico/src/main.ts",
-    "check": "npm run typecheck && npm test && npm run eval"
+    "check": "npm run typecheck && npm test && npm run eval",
+    "web:dev": "npm run dev -w @agentic-erp/web",
+    "web:build": "npm run build -w @agentic-erp/web",
+    "web:start": "npm run start -w @agentic-erp/web",
+    "e2e": "npm run e2e -w @agentic-erp/web"
   },
   "devDependencies": {
     "@types/node": "22.19.1",

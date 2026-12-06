@@ -11,11 +11,40 @@ A TypeScript framework for adding an agent layer to an ERP without letting the m
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
 [![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-informational.svg)](CHANGELOG.md)
 
-![Demo: cash withdrawal confirmed with a supervisor credential](docs/demo/demo.gif)
+![Web demo: a cash withdrawal that needs a supervisor, from the sentence to the confirmed stamp and the guarantees](docs/demo/web.gif)
 
-The demo tells one idea: the model proposes, but it neither writes nor sets amounts; the person decides. A sentence reaches the `ConfirmationCard` with the amount computed by the MCP server, a supervisor confirms with their credential (step-up, which travels from the screen to the server without going through the model) and only then is the ERP written. Every guarantee at the end is checked at runtime. It runs offline with a scripted LLM: `npm run demo`.
+The web demo, in one run: a sentence asks for a cash withdrawal, the receipt (a `ConfirmationCard`) shows the total marked as calculated by the server, a supervisor types their credential, the receipt gets its confirmed stamp, and the audit tape shows the guarantees checked on the server for that session. It runs on the synthetic ERP with a scripted LLM, no network or keys: see [Web demo](#web-demo).
 
 > Note: the documentation under `docs/` (ADRs, agent catalog) and the code identifiers (`preparar_*`, `confirmar_*`, `Confirmador`, `Orquestador`...) are in Spanish. The propose/confirm pattern page is available in English: [docs/propose-confirm-pattern.md](docs/propose-confirm-pattern.md).
+
+## Terminal demo
+
+![Terminal demo: cash withdrawal confirmed with a supervisor credential](docs/demo/demo.gif)
+
+The same idea in the terminal: the model proposes, but it neither writes nor sets amounts; the person decides. A sentence reaches the `ConfirmationCard` with the amount computed by the MCP server, a supervisor confirms with their credential (step-up, which travels from the screen to the server without going through the model) and only then is the ERP written. Every guarantee at the end is checked at runtime. It runs offline with a scripted LLM: `npm run demo`.
+
+## Web demo
+
+`apps/web` is the reference surface for the nine components in `contracts/genui`: a Next.js app that renders any validated envelope and lets you walk the propose/confirm flow in a browser. Run it locally:
+
+```bash
+npm install
+npm run web:dev     # http://localhost:3000
+```
+
+What it shows:
+
+- A chat with the agent and a component table (the "mesa") where the receipt and the other components appear.
+- An audit tape with the server trace of the session, one expandable JSON per event.
+- Four guided walkthroughs: a cash withdrawal that needs a supervisor, a wrong credential (the receipt stays open and the retry works), an idempotent retry (the same confirmation sent twice writes once) and the day's KPIs.
+- The guarantees, verified on the server for each session: the model wrote nothing, it never received a token or a credential, the trace holds neither, and the number of confirmed writes.
+- A catalog of the nine components at `/componentes`.
+
+The demo mode uses the synthetic ERP and a scripted LLM, so it needs no network and no keys. A mode with a real LLM exists only locally, with an explicit opt-in (`AGENTIC_WEB_MODO_REAL=1` plus the `LLM_*` variables from `.env.example`); it is disabled on any Vercel deployment, whatever the variables say.
+
+Deploying on Vercel: create a project from this repository with **Root Directory** `apps/web` and keep "Include source files outside of the Root Directory in the Build Step" enabled (the default). `apps/web/vercel.json` sets the install (from the repository root, for the npm workspaces) and the webpack build. No environment variables are required. The responses carry a strict Content-Security-Policy (nonce per request, no `unsafe-eval` in production) and the usual security headers, and session creation is limited per IP. There is no public demo URL yet.
+
+Known limit: sessions live in the memory of one instance. With several instances a confirmation can land on another one and the session restarts; this is the same gap as the pending item about persisting the `ProposalStore`.
 
 ## Why it exists
 
@@ -87,6 +116,7 @@ packages/
   mcp-contract/  types, JSON Schema, conformance check, server kit (token, idempotency, credential) and CONTRACT.md
   mcp-client/    MCP client (stdio, HTTP, in memory) and composite client
 contracts/genui/ versioned generic components (JSON Schema)
+apps/web/        reference web surface (Next.js): GenUI renderer, demo server, audit tape, e2e tests
 examples/erp-sintetico/  deterministic ERP (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and price lists, daily operations) + router rules
   src/agentes/<area>/    one agent per folder: agente.ts and playbook.md (the prompt)
 examples/langgraph/      a LangGraph.js graph as the agent, with confirmation through the Confirmador
@@ -106,6 +136,9 @@ npm run check        # typecheck + tests + evals
 npm run demo         # cash withdrawal with a supervisor credential, offline
 npm run eval         # 73 phrases with ScriptedProvider, no network or keys
 npm run ejemplo:servidor   # the synthetic ERP as an MCP server over stdio
+npm run web:dev      # the web demo at http://localhost:3000
+npm run web:build    # production build of the web demo
+npm run e2e          # browser tests of the web demo (needs Chromium, see below)
 ```
 
 To run against a real model, copy `.env.example` to `.env`, fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any endpoint compatible with `/chat/completions`) and run `npm run eval -- --proveedor=openai`. The provider respects a spend cap (`LLM_LIMITE_USD`). There are no keys in the repository.
@@ -231,6 +264,8 @@ What does not leave: tool arguments, the person's text (unless you pass `incluir
 
 - Unit and integration tests per package.
 - `tests/seguridad.test.ts`: the model never receives the token or the confirmation credential (nor the field name), amounts come from the server, the model cannot confirm, and the token and the confirmation credential do not remain in the traces.
+- `apps/web`: 126 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
+- `npm run e2e`: browser tests of the web demo with Playwright (walkthroughs, credential and token handling, keyboard and narrow screens, CSP violations). They build and start the app, are not part of `npm run check`, and need Chromium once: `npx playwright install chromium` from `apps/web`.
 - Golden evals: 73 phrases with the router plan, tools used and expected component; they run offline and are part of `npm run check`.
 
 ## Eval results
@@ -254,7 +289,6 @@ Runs against real models are added with `npm run eval:real` (see the thresholds 
 
 ## Pending
 
-- A reference surface (web client) for the components in `contracts/genui`.
 - More domain examples, and published results of evals against real models (the runner and its thresholds exist; there are no published results or scheduled run yet).
 
 ## License
