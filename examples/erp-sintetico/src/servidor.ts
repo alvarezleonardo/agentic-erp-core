@@ -1,7 +1,7 @@
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import type { ContextoSesion, Obj, ToolMcp } from '@agentic-erp/mcp-contract';
+import { MAX_MOTIVO, type ContextoSesion, type Obj, type ToolMcp } from '@agentic-erp/mcp-contract';
 import { ErpSintetico, ErrorErp, type OpcionesErp } from './erp.js';
 
 const CONTEXTO = {
@@ -21,11 +21,14 @@ const FECHA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 
 
 const entrada = (props: Obj, required: string[] = []): Obj => ({ type: 'object', properties: { contexto: CONTEXTO, ...props }, required: ['contexto', ...required], additionalProperties: false });
 
+/** Pide el motivo de un step-up a la persona por otra vía (elicitation). Devuelve el texto o `undefined`. */
+type PedirMotivo = (tool: string) => Promise<string | undefined>;
+
 interface DefTool {
   nombre: string;
   descripcion: string;
   esquema: Obj;
-  manejar: (a: Obj, ctx: ContextoSesion, erp: ErpSintetico) => Obj | Promise<Obj>;
+  manejar: (a: Obj, ctx: ContextoSesion, erp: ErpSintetico, pedirMotivo?: PedirMotivo) => Obj | Promise<Obj>;
 }
 
 const confirmarEsquema = (): Obj =>
@@ -110,7 +113,7 @@ export const TOOLS: DefTool[] = [
     esquema: entrada({ articulo_id: { type: 'string' }, existencia_nueva: { type: 'integer', minimum: 0 }, variacion: { type: 'integer' }, motivo: { type: 'string', minLength: 3, maxLength: 120 } }, ['articulo_id', 'motivo']),
     manejar: (a, c, erp) => ({ ...erp.prepararAjusteStock(a, c) }),
   },
-  { nombre: 'confirmar_ajuste_stock', descripcion: 'Confirma un ajuste de stock preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp) => ({ ...(await erp.confirmar('ajuste_stock', a, c)) }) },
+  { nombre: 'confirmar_ajuste_stock', descripcion: 'Confirma un ajuste de stock preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('ajuste_stock', a, c, pm)) }) },
   // ---- compras
   { nombre: 'listar_proveedores', descripcion: 'Proveedores con su plazo de entrega y cantidad de artículos que proveen.', esquema: entrada({}), manejar: (_a, _c, erp) => ({ ...erp.listarProveedores() }) },
   {
@@ -134,7 +137,7 @@ export const TOOLS: DefTool[] = [
     ),
     manejar: (a, c, erp) => ({ ...erp.prepararOrdenCompra(a, c) }),
   },
-  { nombre: 'confirmar_orden_compra', descripcion: 'Confirma una orden de compra preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp) => ({ ...(await erp.confirmar('orden_compra', a, c)) }) },
+  { nombre: 'confirmar_orden_compra', descripcion: 'Confirma una orden de compra preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('orden_compra', a, c, pm)) }) },
   // ---- caja
   {
     nombre: 'estado_caja',
@@ -160,7 +163,7 @@ export const TOOLS: DefTool[] = [
     esquema: entrada({ tipo: { enum: ['ingreso', 'egreso'] }, concepto: { type: 'string', minLength: 3, maxLength: 80 }, importe: { type: ['string', 'number'], description: 'Importe tal como lo dijo la persona, sin símbolo de moneda.' } }, ['tipo', 'concepto', 'importe']),
     manejar: (a, c, erp) => ({ ...erp.prepararMovimientoCaja(a, c) }),
   },
-  { nombre: 'confirmar_movimiento_caja', descripcion: 'Confirma un movimiento de caja preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp) => ({ ...(await erp.confirmar('movimiento_caja', a, c)) }) },
+  { nombre: 'confirmar_movimiento_caja', descripcion: 'Confirma un movimiento de caja preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('movimiento_caja', a, c, pm)) }) },
   // ---- facturación
   {
     nombre: 'buscar_clientes',
@@ -192,7 +195,7 @@ export const TOOLS: DefTool[] = [
     esquema: entrada({ factura_id: { type: 'string' }, motivo: { type: 'string', minLength: 3, maxLength: 120 }, importe: { type: ['string', 'number'], description: 'Solo para una nota parcial: el importe tal como lo dijo la persona, sin símbolo de moneda. Sin importe, la nota es por el saldo completo.' } }, ['factura_id', 'motivo']),
     manejar: (a, c, erp) => ({ ...erp.prepararNotaCredito(a, c) }),
   },
-  { nombre: 'confirmar_nota_credito', descripcion: 'Confirma una nota de crédito preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp) => ({ ...(await erp.confirmar('nota_credito', a, c)) }) },
+  { nombre: 'confirmar_nota_credito', descripcion: 'Confirma una nota de crédito preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('nota_credito', a, c, pm)) }) },
   // ---- clientes y cobranzas
   {
     nombre: 'estado_cuenta_cliente',
@@ -218,7 +221,7 @@ export const TOOLS: DefTool[] = [
     esquema: entrada({ cliente_id: { type: 'string' }, medio: { enum: ['efectivo', 'transferencia', 'cheque'] }, importe: { type: ['string', 'number'], description: 'Importe tal como lo dijo la persona, sin símbolo de moneda.' } }, ['cliente_id', 'medio', 'importe']),
     manejar: (a, c, erp) => ({ ...erp.prepararCobranza(a, c) }),
   },
-  { nombre: 'confirmar_cobranza', descripcion: 'Confirma una cobranza preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp) => ({ ...(await erp.confirmar('cobranza', a, c)) }) },
+  { nombre: 'confirmar_cobranza', descripcion: 'Confirma una cobranza preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('cobranza', a, c, pm)) }) },
   // ---- pagos a proveedores
   {
     nombre: 'buscar_proveedores',
@@ -265,7 +268,7 @@ export const TOOLS: DefTool[] = [
     ),
     manejar: (a, c, erp) => ({ ...erp.prepararPagoProveedor(a, c) }),
   },
-  { nombre: 'confirmar_pago_proveedor', descripcion: 'Confirma un pago a proveedor preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp) => ({ ...(await erp.confirmar('pago_proveedor', a, c)) }) },
+  { nombre: 'confirmar_pago_proveedor', descripcion: 'Confirma un pago a proveedor preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('pago_proveedor', a, c, pm)) }) },
   // ---- tesorería y bancos
   {
     nombre: 'listar_cuentas_bancarias',
@@ -310,7 +313,7 @@ export const TOOLS: DefTool[] = [
     ),
     manejar: (a, c, erp) => ({ ...erp.prepararTransferenciaInterna(a, c) }),
   },
-  { nombre: 'confirmar_transferencia_interna', descripcion: 'Confirma una transferencia interna preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp) => ({ ...(await erp.confirmar('transferencia_interna', a, c)) }) },
+  { nombre: 'confirmar_transferencia_interna', descripcion: 'Confirma una transferencia interna preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('transferencia_interna', a, c, pm)) }) },
   // ---- precios y listas
   {
     nombre: 'listar_precios',
@@ -346,7 +349,7 @@ export const TOOLS: DefTool[] = [
     ),
     manejar: (a, c, erp) => ({ ...erp.prepararCambioPrecio(a, c) }),
   },
-  { nombre: 'confirmar_cambio_precio', descripcion: 'Confirma un cambio de precios preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp) => ({ ...(await erp.confirmar('cambio_precio', a, c)) }) },
+  { nombre: 'confirmar_cambio_precio', descripcion: 'Confirma un cambio de precios preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('cambio_precio', a, c, pm)) }) },
   // ---- gestión del día (solo lectura)
   {
     nombre: 'cierre_del_dia',
@@ -395,12 +398,33 @@ export function crearServidorMcp(opciones: OpcionesErp = {}): { servidor: Server
       return responder({ codigo: 'PARAMETRO_INVALIDO', mensaje: `Parámetros inválidos: ${detalle}`, accion_sugerida: 'Corregí los parámetros y probá de nuevo.' }, true);
     }
     const ctx = args['contexto'] as ContextoSesion;
+    // Solo si el cliente declaró elicitation en modo formulario. Se pide únicamente el motivo: la spec prohíbe pedir
+    // credenciales por formulario, así que usuario y credencial del supervisor nunca pasan por acá.
+    const pedirMotivo: PedirMotivo | undefined = servidor.getClientCapabilities()?.elicitation?.form ? (tool) => pedirMotivoPorElicitation(servidor, tool) : undefined;
     try {
-      return responder(await def.manejar(args, ctx, erp));
+      return responder(await def.manejar(args, ctx, erp, pedirMotivo));
     } catch (e) {
       if (e instanceof ErrorErp) return responder({ codigo: e.codigo, mensaje: e.message, ...(e.accion_sugerida ? { accion_sugerida: e.accion_sugerida } : {}) }, true);
       return responder({ codigo: 'ERROR_INTERNO', mensaje: 'El servidor falló al procesar la operación.' }, true);
     }
   });
   return { servidor, erp };
+}
+
+/** Pide el motivo con `elicitation/create`. Todo lo que no sea un `accept` con un motivo válido es `undefined`. */
+async function pedirMotivoPorElicitation(servidor: Server, tool: string): Promise<string | undefined> {
+  try {
+    const r = await servidor.elicitInput({
+      mode: 'form',
+      message: `Para confirmar la operación (${tool.replaceAll('_', ' ')}) hace falta que indiques el motivo.`,
+      requestedSchema: { type: 'object', properties: { motivo: { type: 'string', title: 'Motivo', minLength: 3, maxLength: MAX_MOTIVO } }, required: ['motivo'] },
+    });
+    const motivo = r.action === 'accept' ? r.content?.['motivo'] : undefined;
+    if (typeof motivo !== 'string') return undefined;
+    const texto = motivo.trim();
+    return texto.length >= 3 && texto.length <= MAX_MOTIVO ? texto : undefined;
+  } catch {
+    // El cliente no contestó bien, venció el tiempo o se cortó: se trata como si no hubiera motivo.
+    return undefined;
+  }
 }

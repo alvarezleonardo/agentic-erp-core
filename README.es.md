@@ -34,7 +34,7 @@ Un agente que lee tu ERP es fácil. Uno en el que podés confiar para que prepar
 | Router híbrido | Reglas en español primero; si no alcanzan, el modelo clasifica por llamada a función; si nada clasifica, se le pregunta a la persona. |
 | Nunca queda en el aire | Toda corrida termina en `render_ui`, `clarify` o `report_error`, incluso si el modelo cae o se agota el presupuesto. |
 
-Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md).
+Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). La elicitation de MCP para el motivo de un step-up (experimental; el cliente la activa con `alPedirDatos` en `ClienteMcp`) está en [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md).
 
 El patrón explicado de punta a punta, con diagrama y código real: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md) (también en inglés: [Propose/confirm pattern](docs/propose-confirm-pattern.md)). Cómo se combina con LangGraph: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md) (en inglés: [LangGraph and propose/confirm](docs/langgraph-comparison.md)).
 
