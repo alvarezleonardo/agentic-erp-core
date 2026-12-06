@@ -32,6 +32,8 @@ export interface Recorrido {
   id: string;
   titulo: string;
   pista: string;
+  /** Una oracion corta de que demuestra el recorrido (la lista de recorridos la muestra bajo el titulo). */
+  demuestra: string;
   guionId: string;
   rol: string;
   pasos: PasoRecorrido[];
@@ -74,6 +76,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
   {
     id: 'egreso-con-supervisor',
     titulo: 'Egreso de caja que pide supervisor',
+    demuestra: 'El monto lo calcula el servidor y confirma un supervisor.',
     pista: 'Un egreso grande no se confirma solo: el servidor exige la autorización de un supervisor.',
     guionId: ID_EGRESO_CON_SUPERVISOR,
     rol: 'operador',
@@ -86,6 +89,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
   {
     id: 'credencial-incorrecta',
     titulo: 'Credencial incorrecta',
+    demuestra: 'Una credencial equivocada se rechaza y no se escribe nada.',
     pista: 'Con una credencial equivocada el servidor rechaza, la tarjeta sigue abierta y se puede reintentar.',
     guionId: ID_EGRESO_CON_SUPERVISOR,
     rol: 'operador',
@@ -98,6 +102,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
   {
     id: 'reintento-idempotente',
     titulo: 'Reintento idempotente',
+    demuestra: 'Reenviar la confirmación no duplica el movimiento.',
     pista: 'Reenviar la misma confirmación no duplica el movimiento: el servidor devuelve lo mismo y lo marca como repetido.',
     guionId: ID_EGRESO_SIN_SUPERVISOR,
     rol: 'operador',
@@ -110,6 +115,7 @@ export const RECORRIDOS: readonly Recorrido[] = [
   {
     id: 'kpis-del-dia',
     titulo: 'KPIs del día',
+    demuestra: 'Indicadores del día calculados por el servidor.',
     pista: 'Indicadores de gestión del día de referencia, todos calculados por el servidor sobre el ERP sintético.',
     guionId: FRASE_KPIS_DEL_DIA.id,
     rol: 'gerente',

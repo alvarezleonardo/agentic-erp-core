@@ -82,7 +82,7 @@ export function Aplicacion() {
           <Pestanas activa={pestana} novedades={novedades} alCambiar={setPestana} />
           <main className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <section id="panel-conversacion" role={ancha ? 'region' : 'tabpanel'} aria-label={ancha ? 'Conversación' : undefined} aria-labelledby={ancha ? undefined : 'pestana-conversacion'} className={cn('min-h-0 flex-1 flex-col lg:flex lg:flex-none lg:border-r lg:border-trazo', pestana === 'conversacion' ? 'flex' : 'hidden')}>
-              <Conversacion estado={estado} controlador={controlador} contextoRecorrido={contextoRecorrido} />
+              <Conversacion estado={estado} controlador={controlador} contextoRecorrido={contextoRecorrido} tesisCompacta={!ancha} />
             </section>
             <section id="panel-mesa" role={ancha ? 'region' : 'tabpanel'} aria-label={ancha ? 'Mesa' : undefined} aria-labelledby={ancha ? undefined : 'pestana-mesa'} className={cn('min-h-0 flex-1 flex-col lg:flex lg:flex-none', pestana === 'mesa' ? 'flex' : 'hidden')}>
               <Mesa estado={estado} controlador={controlador} visible={ancha || pestana === 'mesa'} />

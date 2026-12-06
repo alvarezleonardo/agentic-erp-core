@@ -50,6 +50,40 @@
   color: var(--color-tinta);
 }
 
+/*
+ * Borde de talonario: muescas semicirculares arriba y abajo del papel, solo CSS. Son dos franjas decorativas que
+ * pintan el color de la mesa sobre el borde del comprobante; no tocan el contenido (quedan dentro del padding) ni
+ * reciben clics.
+ */
+.talonario {
+  position: relative;
+}
+.talonario::before,
+.talonario::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 5px;
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-size: 12px 5px;
+}
+.talonario::before {
+  top: 0;
+  background-image: radial-gradient(circle at 50% 0, var(--color-carbon) 0 2.5px, transparent 3px);
+}
+.talonario::after {
+  bottom: 0;
+  background-image: radial-gradient(circle at 50% 100%, var(--color-carbon) 0 2.5px, transparent 3px);
+}
+
+/* Trama de libro contable: un renglon tenue cada 30 px, solo en el panel de la mesa. Se mueve con el contenido. */
+.trama-libro {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 29px, color-mix(in oklab, var(--color-trazo) 28%, transparent) 29px 30px);
+  background-attachment: local;
+}
+
 /* Alias semanticos que usan los componentes de base (shadcn). */
 :root {
   --radius: 4px;
@@ -123,7 +157,7 @@
 }
 
 /*
- * Movimiento: solo tres momentos, el resto queda quieto.
+ * Movimiento: tres momentos, mas una entrada unica de la tesis en la mesa vacia (opacidad y unos pocos px); el resto queda quieto.
  *   1. entrada del comprobante a la mesa  -> components/app/EntradaDeComprobante.tsx (BlurFade, Magic UI)
  *   2. revelado del monto (esta clase)    -> de izquierda a derecha, por pasos, como impreso. Regla fija: el monto NUNCA
  *      se anima con un contador ascendente: mostraria cifras que el servidor no calculo.
@@ -165,8 +199,24 @@
   outline-offset: 4px;
 }
 
+/* Entrada unica de la tesis (titular y muestra) al abrir la pagina. */
+@keyframes gu-tesis {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.gu-tesis {
+  animation: gu-tesis 420ms ease-out backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gu-monto-revelado,
+  .gu-tesis,
   .gu-linea {
     animation: none !important;
   }

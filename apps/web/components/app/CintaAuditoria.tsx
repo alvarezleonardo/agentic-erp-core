@@ -46,7 +46,8 @@ export function CintaAuditoria({ estado, modo }: { estado: EstadoApp; modo: 'cin
   const expandida = modo === 'panel' || abierta;
   const { traza, garantias } = estado;
   const ultimo = traza.at(-1);
-  const todasOk = garantias?.todasOk ?? true;
+  // Sin garantias verificadas todavia no hay nada que celebrar: va en `tenue`. Verde solo cuando se verificaron y se cumplen.
+  const todasOk = garantias?.todasOk;
 
   useEffect(() => {
     if (expandida && lista.current) lista.current.scrollTop = lista.current.scrollHeight;
@@ -83,7 +84,7 @@ export function CintaAuditoria({ estado, modo }: { estado: EstadoApp; modo: 'cin
         <p className="datos text-sm" data-contador-eventos>
           {traza.length} {traza.length === 1 ? 'evento' : 'eventos'}
         </p>
-        <p className={cn('text-sm font-semibold', todasOk ? 'text-ok' : 'text-rechazo')} data-resumen-garantias data-ok={todasOk}>
+        <p className={cn('text-sm font-semibold', todasOk === undefined ? 'text-tenue' : todasOk ? 'text-ok' : 'text-rechazo')} data-resumen-garantias data-ok={todasOk}>
           {resumenGarantias}
           {garantias ? <span className="datos font-normal text-papel"> · escrituras confirmadas: {garantias.escriturasConfirmadas}</span> : null}
         </p>

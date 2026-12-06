@@ -5,6 +5,7 @@ import { GenUiRenderer } from '@/components/genui/GenUiRenderer';
 import { Procedencia } from '@/components/genui/Procedencia';
 import type { Controlador, EstadoApp } from '@/lib/cliente/controlador';
 import { EntradaDeComprobante } from './EntradaDeComprobante';
+import { mesaVacia, RECORRIDO_PRINCIPAL, Tesis } from './Tesis';
 
 /**
  * La mesa: lo que el agente puso sobre la mesa en el turno actual. Dibuja los sobres del slot principal con el
@@ -36,12 +37,11 @@ export function Mesa({ estado, controlador, visible }: { estado: EstadoApp; cont
     destino.focus();
   });
 
-  const hayAvisos = mesa.avisos.length > 0 || estado.avisosMesa.length > 0;
   const antes = estado.escriturasAntes;
   const ahora = estado.garantias?.escriturasConfirmadas;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+    <div className="trama-libro min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
       <h2 className="sr-only">Mesa</h2>
       <div ref={avisosRef} tabIndex={-1} role="region" aria-label="Avisos" aria-live="polite" data-avisos className="foco-programatico mb-3 space-y-3 empty:hidden">
         {estado.avisosMesa.map((a) => (
@@ -67,10 +67,9 @@ export function Mesa({ estado, controlador, visible }: { estado: EstadoApp; cont
         ))}
       </div>
 
-      {mesa.items.length === 0 && !hayAvisos ? (
-        <div className="rounded-lg border border-dashed border-trazo p-6 text-sm text-tenue" data-mesa-vacia>
-          <p className="text-base text-papel">La mesa está vacía.</p>
-          <p className="mt-1">Lo que el agente prepare aparece acá: el comprobante para confirmar, los indicadores, las tablas. Elegí un recorrido o una frase en la conversación.</p>
+      {mesaVacia(estado) ? (
+        <div data-mesa-vacia>
+          <Tesis recorrido={estado.sesion?.recorridos.find((r) => r.id === RECORRIDO_PRINCIPAL)} ocupado={estado.ocupado} alIniciar={(r) => void controlador.iniciarRecorrido(r)} />
         </div>
       ) : null}
 
