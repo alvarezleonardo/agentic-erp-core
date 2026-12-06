@@ -41,6 +41,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "eval": "tsx evals/runner.ts",
+    "eval:real": "tsx evals/runner.ts --proveedor=openai",
     "demo": "tsx examples/erp-sintetico/src/demo.ts",
     "ejemplo:auditoria": "tsx examples/erp-sintetico/src/auditoria.ts",
     "ejemplo:servidor": "tsx examples/erp-sintetico/src/main.ts",

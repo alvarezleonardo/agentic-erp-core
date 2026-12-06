@@ -109,6 +109,19 @@ npm run ejemplo:servidor   # the synthetic ERP as an MCP server over stdio
 
 To run against a real model, copy `.env.example` to `.env`, fill in `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` (any endpoint compatible with `/chat/completions`) and run `npm run eval -- --proveedor=openai`. The provider respects a spend cap (`LLM_LIMITE_USD`). There are no keys in the repository.
 
+With a real model the run only reports by default; to make it fail you add thresholds (the flags go after `--`):
+
+```bash
+npm run eval:real -- --umbral=0.9 --umbral-tools=0.9 --costo-max-usd=0.5 --latencia-max-ms=20000
+```
+
+- `--umbral=<0..1>`: minimum fraction of correct phrases. `--umbral-tools` and `--umbral-componente` apply the same to the tools and component columns.
+- `--costo-max-usd=<n>`: fails if the measured cost exceeds it, or if it cannot be computed (a model without a configured price).
+- `--latencia-max-ms=<n>`: fails if the p95 per phrase exceeds it. The report also gives the median and the maximum.
+- `--trayectoria=estricta|superconjunto`: how tools are compared. `estricta` requires the same list in the same order; `superconjunto` (default) only requires that the expected ones are among those used.
+
+If a threshold is not met the process exits with code 1 and prints which one, with the measured and the required value. An invalid flag exits with code 2. Offline the 100 % is always required and these flags are ignored. CI only runs the scripted mode: real runs need keys and cost money, so they are run by hand.
+
 #### Retries and timeouts
 
 | Call | Retried? | Notes |
@@ -236,12 +249,12 @@ How to read it (each column counts phrases out of 73; the report also gives corr
 
 Each column is measured separately and does not change the overall pass criterion, which also requires tools, valid envelopes and step-up. With a real model the router origin is reported but does not fail the phrase.
 
-Runs against real models are added with `npm run eval -- --proveedor=openai`; the provider respects the spend cap `LLM_LIMITE_USD`.
+Runs against real models are added with `npm run eval:real` (see the thresholds above); the provider respects the spend cap `LLM_LIMITE_USD`. Latency per phrase is only reported with a real model: offline it measures the machine, not a model.
 
 ## Pending
 
 - A reference surface (web client) for the components in `contracts/genui`.
-- More domain examples and evals against real models.
+- More domain examples, and published results of evals against real models (the runner and its thresholds exist; there are no published results or scheduled run yet).
 
 ## License
 
