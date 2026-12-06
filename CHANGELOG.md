@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
 ### Agregado
 
 - `apps/web`: superficie web de referencia (Next.js 16, build con webpack) para los componentes de `contracts/genui`.

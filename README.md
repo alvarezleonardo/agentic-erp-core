@@ -9,7 +9,7 @@ A TypeScript framework for adding an agent layer to an ERP without letting the m
 [![CI](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
-[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-informational.svg)](CHANGELOG.md)
+[![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-informational.svg)](CHANGELOG.md)
 
 ![Web demo: a cash withdrawal that needs a supervisor, from the sentence to the confirmed stamp and the guarantees](docs/demo/web.gif)
 
@@ -50,7 +50,7 @@ Known limit: sessions live in the memory of one instance. With several instances
 
 An agent that reads your ERP is easy; one you can trust to move money is not. The principles in [ADR-001](docs/adr/ADR-001-principios.md) solve it with mechanisms and tests, not with trust in the model: writes are split into `preparar_*` (prepare) and `confirmar_*` (confirm) and only the person confirms, amounts are set by the server, the model never sees the confirmation token or credential, and every run ends in a final directive. With [ADR-002](docs/adr/ADR-002-un-orquestador.md), coverage of a whole ERP comes from one orchestrator with scoped domain agents, not from a swarm that delegates work among themselves.
 
-In short: a TypeScript framework to add an agent layer on top of any ERP exposed through MCP. One orchestrator with scoped agents (at most 15 tools each, never a swarm), a hybrid rules+LLM router, and a hard propose/confirm split: the model only calls `preparar_*` tools, the server computes every amount, confirmation tokens and supervisor credentials never reach the model, and every run ends in `render_ui`, `clarify` or `report_error`. Supervisor step-up (credential and reason) travels from the screen to the server, never through the model. It ships with a synthetic ERP with ten area agents (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and a daily close), a terminal demo (`npm run demo`, offline, scripted LLM), a golden eval set (73 phrases) that runs offline with a scripted LLM and can also run against a real model with a spend cap, and security tests. Status: v0.2.0, MIT.
+In short: a TypeScript framework to add an agent layer on top of any ERP exposed through MCP. One orchestrator with scoped agents (at most 15 tools each, never a swarm), a hybrid rules+LLM router, and a hard propose/confirm split: the model only calls `preparar_*` tools, the server computes every amount, confirmation tokens and supervisor credentials never reach the model, and every run ends in `render_ui`, `clarify` or `report_error`. Supervisor step-up (credential and reason) travels from the screen to the server, never through the model. It ships with a synthetic ERP with ten area agents (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and a daily close), a terminal demo (`npm run demo`, offline, scripted LLM), a golden eval set (73 phrases) that runs offline with a scripted LLM and can also run against a real model with a spend cap, and security tests. Status: v0.3.0, MIT.
 
 ## What it solves
 

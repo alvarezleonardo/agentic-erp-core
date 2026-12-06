@@ -1,6 +1,6 @@
 {
   "name": "@agentic-erp/llm",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "LlmProvider interface, ScriptedProvider for tests, spend budget and an example adapter.",
   "license": "MIT",
