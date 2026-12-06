@@ -1,3 +1,4 @@
+import { Trace } from '@agentic-erp/core';
 import { llamada, ScriptedProvider, ultimoResultadoDeLectura, type PasoGuion } from '@agentic-erp/llm';
 import { fileURLToPath } from 'node:url';
 import { crearDespliegue, contextoDe, PIN_SUPERVISOR_DE_PRUEBA } from './index.js';
@@ -18,6 +19,23 @@ export interface SalidaAuditoria {
   sinSecretos: boolean;
 }
 
+/**
+ * Relojes de paso fijo: los `ts` y las duraciones (`duracion_ms`) salen iguales en cada corrida. Los ids de traza e intención
+ * se numeran en el orden en que aparecen. Así `docs/ejemplos/auditoria.md` se regenera sin diferencias.
+ */
+const INICIO_AUDITORIA = Date.parse('2026-12-06T12:00:00.000Z');
+const PASO_MS = 7;
+
+function jsonlEstable(eventos: readonly { trace_id: string; intent_id: string }[]): string {
+  const ids = new Map<string, string>();
+  const estable = (id: string, prefijo: string): string => {
+    const clave = `${prefijo}:${id}`;
+    if (!ids.has(clave)) ids.set(clave, `${prefijo}_aud${String([...ids.keys()].filter((k) => k.startsWith(`${prefijo}:`)).length + 1).padStart(2, '0')}`);
+    return ids.get(clave) as string;
+  };
+  return eventos.map((e) => JSON.stringify({ ...e, trace_id: estable(e.trace_id, 'tr'), intent_id: estable(e.intent_id, 'int') })).join('\n');
+}
+
 const FRASE = 'registrá un egreso de caja de 85 por limpieza';
 
 /** Corre un escenario de auditoría con un despliegue nuevo y devuelve la traza real. */
@@ -27,7 +45,10 @@ export async function correrAuditoria(escenario: Escenario): Promise<SalidaAudit
     return llamada('render_ui', { component: 'ConfirmationCard', proposal_id: r?.['proposal_id'] });
   };
   const llm = new ScriptedProvider([llamada('preparar_movimiento_caja', { tipo: 'egreso', concepto: 'Limpieza', importe: '85' }), final]);
-  const d = await crearDespliegue({ llm, erp: { umbralesCaja: { supervisor: 5_000 } } });
+  let reloj = 0;
+  const trace = new Trace({ reloj: () => new Date(INICIO_AUDITORIA + (reloj += 1)) });
+  let ms = 0;
+  const d = await crearDespliegue({ llm, trace, orquestador: { ahoraMs: () => (ms += PASO_MS) }, erp: { umbralesCaja: { supervisor: 5_000 } } });
   try {
     const sesion = d.orquestador.crearSesion(contextoDe('operador'));
     const inicio = d.erp.datos.movimientos.length;
@@ -49,13 +70,14 @@ export async function correrAuditoria(escenario: Escenario): Promise<SalidaAudit
       }) as Promise<Obj[]>;
     const respuestas: Obj[][] = [await confirmar('aud_m1')];
     if (escenario === 'reintento') respuestas.push(await confirmar('aud_m2'));
-    const jsonl = d.trace.serializado();
+    const crudo = d.trace.serializado();
+    const jsonl = jsonlEstable(d.trace.eventos as { trace_id: string; intent_id: string }[]);
     return {
       escenario,
       jsonl,
       movimientosNuevos: d.erp.datos.movimientos.length - inicio,
       respuestas,
-      sinSecretos: !jsonl.includes(token) && !jsonl.includes(JSON.stringify(pin)),
+      sinSecretos: !crudo.includes(token) && !crudo.includes(JSON.stringify(pin)),
     };
   } finally {
     await d.cerrar();
