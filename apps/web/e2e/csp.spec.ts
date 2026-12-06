@@ -34,6 +34,10 @@ test('el recorrido del supervisor no produce ninguna violacion de CSP', async ({
   });
 
   await abrir(page);
+  // El parte del dia (animacion escalonada, disclosure) y una recomendacion tampoco violan la CSP.
+  await expect(page.getByRole('region', { name: 'Parte del día' })).toBeVisible();
+  await page.getByRole('button', { name: /^Ver el detalle: Faltante en el arqueo de caja/ }).click();
+  await expect(page.locator('[data-componente="DetailCard"]')).toBeVisible();
   await elegirRecorrido(page, 'egreso-con-supervisor');
   await expect(comprobante(page)).toBeVisible();
   const { usuario, pin } = await leerCredencialesDemo(page);

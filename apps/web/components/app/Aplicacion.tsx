@@ -24,7 +24,7 @@ export function Aplicacion() {
   }, [controlador]);
 
   // Novedades: lo que cambio en una pestana mientras se miraba otra.
-  const versiones: Record<IdPestana, number> = { conversacion: estado.turnos.length * 10 + estado.turnos.filter((t) => t.estado !== 'en-curso').length, mesa: estado.mesa.version, auditoria: estado.traza.length };
+  const versiones: Record<IdPestana, number> = { conversacion: estado.turnos.length * 10 + estado.turnos.filter((t) => t.estado !== 'en-curso').length, mesa: estado.mesa.version + (estado.parte.estado === 'cargando' ? 0 : 1), auditoria: estado.traza.length };
   const vistas = useRef<Record<IdPestana, number>>({ conversacion: 0, mesa: 0, auditoria: 0 });
   const [, forzar] = useState(0);
   useEffect(() => {
@@ -82,7 +82,7 @@ export function Aplicacion() {
           <Pestanas activa={pestana} novedades={novedades} alCambiar={setPestana} />
           <main className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
             <section id="panel-conversacion" role={ancha ? 'region' : 'tabpanel'} aria-label={ancha ? 'Conversación' : undefined} aria-labelledby={ancha ? undefined : 'pestana-conversacion'} className={cn('min-h-0 flex-1 flex-col lg:flex lg:flex-none lg:border-r lg:border-trazo', pestana === 'conversacion' ? 'flex' : 'hidden')}>
-              <Conversacion estado={estado} controlador={controlador} contextoRecorrido={contextoRecorrido} tesisCompacta={!ancha} />
+              <Conversacion estado={estado} controlador={controlador} contextoRecorrido={contextoRecorrido} tesisCompacta={!ancha} alVerParte={() => setPestana('mesa')} />
             </section>
             <section id="panel-mesa" role={ancha ? 'region' : 'tabpanel'} aria-label={ancha ? 'Mesa' : undefined} aria-labelledby={ancha ? undefined : 'pestana-mesa'} className={cn('min-h-0 flex-1 flex-col lg:flex lg:flex-none', pestana === 'mesa' ? 'flex' : 'hidden')}>
               <Mesa estado={estado} controlador={controlador} visible={ancha || pestana === 'mesa'} />

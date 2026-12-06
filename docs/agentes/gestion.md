@@ -49,6 +49,17 @@ El protocolo 1.1 permite que una superficie mande `user.input` con `comando: { t
 
 Eso permite que un aviso programado de cierre del día dispare el cierre sin que nadie escriba: la superficie manda `comando: { tool: 'cierre_del_dia', args: {} }` y recibe la tarjeta armada por el servidor. Lo verifica una prueba (`examples/erp-sintetico/tests/gestion.test.ts`) que corre las tres lecturas por comando y comprueba que el modelo no recibe ninguna llamada. Lo que no hay en el framework es un planificador: el aviso programado lo pone el integrador, y el framework solo recibe el comando. Un comando nunca puede confirmar nada (`confirmar_*` se rechaza siempre), y acá tampoco hay nada que confirmar.
 
+## En la demo web
+
+La demo web (`apps/web`) usa `alertas_del_dia` al abrir la sesión: el servidor la corre solo, por el modo directo y con el rol `lectura`, y la mesa arranca con el "Parte del día" en lugar de vacía. Los avisos son las filas de la tabla, tal cual. Para cada alerta el ejemplo calcula además una recomendación (`accionesRecomendadasDelDia()`: tool, args y rol, armados con los códigos y fechas de la alerta, sin importes ni cantidades elegidos a mano):
+
+- Factura de proveedor que vence hoy o en los próximos días: `preparar_pago_proveedor` de esa factura, por transferencia, como gerente (el importe lo calcula el servidor).
+- Artículos bajo el mínimo: una `preparar_orden_compra` por proveedor, con la cantidad sugerida por el servidor.
+- Precio bajo el costo o margen bajo: `preparar_cambio_precio` en modo margen, al margen mínimo configurado del ERP.
+- El resto (ventas, caja, depósitos, facturas vencidas de varios proveedores, factura duplicada, clientes): una lectura de detalle.
+
+Una recomendación nunca ejecuta una escritura: una `preparar_*` deja la propuesta para que una persona la confirme.
+
 ## Qué le podés pedir
 
 > cómo cerró el día

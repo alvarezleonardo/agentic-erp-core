@@ -133,7 +133,7 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
       </h2>
 
       {data.resumen && data.resumen.length > 0 ? (
-        <dl className="mt-4 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5 text-base">
+        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-0.5 text-base sm:grid-cols-[max-content_1fr] sm:gap-y-1.5 [&_dd]:mb-2 sm:[&_dd]:mb-0 [&_dd]:[overflow-wrap:anywhere]">
           {data.resumen.map((r, i) => (
             <div key={`${r.etiqueta}-${i}`} className="contents">
               <dt className="text-tenue">{r.etiqueta}</dt>

@@ -41,6 +41,17 @@ for (const v of anchos) {
     await abrir(page);
     await sacar('1-inicial');
 
+    // El parte del dia: en pantallas angostas esta en la pestana Mesa.
+    await ir('Mesa');
+    await expect(page.getByRole('region', { name: 'Parte del día' })).toBeVisible();
+    await sacar('1a-parte-del-dia');
+    // Tocar una recomendacion: el comprobante de siempre, con el parte plegado arriba.
+    await page.getByRole('button', { name: /^Preparar el pago: Vence hoy la factura 0002-00002015/ }).click();
+    await expect(comprobante(page)).toBeVisible();
+    await sacar('1b-recomendacion-comprobante');
+    await ir('Conversación');
+    await sacar('1c-conversacion-desde-el-parte');
+
     await elegirRecorrido(page, 'egreso-con-supervisor');
     await expect(page.locator('[data-guia]')).toBeVisible();
     const { usuario, pin } = await leerCredencialesDemo(page);

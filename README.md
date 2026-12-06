@@ -34,6 +34,7 @@ npm run web:dev     # http://localhost:3000
 
 What it shows:
 
+- The day's report ("Parte del día"): when a session opens, the server runs the `alertas_del_dia` read on its own (an automatic review, with no model and nobody typing) and the mesa already holds the notices grouped by priority. Each one offers what to do (prepare the payment, the purchase order or the price change, or open the detail) and, once tapped, ends in the usual receipt that a person confirms. The notices and the recommended arguments are computed by the server with fixed rules.
 - A chat with the agent and a component table (the "mesa") where the receipt and the other components appear.
 - An audit tape with the server trace of the session, one expandable JSON per event.
 - Four guided walkthroughs: a cash withdrawal that needs a supervisor, a wrong credential (the receipt stays open and the retry works), an idempotent retry (the same confirmation sent twice writes once) and the day's KPIs.
@@ -264,7 +265,7 @@ What does not leave: tool arguments, the person's text (unless you pass `incluir
 
 - Unit and integration tests per package.
 - `tests/seguridad.test.ts`: the model never receives the token or the confirmation credential (nor the field name), amounts come from the server, the model cannot confirm, and the token and the confirmation credential do not remain in the traces.
-- `apps/web`: 126 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
+- `apps/web`: 171 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
 - `npm run e2e`: browser tests of the web demo with Playwright (walkthroughs, credential and token handling, keyboard and narrow screens, CSP violations). They build and start the app, are not part of `npm run check`, and need Chromium once: `npx playwright install chromium` from `apps/web`.
 - Golden evals: 73 phrases with the router plan, tools used and expected component; they run offline and are part of `npm run check`.
 

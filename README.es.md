@@ -32,6 +32,7 @@ npm run web:dev     # http://localhost:3000
 
 Qué muestra:
 
+- El parte del día: al abrir la sesión, el servidor corre solo la lectura `alertas_del_dia` (una revisión automática, sin modelo y sin que nadie escriba) y la mesa ya trae los avisos agrupados por prioridad. Cada uno ofrece qué hacer (preparar el pago, la orden de compra o el cambio de precio, o abrir el detalle) y, al tocarlo, termina en el comprobante de siempre, que confirma una persona. Los avisos y los argumentos recomendados los calcula el servidor con reglas fijas.
 - Un chat con el agente y una mesa de componentes, donde aparecen el comprobante y los demás componentes.
 - Una cinta de auditoría con la traza del servidor de la sesión, con el JSON desplegable de cada evento.
 - Cuatro recorridos guiados: un egreso de caja que pide supervisor, una credencial incorrecta (el comprobante sigue abierto y el reintento funciona), un reintento idempotente (la misma confirmación enviada dos veces escribe una sola vez) y los indicadores del día.
@@ -262,7 +263,7 @@ Lo que no sale: argumentos de tools, el texto de la persona (salvo que pases `in
 
 - Pruebas unitarias y de integración por paquete.
 - `tests/seguridad.test.ts`: el modelo nunca recibe token ni credencial de confirmación (ni el nombre del campo), los montos salen del servidor, el modelo no puede confirmar, y el token y la credencial de confirmación no quedan en las trazas.
-- `apps/web`: 126 pruebas unitarias y de componentes (renderer de GenUI, servidor de la demo, límites de sesión, cabeceras de seguridad), parte de `npm run check`.
+- `apps/web`: 171 pruebas unitarias y de componentes (renderer de GenUI, servidor de la demo, límites de sesión, cabeceras de seguridad), parte de `npm run check`.
 - `npm run e2e`: pruebas de navegador de la demo web con Playwright (recorridos, manejo de la credencial y del token, teclado y pantallas angostas, violaciones de CSP). Construyen y levantan la app, no son parte de `npm run check` y necesitan Chromium una vez: `npx playwright install chromium` desde `apps/web`.
 - Evals dorados: 73 frases con plan del router, tools usadas y componente esperado; corren offline y son parte de `npm run check`.
 

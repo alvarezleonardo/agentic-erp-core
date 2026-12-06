@@ -11,7 +11,7 @@ export function DetailCard({ data, acciones, intentId, emitir }: PropsBase<Detai
   const id = useId();
   return (
     <Tarjeta titulo={data.titulo} tituloId={`${id}-t`} data-componente="DetailCard">
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-base">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-0.5 text-base sm:grid-cols-[max-content_1fr] sm:gap-y-2 [&_dd]:mb-2 sm:[&_dd]:mb-0 [&_dd]:[overflow-wrap:anywhere]">
         {data.campos.map((c, i) => (
           <div key={`${c.etiqueta}-${i}`} className="contents">
             <dt className="text-tenue">{c.etiqueta}</dt>

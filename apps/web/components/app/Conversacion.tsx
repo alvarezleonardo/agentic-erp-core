@@ -8,7 +8,8 @@ import type { ContextoRecorrido } from '@/lib/cliente/recorridos';
 import { cn } from '@/lib/utils';
 import { EntradaFrase } from './EntradaFrase';
 import { GuiaRecorrido } from './GuiaRecorrido';
-import { mesaVacia, RECORRIDO_PRINCIPAL, Tesis } from './Tesis';
+import { contarParte } from './ParteDelDia';
+import { mesaVacia, Tesis } from './Tesis';
 
 function EntradaDeTurno({ turno, alSugerir, ocupado }: { turno: Turno; alSugerir: (t: string) => void; ocupado: boolean }) {
   const r = turno.resumen;
@@ -19,6 +20,11 @@ function EntradaDeTurno({ turno, alSugerir, ocupado }: { turno: Turno; alSugerir
           <span className="text-base">{turno.texto}</span>
         </Procedencia>
       </p>
+      {turno.desdeParte ? (
+        <p className="datos text-xs text-tenue" data-desde-parte>
+          Lo pediste desde el parte del día: se ejecuta sin modelo, con los datos que armó el servidor.
+        </p>
+      ) : null}
       {turno.estado === 'en-curso' ? (
         <p className="datos text-sm text-tenue" aria-busy="true">
           Procesando…
@@ -30,7 +36,25 @@ function EntradaDeTurno({ turno, alSugerir, ocupado }: { turno: Turno; alSugerir
           {turno.error}
         </p>
       ) : null}
-      {r && (r.agentes.length > 0 || r.herramientas.length > 0 || r.componente) ? (
+      {turno.desdeParte && r && (r.herramientas.length > 0 || r.componente) ? (
+        <p className="text-sm" data-resumen-parte>
+          <Procedencia quien="servidor" palabra="armado por el servidor">
+            <span>
+              {r.herramientas.length > 0 ? (
+                <>
+                  Corrió <span className="datos">{r.herramientas.join(', ')}</span>.{' '}
+                </>
+              ) : null}
+              {r.componente ? (
+                <>
+                  Mostró <span className="datos">{r.componente}</span>.
+                </>
+              ) : null}
+            </span>
+          </Procedencia>
+        </p>
+      ) : null}
+      {!turno.desdeParte && r && (r.agentes.length > 0 || r.herramientas.length > 0 || r.componente) ? (
         <p className="text-sm" data-resumen-modelo>
           <Procedencia quien="modelo">
             <span>
@@ -88,8 +112,17 @@ function EntradaDeTurno({ turno, alSugerir, ocupado }: { turno: Turno; alSugerir
   );
 }
 
+/** Linea con el conteo real del parte, para la tesis compacta. Sin parte listo (cargando o con error) no se dice nada. */
+function resumenDelParte(estado: EstadoApp): string | undefined {
+  const parte = estado.parte;
+  if (parte.estado !== 'listo') return undefined;
+  const c = contarParte(parte.avisos, estado.accionesHechas);
+  if (c.avisos === 0) return 'Revisión automática: sin novedades.';
+  return `Revisión automática: ${c.avisos} ${c.avisos === 1 ? 'aviso' : 'avisos'} en ${c.areas} ${c.areas === 1 ? 'área' : 'áreas'}.`;
+}
+
 /** `tesisCompacta`: en pantallas angostas la mesa es otra pestana, asi que la tesis tambien se ve aca (version corta, sin la muestra). */
-export function Conversacion({ estado, controlador, contextoRecorrido, tesisCompacta = false }: { estado: EstadoApp; controlador: Controlador; contextoRecorrido: ContextoRecorrido | undefined; tesisCompacta?: boolean }) {
+export function Conversacion({ estado, controlador, contextoRecorrido, tesisCompacta = false, alVerParte }: { estado: EstadoApp; controlador: Controlador; contextoRecorrido: ContextoRecorrido | undefined; tesisCompacta?: boolean; alVerParte?: () => void }) {
   const sesion = estado.sesion;
   const fin = useRef<HTMLLIElement>(null);
   const activo = sesion?.recorridos.find((r) => r.id === estado.recorrido?.id);
@@ -103,7 +136,7 @@ export function Conversacion({ estado, controlador, contextoRecorrido, tesisComp
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="max-h-[62%] shrink-0 space-y-3 overflow-y-auto border-b border-trazo p-3 sm:p-4">
         {tesisCompacta && mesaVacia(estado) ? (
-          <Tesis compacta recorrido={sesion.recorridos.find((r) => r.id === RECORRIDO_PRINCIPAL)} ocupado={estado.ocupado} alIniciar={(r) => void controlador.iniciarRecorrido(r)} />
+          <Tesis compacta resumenParte={resumenDelParte(estado)} {...(alVerParte && estado.parte.estado === 'listo' && estado.parte.avisos.length > 0 ? { alVerParte } : {})} />
         ) : null}
         {/* Con un recorrido en marcha la lista se pliega: la guia y la conversacion necesitan el lugar. */}
         <details open={!activo} className="group" data-lista-recorridos>

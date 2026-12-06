@@ -1,11 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Procedencia } from '@/components/genui/Procedencia';
 import type { EstadoApp } from '@/lib/cliente/controlador';
-import type { Recorrido } from '@/lib/servidor/catalogo';
 import { cn } from '@/lib/utils';
-
-/** Recorrido que abre la accion principal de la tesis (el mismo que el primer boton de la lista de recorridos). */
-export const RECORRIDO_PRINCIPAL = 'egreso-con-supervisor';
 
 /** La mesa esta vacia: no hay nada puesto por el agente ni avisos. Mientras sea cierto se muestra la tesis. */
 export function mesaVacia(e: Pick<EstadoApp, 'mesa' | 'avisosMesa'>): boolean {
@@ -58,27 +54,45 @@ export function ComprobanteDeMuestra() {
 }
 
 /**
- * La tesis del producto, que ocupa la mesa mientras esta vacia. Con `compacta` (pantallas angostas, en la pestana
- * Conversacion) va sin la muestra y con el titular como parrafo, para no duplicar el encabezado de la mesa.
+ * La tesis del producto en una linea: el titular y, al lado, un disclosure discreto con el comprobante de muestra (que ya no ocupa la
+ * pantalla por defecto). Con `compacta` (pantallas angostas, en la pestana Conversacion) va sin la muestra y suma una linea con el
+ * conteo real del parte y el boton que lleva a la pestana Mesa.
  */
-export function Tesis({ recorrido, ocupado, alIniciar, compacta = false }: { recorrido: Recorrido | undefined; ocupado: boolean; alIniciar: (r: Recorrido) => void; compacta?: boolean }) {
+export function Tesis({ compacta = false, resumenParte, alVerParte }: { compacta?: boolean; /** Linea con el conteo real de avisos (la arma quien llama con lo que informo el servidor). */ resumenParte?: string; alVerParte?: () => void }) {
   const Titular = compacta ? 'p' : 'h3';
   return (
-    <div data-tesis={compacta ? 'compacta' : 'completa'} className={cn('gu-tesis', compacta ? 'space-y-2' : 'mx-auto max-w-2xl space-y-5 py-4 sm:py-8')}>
-      <Titular className={cn('font-display font-semibold text-balance', compacta ? 'text-2xl leading-tight' : 'text-[clamp(2rem,4.2vw,3.5rem)] leading-[1.05]')}>
-        El modelo propone.
-        <br />
-        La persona decide.
-      </Titular>
-      <p className={cn('max-w-prose', compacta ? 'text-sm text-tenue' : 'text-base')}>
-        Un agente sobre un ERP que prepara operaciones. Ninguna se escribe sin que una persona la confirme.
-      </p>
-      <p>
-        <Button variant="primary" disabled={ocupado || !recorrido} onClick={() => recorrido && alIniciar(recorrido)} data-accion-tesis>
-          Ver un egreso que pide supervisor
-        </Button>
-      </p>
-      {compacta ? null : <ComprobanteDeMuestra />}
+    <div data-tesis={compacta ? 'compacta' : 'completa'} className={cn('gu-tesis', compacta ? 'space-y-2' : 'mb-4 space-y-3')}>
+      <div className={cn(!compacta && 'flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2')}>
+        <Titular className={cn('font-display font-semibold text-balance', compacta ? 'text-xl leading-tight' : 'text-2xl leading-tight')}>El modelo propone. La persona decide.</Titular>
+        {compacta ? null : (
+          <details className="group" data-muestra-desplegable>
+            <summary className="cursor-pointer text-sm text-tenue underline underline-offset-4">
+              <span className="group-open:hidden">Ver el comprobante de muestra</span>
+              <span className="hidden group-open:inline">Ocultar el comprobante de muestra</span>
+            </summary>
+            <div className="mt-3">
+              <ComprobanteDeMuestra />
+            </div>
+          </details>
+        )}
+      </div>
+      {compacta ? (
+        <>
+          <p className="text-sm text-tenue">Ninguna operación se escribe sin que una persona la confirme.</p>
+          {resumenParte ? (
+            <p className="text-sm" data-tesis-parte>
+              {resumenParte}
+            </p>
+          ) : null}
+          {alVerParte ? (
+            <p>
+              <Button variant="secondary" onClick={alVerParte} data-ver-parte>
+                Ver el parte del día
+              </Button>
+            </p>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }
