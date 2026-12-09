@@ -54,4 +54,8 @@ El reloj del ERP se fija por día, pero la fecha de los datos (`HOY`) es una con
 - El destino (tool y args) no llega al modelo ni a la pantalla.
 - La memoria guarda identificadores, no texto libre ni montos.
 
-Pruebas: `packages/core/tests/recomendaciones.test.ts` y `examples/erp-sintetico/tests/especialista.test.ts`.
+Pruebas: `packages/core/tests/recomendaciones.test.ts`, `examples/erp-sintetico/tests/especialista.test.ts` y, para el flujo completo (ronda, aceptar, confirmar), `tests/seguridad.test.ts`.
+
+## Evals de rondas
+
+`npm run eval` también corre los casos de [`evals/rondas.json`](../../evals/rondas.json), aparte de las 73 frases. Cada caso define el especialista, la memoria inicial, el día, el valor fijo del indicador, los ajustes a los datos del ERP (por ejemplo, para que dispare `pagos_sin_cobertura`), el guion del modelo y el desenlace esperado, y verifica el desenlace, que cada valor de evidencia sale de una lectura de la ronda, que el texto del modelo no tiene dígitos, que el destino registrado no es un `confirmar_*`, que la traza de la ronda no tiene escrituras y está marcada como iniciada por el servidor, y los topes. Los casos con memoria que silencia o con un cálculo que no encuentra nada terminan sin llamar al modelo. Se corren solos con `npm run eval -- --filtro=ron`. El detalle está en la sección "Casos de rondas del especialista" del README.
