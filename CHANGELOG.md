@@ -82,6 +82,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - README (los dos idiomas): la fila "Aprender o adaptarse" aclara que los agentes de hoy no aprenden y que el núcleo trae una memoria de especialista aún sin uso; sección nueva "Memoria del especialista" / "Specialist memory".
 - `apps/web`: los resúmenes de la `ConfirmationCard` y del `DetailCard` apilan etiqueta y valor en pantallas angostas (antes un valor largo quedaba cortado a 390 px).
 - README (los dos idiomas): arriba va el GIF de la demo web; el GIF de terminal pasa a la sección "Demo de terminal" / "Terminal demo". Sección nueva "Demo web" / "Web demo" con el límite conocido de las sesiones en memoria, y la superficie de referencia sale de "Pendiente".
+- `sitio/`: pasada de diseño sobre la página de presentación (los dos idiomas). Todo el CSS sale de tokens (espaciado en escala de 4 px, radios, trazos, sombras, escala tipográfica y colores) y se quitaron los estilos en línea. Áreas táctiles de 44 px o más en botones, enlaces de la barra y el selector de idioma; la barra conserva el enlace a GitHub en pantallas angostas; estados hover, active, focus-visible y disabled en todo lo que se toca; la segunda tarjeta del especialista queda al lado de su explicación en pantallas anchas; la grilla se adapta a 320 px sin desborde y el GIF reserva su espacio. Sin cambios de contenido ni de identidad.
 
 ## [0.3.0] - 2026-12-06
 
