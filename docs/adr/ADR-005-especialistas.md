@@ -1,6 +1,6 @@
 # ADR-005: Especialistas por área que asesoran con evidencia, sin ejecutar
 
-- Estado: aceptado, implementado en parte. Hecho: memoria y almacén, rondas con marca de origen en el núcleo, servidor de indicadores (valor fijo y consulta real), componente `Recommendation`, y el especialista de tesorería en el núcleo y en `examples/erp-sintetico` con su ejemplo ejecutable, `docs/ejemplos/especialista.md` y los README. Falta: mostrarlo en `apps/web`, el respaldo con el archivo de IPC del INDEC y los casos de eval de rondas (segundo pull request).
+- Estado: aceptado, implementado en parte. Hecho: memoria y almacén, rondas con marca de origen en el núcleo, servidor de indicadores (valor fijo y consulta real), componente `Recommendation`, y el especialista de tesorería en el núcleo y en `examples/erp-sintetico` con su ejemplo ejecutable, `docs/ejemplos/especialista.md` y los README. Hecho también: la web lo muestra (`apps/web`: ronda al abrir la sesión con el modelo guionado, aceptar y descartar por id, "Revisar de nuevo" y la vista y el borrado de la memoria). Falta: el respaldo con el archivo de IPC del INDEC y los casos de eval de rondas (otro pull request).
 - Relacionada con: ADR-001, ADR-002, ADR-003
 
 ## Contexto
@@ -85,7 +85,7 @@ Un pull request por paso, en este orden:
 3. Núcleo: rondas (entrada en `Sesion`, marca de origen, tope por ronda) (hecho).
 4. Indicadores: servidor MCP con valor fijo y consulta real opcional (hecho; falta el respaldo del INDEC).
 5. Contrato y pantalla: componente `Recommendation` (hecho en el contrato y el núcleo).
-6. Ejemplo: especialista de tesorería de punta a punta, evals nuevos y actualización de los README. Hecho la primera mitad: núcleo (aceptar por id, evidencia de varias lecturas, ganchos), ejemplo y README. Falta la web y los evals de rondas.
+6. Ejemplo: especialista de tesorería de punta a punta, evals nuevos y actualización de los README. Hecho: núcleo (aceptar por id, evidencia de varias lecturas, ganchos), ejemplo, README y la web. Faltan los evals de rondas.
 
 ## Cómo se va a verificar
 
