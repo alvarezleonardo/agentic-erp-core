@@ -51,7 +51,7 @@ Known limit: sessions live in the memory of one instance. With several instances
 
 An agent that reads your ERP is easy; one you can trust to move money is not. The principles in [ADR-001](docs/adr/ADR-001-principios.md) solve it with mechanisms and tests, not with trust in the model: writes are split into `preparar_*` (prepare) and `confirmar_*` (confirm) and only the person confirms, amounts are set by the server, the model never sees the confirmation token or credential, and every run ends in a final directive. With [ADR-002](docs/adr/ADR-002-un-orquestador.md), coverage of a whole ERP comes from one orchestrator with scoped domain agents, not from a swarm that delegates work among themselves.
 
-In short: a TypeScript framework to add an agent layer on top of any ERP exposed through MCP. One orchestrator with scoped agents (at most 15 tools each, never a swarm), a hybrid rules+LLM router, and a hard propose/confirm split: the model only calls `preparar_*` tools, the server computes every amount, confirmation tokens and supervisor credentials never reach the model, and every run ends in `render_ui`, `clarify` or `report_error`. Supervisor step-up (credential and reason) travels from the screen to the server, never through the model. It ships with a synthetic ERP with ten area agents (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and a daily close), a terminal demo (`npm run demo`, offline, scripted LLM), a golden eval set (73 phrases) that runs offline with a scripted LLM and can also run against a real model with a spend cap, and security tests. Status: v0.3.0, MIT.
+In short: a TypeScript framework to add an agent layer on top of any ERP exposed through MCP. One orchestrator with scoped agents (at most 15 tools each, never a swarm), a hybrid rules+LLM router, and a hard propose/confirm split: the model only calls `preparar_*` tools, the server computes every amount, confirmation tokens and supervisor credentials never reach the model, and every run ends in `render_ui`, `clarify` or `report_error`. Supervisor step-up (credential and reason) travels from the screen to the server, never through the model. It ships with a synthetic ERP with ten area agents (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and a daily close), a terminal demo (`npm run demo`, offline, scripted LLM), a golden eval set (73 phrases) that runs offline with a scripted LLM and can also run against a real model with a spend cap, and security tests. Status: v0.3.0, MIT. The core can run read-only autonomous rounds; no deployment triggers them yet.
 
 ## What it solves
 
@@ -78,11 +78,11 @@ Placed in the loop described by [IBM](https://www.ibm.com/think/topics/agentic-a
 |---|---|
 | Perceive | `Router` (Spanish rules and, if they are not enough, classification by the model), `Permisos` per role, session context injected by `Herramientas` |
 | Reason and plan | Each domain agent's `AgentRunner` (a bounded 6-step loop), with the domain plan built by the `Router` |
-| Act | The agent's reads and `preparar_*` tools; the `Compositor` builds the screen and the person confirms. Only the `Confirmador` calls `confirmar_*` |
+| Act | The agent's reads and `preparar_*` tools; the `Compositor` builds the screen and the person confirms. Only the `Confirmador` calls `confirmar_*`. In an autonomous round (see below) only the reads |
 | Learn or adapt | None in the agents today. `MemoriaIntencion` and `MemoriaSesion` keep ids, focus, the last 5 intents and the outcome of the last 5 proposals (confirmed, canceled, expired, rejected or abandoned; tool and id only, no amounts or reasons) to pick the thread back up; they do not change behavior across sessions. The core also ships `MemoriaEspecialista` and its store (see [Specialist memory](#specialist-memory)), which no agent uses yet |
 | Orchestrate | `Orquestador`: runs the plan's agents in a fixed order; the traces (`Trace`) leave every step auditable |
 
-The core does not learn or adapt by itself (no model tuning, no self-rewriting instructions), and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write.
+The core does not learn or adapt by itself (no model tuning, no self-rewriting instructions), and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write. The one thing the core can do without a person is a read-only round (`Sesion.correrRonda`, see [Autonomous rounds](#autonomous-rounds)): its result is a notice, never an action.
 
 ## Architecture
 
@@ -250,6 +250,31 @@ A surface that declares protocol 1.1 can send `user.input` with `comando: { tool
 - **Its own lifecycle.** It stays until the person dismisses it or acts on it (`dismiss_on: ["action_done"]`); it does not close on a timer or on the next phrase.
 - **Closed actions, none of them confirms.** `descartar` withdraws the card; `aceptar` only exists if the recommendation offers an action. The screen never receives `tool` or `args`: it returns only `recomendacion_id` in the `ui.action`. Resolving the action by id on the server is a later step, so for now `aceptar` leaves a trace event (`recomendacion_aceptada_sin_resolver`) and shows a notice that nothing was done.
 
+## Autonomous rounds
+
+`Sesion.correrRonda(dominio, opciones)` runs one domain agent with nobody on the other side and without going through the router. The core can run rounds; **no deployment triggers them yet** (there is no scheduler: when a round runs is up to whoever deploys, see [ADR-005](docs/adr/ADR-005-especialistas.md)). What a round can and cannot do:
+
+- **Read-only, enforced by the core and not by the prompt.** The model is not given the declaration of any `preparar_*` tool, even if the agent has them; if it calls one anyway it is blocked (`tool_bloqueada`, `motivo: "ronda_solo_lectura"`). `confirmar_*` stays as always. A round never produces `propuesta_guardada`. It also cannot show components that ask for a decision (`ConfirmationCard`, `Clarification`, `FormCard`), and `clarify` is not available.
+- **Marked in the core.** Every trace event of the run, `intencion_inicio` and `intencion_fin` included, carries `iniciada_por: "servidor"`. The mark belongs to the run, not to the session or the trace: a round and a person's turn can be interleaved without marking each other wrong. `Sesion.manejar` and `Sesion.comando` accept the same mark (`{ iniciadaPor: INICIADA_POR_SERVIDOR }`) for a command run by the server.
+- **Not a person's turn.** It does not write to `MemoriaSesion` (neither the instruction nor a focus), does not touch `ultimaCorrida` or the current intent, does not abandon or alter the person's open proposals, does not step on a clarification in progress and does not save the session snapshot.
+- **One at a time per session.** `manejar`, `texto`, `comando` and `correrRonda` of one `Sesion` go through a queue, in arrival order (ADR-003). The exception is `ui.dismissed`, which has to be able to cut a run in progress.
+- **Per-round caps.** `topeUsd` (cost, from the per-intent measurement of `intencion_fin`) and `topePasos` (calls to the model), both required. They are checked before each call to the model; when one runs out the round ends with an error notice (`RONDA_TOPE_GASTO` or `RONDA_TOPE_PASOS`) and no partial result. As with the global budget, a single call can overshoot `topeUsd`, because its cost is only known afterwards; if the provider reports no cost, only the step cap can act. The provider's global budget (`ProveedorConPresupuesto`) still applies on top.
+- **Always ends in a final directive** (ADR-001). The result tells three outcomes apart: `resultado` (there is something to show: one validated envelope), `sin_novedades` (the agent closed with `report_error` and the code `SIN_NOVEDADES`, which only counts inside a round; no envelopes) and `error` (a single error notice).
+- **The role decides the tools.** The round runs with the role of the `Sesion`; use a read-only role.
+
+```ts
+const sesion = d.orquestador.crearSesion(contextoDe('lectura'));
+const r = await sesion.correrRonda('tesoreria', {
+  consigna: 'Revisá la posición de tesorería y avisá si hay algo que valga la pena mirar.', // written by the deployment, not by a person
+  contexto: resumenYaSaneado, // optional; the core passes it through as is and does not trace it
+  topeUsd: 0.5,
+  topePasos: 4,
+});
+// r: { estado: 'resultado' | 'sin_novedades' | 'error', dominio, intentId, traceId, sobres, codigo?, gastoUsd: number | null, pasos }
+```
+
+Runnable example with the scripted model: `npm run ejemplo:ronda` ([`docs/ejemplos/ronda.md`](docs/ejemplos/ronda.md)). Code: [`packages/core/src/ronda.ts`](packages/core/src/ronda.ts) and `Sesion.correrRonda` in [`Orquestador.ts`](packages/core/src/Orquestador.ts).
+
 ## Step-up
 
 A proposal can demand more than the person's tap: `motivo` (a required text), `supervisor` (user and credential of another person with a higher role) or `supervisor_y_motivo`. The `ConfirmationCard` declares what it asks for (`step_up`), the credential and the reason travel from the screen to the server inside `confirmar_*` (`autorizacion`) and the confirmation credential does not enter the model or the traces. `@agentic-erp/mcp-contract` includes a reference credential check (scrypt) for the server. See [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md).
@@ -274,12 +299,14 @@ Events that close an operation carry `duracion_ms` (integer, from an injectable 
 
 | Group | Events | What they measure |
 |---|---|---|
-| Intent | `intencion_inicio`, `router`, `intencion_fin`, `aclaracion_resuelta`, `cancelada_por_persona` | `router`: classification time and model usage. `intencion_fin`: `resultado` (`ok`, `error`, `cancelada`, `aclaracion`), `codigo`, `duracion_ms`, `llamadas_modelo`, `entrada_tok`, `salida_tok`, `costo_usd`, `tools` |
+| Intent | `intencion_inicio`, `router`, `intencion_fin`, `aclaracion_resuelta`, `cancelada_por_persona`, `ronda_inicio`, `ronda_fin`, `ronda_excepcion` | `router`: classification time and model usage. `ronda_inicio`: `dominio`, `tope_usd`, `tope_pasos`; `ronda_fin`: `estado`, `codigo`, `gasto_usd`, `pasos`. `intencion_fin`: `resultado` (`ok`, `error`, `cancelada`, `aclaracion`), `codigo`, `duracion_ms`, `llamadas_modelo`, `entrada_tok`, `salida_tok`, `costo_usd`, `tools` |
 | Model | `llm_respuesta`, `llm_error` | `duracion_ms` of the call and its usage |
 | Tools | `tool_llamada`, `tool_ok`, `tool_error`, `tool_reintento`, `tool_excepcion`, `tool_bloqueada`, `propuesta_guardada`, `validacion_args_omitida`, `campos_reservados_descartados` | `tool_ok`, `tool_error` and `propuesta_guardada`: `duracion_ms` including retries; `tool_reintento`: `intentos` |
 | Agent and UI | `agente_inicio`, `agente_error`, `agente_cancelado`, `directiva_final`, `validacion_fallida`, `campo_descartado`, `codigo_error_inventado` | steps and validations, no timing |
 | Confirmation | `confirmacion_enviada`, `confirmacion_aplicada`, `confirmacion_rechazada`, `confirmacion_idempotente`, `confirmacion_sin_respuesta` | `duracion_ms` of the server call (applied, rejected by the server, no response) |
 | Session | `sesion_no_guardada`, `mensaje_invalido`, `ui_descartada`, `accion_desconocida`, `comando_directo`, `comando_rechazado`, `comando_componente_incompatible` | failures and rejected inputs |
+
+A run started by the server and not by a person (an autonomous round, or a command with `iniciadaPor`) adds `iniciada_por: "servidor"` to every one of its events; a person's events do not carry the field. `tool_bloqueada` has a `motivo`: `confirmar_no_expuesto`, `fuera_del_dominio`, `sin_permiso_o_inexistente` or, in a round, `ronda_solo_lectura`.
 
 `new Trace({ alRegistrar })` calls a function with each event, already redacted, after storing it (an exception from the subscriber is caught). On top of that, `@agentic-erp/core` includes an OTLP/HTTP exporter with no dependencies: any backend that accepts OTLP works (an OpenTelemetry Collector, or whatever you already run). Attributes follow the OpenTelemetry GenAI semantic conventions (`gen_ai.*`), which are still in development and may change; own attributes use the `agentic_erp.` prefix.
 
@@ -324,6 +351,7 @@ Runs against real models are added with `npm run eval:real` (see the thresholds 
 
 ## Pending
 
+- A scheduler for rounds and the specialist agents that would use them (ADR-005): the core can run read-only rounds, but nothing triggers them yet.
 - More domain examples, and published results of evals against real models (the runner and its thresholds exist; there are no published results or scheduled run yet).
 
 ## License

@@ -1,17 +1,26 @@
 import { LlmError, type LlmMessage, type LlmProvider, type LlmToolCall, type LlmToolResult } from '@agentic-erp/llm';
 import { esConfirmar, esPreparar, type ContextoSesion } from '@agentic-erp/mcp-contract';
-import { MAX_PASOS_POR_AGENTE, type AgentConfig } from './agentes.js';
+import { BLOQUE_RONDA, MAX_PASOS_POR_AGENTE, type AgentConfig } from './agentes.js';
 import type { AccionCatalogo, Compositor, Sobre } from './Compositor.js';
 import { declaracionesFinales, esFinal, parsearDirectiva, type Directiva } from './directivas.js';
 import type { Herramientas } from './Herramientas.js';
 import type { MemoriaIntencion } from './memoria.js';
 import type { Permisos } from './permisos.js';
 import { ProposalStore } from './ProposalStore.js';
+import { CODIGO_RONDA_TOPE_GASTO, CODIGO_RONDA_TOPE_PASOS, CODIGO_SIN_NOVEDADES, COMPONENTES_SIN_RONDA } from './ronda.js';
 import { camposDeUso, duracionMs, relojMsPorDefecto, resumenResultado, type MedicionIntencion, type RelojMs, type Trace } from './trace.js';
 import { clonar, quitarSecretos, type Obj } from './util.js';
 
 /** Códigos que el orquestador mismo le pide a los agentes (el prompt común los nombra). */
 export const CODIGOS_PROPIOS: ReadonlySet<string> = new Set(['AGENTE_SIN_RESOLUCION', 'PERMISO_DENEGADO']);
+
+/** Límites y modo de una ronda autónoma (`Sesion.correrRonda`): solo lectura, sin nadie del otro lado. */
+export interface LimitesRonda {
+  topeUsd: number;
+  topePasos: number;
+}
+
+const CLARIFY_EN_RONDA = 'clarify no está disponible en una ronda: no hay nadie que responda. Terminá con render_ui o con report_error (SIN_NOVEDADES si no hay nada para mostrar).';
 
 /** Lo que el agente necesita saber de la intención en curso. */
 export interface ContextoIntencion {
@@ -28,6 +37,10 @@ export interface ContextoIntencion {
   senal?: AbortSignal;
   /** Acumulador del evento `intencion_fin`: el runner le suma llamadas al modelo, tokens, costo y tools. */
   medicion?: MedicionIntencion;
+  /** Campos que llevan todos los eventos de traza de esta corrida (por ejemplo `iniciada_por`). Es por corrida, no un estado compartido. */
+  marca?: Readonly<Record<string, unknown>>;
+  /** Si está, la corrida es una ronda: solo lectura, sin `clarify` ni componentes que pidan una decisión, con estos topes. */
+  ronda?: LimitesRonda;
 }
 
 export interface SalidaAgente {
@@ -53,6 +66,9 @@ export interface DepsRunner {
   ahoraMs?: RelojMs;
 }
 
+/** Códigos que solo se aceptan en una ronda (fuera de una ronda un `report_error` con ese código se reemplaza por AGENTE_SIN_RESOLUCION). */
+const CODIGOS_DE_RONDA: ReadonlySet<string> = new Set([CODIGO_SIN_NOVEDADES]);
+
 const CANCELADA = Symbol('cancelada');
 
 /**
@@ -65,26 +81,32 @@ export class AgentRunner {
   async ejecutar(agente: AgentConfig, intencion: ContextoIntencion, contexto: ContextoSesion, store: ProposalStore, compositor: Compositor, entrada: string, contextoNegocio?: string): Promise<SalidaAgente> {
     const { trace, llm, herramientas } = this.deps;
     const ahoraMs = this.deps.ahoraMs ?? relojMsPorDefecto;
-    const maxPasos = agente.maxPasos ?? this.deps.maxPasos ?? MAX_PASOS_POR_AGENTE;
-    const ctxComp = { intentId: intencion.intentId, traceId: intencion.traceId, agente: agente.nombre, componentesPermitidos: agente.componentes };
-    const t = (evento: string, datos: Record<string, unknown> = {}): void => trace.registrar(intencion.traceId, intencion.intentId, evento, { agente: agente.nombre, ...datos });
+    const ronda = intencion.ronda;
+    const maxPasosAgente = agente.maxPasos ?? this.deps.maxPasos ?? MAX_PASOS_POR_AGENTE;
+    const maxPasos = ronda ? Math.min(maxPasosAgente, ronda.topePasos) : maxPasosAgente;
+    const componentes = ronda ? agente.componentes.filter((c) => !COMPONENTES_SIN_RONDA.has(c)) : agente.componentes;
+    const ctxComp = { intentId: intencion.intentId, traceId: intencion.traceId, agente: agente.nombre, componentesPermitidos: componentes };
+    const t = (evento: string, datos: Record<string, unknown> = {}): void => trace.registrar(intencion.traceId, intencion.intentId, evento, { agente: agente.nombre, ...datos, ...intencion.marca });
 
     const hist = intencion.historiales.get(agente.nombre) ?? [];
     intencion.historiales.set(agente.nombre, hist);
     hist.push({ role: 'user', text: entrada });
 
-    // El modelo solo ve las tools que existen en el servidor y que el rol puede usar.
-    const disponibles = agente.tools.filter((n) => herramientas.existe(n) && (this.deps.permisos?.puede(n, contexto.rol) ?? true));
+    // El modelo solo ve las tools que existen en el servidor y que el rol puede usar. En una ronda, además, solo las que no escriben.
+    const disponibles = agente.tools.filter((n) => herramientas.existe(n) && (this.deps.permisos?.puede(n, contexto.rol) ?? true) && !(ronda && (esPreparar(n) || esConfirmar(n))));
     t('agente_inicio', { tools: disponibles.length });
 
     const error = (codigo: string, mensaje: string, accion?: string, reintentable?: boolean): SalidaAgente => {
       t('agente_error', { codigo });
       return { sobre: compositor.sobreError(ctxComp, codigo, mensaje, accion, reintentable), esError: true, codigoError: codigo, componente: 'ErrorNotice', acciones: [] };
     };
+    if (ronda && componentes.length === 0) return error('SIN_COMPONENTES', 'El agente no tiene un componente para mostrar el resultado de una ronda.', undefined, false);
     if (disponibles.length === 0) return error('SIN_HERRAMIENTAS', 'No tenés acceso a ninguna herramienta de esta área.', 'Pedí el permiso a quien administra el sistema.', false);
 
-    const sistema = contextoNegocio ? `${agente.systemPrompt}\n\n${contextoNegocio}` : agente.systemPrompt;
-    const tools = [...herramientas.declaracionesPara(disponibles), ...declaracionesFinales(agente.componentes)];
+    const base = contextoNegocio ? `${agente.systemPrompt}\n\n${contextoNegocio}` : agente.systemPrompt;
+    const sistema = ronda ? `${BLOQUE_RONDA}\n\n${base}` : base;
+    const finales = ronda ? declaracionesFinales(componentes).filter((d) => d.name !== 'clarify') : declaracionesFinales(componentes);
+    const tools = [...herramientas.declaracionesPara(disponibles), ...finales];
     let reintentosValidacion = 0;
 
     const cancelada = (): boolean => intencion.senal?.aborted === true;
@@ -112,6 +134,9 @@ export class AgentRunner {
 
     for (let paso = 1; paso <= maxPasos; paso++) {
       if (cancelada()) return salidaCancelada();
+      // El tope de gasto de la ronda se mira antes de cada llamada: el costo de una llamada se conoce recién después, así que una sola puede pasarse.
+      const gastado = intencion.medicion?.gastoUsd ?? null;
+      if (ronda && gastado !== null && gastado >= ronda.topeUsd) return error(CODIGO_RONDA_TOPE_GASTO, 'La ronda alcanzó su tope de gasto.', undefined, false);
       let respuesta;
       const inicioLlm = ahoraMs();
       try {
@@ -146,10 +171,12 @@ export class AgentRunner {
         if (esFinal(call.name)) {
           const parsed = parsearDirectiva(call.name, call.args);
           let errores: string[];
-          if (!parsed.ok) {
+          if (ronda && (call.name === 'clarify' || (parsed.ok && parsed.directiva.tipo === 'clarify'))) {
+            errores = [CLARIFY_EN_RONDA];
+          } else if (!parsed.ok) {
             errores = [parsed.error];
           } else {
-            const directiva = this.conAccionDelServidor(this.sanearCodigo(parsed.directiva, intencion.codigos, t), intencion);
+            const directiva = this.conAccionDelServidor(this.sanearCodigo(parsed.directiva, intencion.codigos, t, ronda ? CODIGOS_DE_RONDA : undefined), intencion);
             const comp = compositor.componer(directiva, ctxComp);
             if (comp.ok) {
               for (const d of comp.descartes) t('campo_descartado', { campo: d.campo, motivo: d.motivo });
@@ -186,6 +213,7 @@ export class AgentRunner {
       hist.push({ role: 'tool', results: resultados });
       if (salida) return salida;
     }
+    if (ronda && ronda.topePasos <= maxPasosAgente) return error(CODIGO_RONDA_TOPE_PASOS, 'La ronda alcanzó su tope de pasos.', undefined, false);
     return error('TOPE_DE_PASOS', 'No logré resolverlo en los pasos permitidos. Reformulalo más concreto.', 'Volver a pedirlo.', true);
   }
 
@@ -196,8 +224,8 @@ export class AgentRunner {
   }
 
   /** report_error solo puede usar códigos que devolvió un tool en esta intención, o AGENTE_SIN_RESOLUCION. Un código inventado se reemplaza y queda en la traza. */
-  private sanearCodigo(d: Directiva, vistos: ReadonlySet<string>, t: (evento: string, datos?: Record<string, unknown>) => void): Directiva {
-    const valido = (c: string): boolean => CODIGOS_PROPIOS.has(c) || vistos.has(c);
+  private sanearCodigo(d: Directiva, vistos: ReadonlySet<string>, t: (evento: string, datos?: Record<string, unknown>) => void, extra?: ReadonlySet<string>): Directiva {
+    const valido = (c: string): boolean => CODIGOS_PROPIOS.has(c) || vistos.has(c) || (extra?.has(c) ?? false);
     if (d.tipo === 'report_error' && !valido(d.codigo)) {
       t('codigo_error_inventado', { original: d.codigo, usado: 'AGENTE_SIN_RESOLUCION' });
       return { ...d, codigo: 'AGENTE_SIN_RESOLUCION' };
@@ -221,6 +249,8 @@ export class AgentRunner {
     };
     // Los confirmar_* no existen para el modelo: los llama solo el orquestador tras un toque humano.
     if (esConfirmar(call.name)) return bloqueada('confirmar_no_expuesto', 'Ese tool no está disponible: las confirmaciones las hace la persona tocando el botón en pantalla.');
+    // En una ronda los preparar_* no existen: el modelo no recibió su declaración y, si igual los llama, no se ejecutan.
+    if (intencion.ronda && esPreparar(call.name)) return bloqueada('ronda_solo_lectura', 'Ese tool no está disponible en esta ronda: solo se puede leer.');
     if (!agente.tools.includes(call.name)) return bloqueada('fuera_del_dominio', `El tool ${call.name} no pertenece a tu dominio.`);
     if (!disponibles.includes(call.name)) return bloqueada('sin_permiso_o_inexistente', `No tenés permiso para usar ${call.name}.`, 'PERMISO_DENEGADO');
 

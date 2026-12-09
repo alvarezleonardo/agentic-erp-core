@@ -58,6 +58,11 @@ export class MedicionIntencion {
     }
   }
 
+  /** Costo acumulado en USD, o `null` si ninguna llamada informó uno. */
+  get gastoUsd(): number | null {
+    return this.conCosto ? this.costo : null;
+  }
+
   campos(): Record<string, unknown> {
     return { llamadas_modelo: this.llamadasModelo, entrada_tok: this.entradaTok, salida_tok: this.salidaTok, costo_usd: this.conCosto ? this.costo : null, tools: this.tools };
   }
