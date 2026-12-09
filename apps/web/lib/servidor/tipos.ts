@@ -53,6 +53,68 @@ export type ParteDelDia =
     }
   | { estado: 'error'; mensaje: string };
 
+/** Una recomendacion que recuerda el especialista, tal como sale de la foto exportada de su memoria (identificadores y fechas: nada de texto libre). */
+export interface RecuerdoVista {
+  /** Codigo de la situacion (`deposito_con_diferencia`). */
+  situacion: string;
+  /** Nombre legible de la situacion; si no se conoce, el mismo codigo. */
+  etiqueta: string;
+  /** DD/MM/YYYY. */
+  fecha: string;
+  desenlace: 'pendiente' | 'aceptada' | 'rechazada' | 'ignorada' | 'vencida';
+  /** Tool a la que llevaba la accion, si tenia una. */
+  tool?: string;
+}
+
+export interface PreferenciaVista {
+  clave: string;
+  etiqueta: string;
+  valor: string;
+  /** El valor no esta guardado: es el que se usa por defecto. */
+  porDefecto: boolean;
+}
+
+/** Lo que recuerda el especialista de tesoreria en esta sesion de demo: la foto de su memoria, lista para mostrar. */
+export interface MemoriaVista {
+  recuerdos: RecuerdoVista[];
+  preferencias: PreferenciaVista[];
+}
+
+/**
+ * Como termino la ultima ronda del especialista:
+ * - `revisando`: la ronda todavia corre (solo con modelo real).
+ * - `recomendacion`: hay una recomendacion pendiente (`recomendacion`).
+ * - `resuelta`: la recomendacion de la ronda ya se acepto o se descarto (`desenlace`).
+ * - `sin_situaciones`: el calculo del servidor no encontro nada. `silenciadas`: todo lo que encontro lo descarto la persona hace poco.
+ * - `sin_novedades`: el modelo dijo que no habia nada para avisar. `memoria_borrada`: la persona borro la memoria. `error`: la ronda no pudo completarse.
+ */
+export type EstadoEspecialista = 'revisando' | 'recomendacion' | 'resuelta' | 'sin_situaciones' | 'silenciadas' | 'sin_novedades' | 'memoria_borrada' | 'error';
+
+export interface VistaEspecialista {
+  estado: EstadoEspecialista;
+  /** Cuantas veces corrio la ronda en esta sesion. */
+  rondas: number;
+  /** Con que modelo corre: el guion de la demo o un modelo real (solo en local). */
+  modelo: 'guionado' | 'real';
+  /** Solo en `recomendacion`: el sobre `Recommendation` tal como salio del nucleo. */
+  recomendacion?: { sobre: Record<string, unknown>; intentId: string; id: string };
+  /** Solo en `resuelta`. */
+  desenlace?: 'aceptada' | 'descartada';
+  /** Situaciones que el servidor detecto y la memoria silencio por un rechazo reciente. */
+  silenciadas: { situacion: string; etiqueta: string }[];
+  silencioDias: number;
+  memoria: MemoriaVista;
+  /** Solo en `error`. */
+  mensaje?: string;
+  /** Eventos de traza de la ronda, redactados y marcados con `iniciada_por: 'servidor'`. Solo en las respuestas que corren una ronda. */
+  traza?: EventoTraza[];
+}
+
+/** Respuesta de `POST /api/sesion/[id]/especialista/ronda` y de `GET` / `DELETE` de `/especialista` y `/especialista/memoria`. */
+export interface RespuestaEspecialista {
+  especialista: VistaEspecialista;
+}
+
 /** Respuesta de `POST /api/sesion`. */
 export interface RespuestaCrearSesion {
   sesionId: string;
@@ -71,6 +133,8 @@ export interface RespuestaCrearSesion {
   limiteDeMensajes: number;
   /** Revision automatica del dia (`alertas_del_dia`), corrida al crear la sesion. */
   parte: ParteDelDia;
+  /** Ronda del especialista de tesoreria, corrida por el servidor al abrir la sesion (sin persona, sin contar como mensaje). */
+  especialista: VistaEspecialista;
 }
 
 /** Respuesta de `POST /api/sesion/[id]/revision`. */

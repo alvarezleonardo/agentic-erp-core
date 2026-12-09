@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { ContractValidator, type Sesion } from '@agentic-erp/core';
-import { contextoDe, crearDespliegue, HOY, type Despliegue } from '@ejemplo/erp-sintetico';
+import { contextoDe, crearDespliegue, HOY, type Despliegue, type OpcionesErp } from '@ejemplo/erp-sintetico';
 import { directorioContratos } from './contratos';
+import { ESTADO_INICIAL_ESPECIALISTA, RegistroRecomendacionesDeLaDemo, type EstadoInternoEspecialista } from './especialista';
 import { crearProveedorReal, estadoModoReal } from './modoReal';
 import { ProveedorDeSesion } from './proveedor';
 import { TrazaEnVivo } from './trazaEnVivo';
@@ -34,6 +35,10 @@ export class SesionWeb {
   /** Lo que se le emitio a la superficie como traza, tal cual salio. */
   trazaEmitida = '';
   ultimoUso: number;
+  /** Estado de la ronda del especialista de tesoreria de esta sesion (la memoria vive en el despliegue de la sesion, no se comparte). */
+  readonly especialista: EstadoInternoEspecialista = ESTADO_INICIAL_ESPECIALISTA();
+  /** Registro de recomendaciones de esta sesion, si el despliegue se armo con uno que se puede vaciar. */
+  registroRecomendaciones?: RegistroRecomendacionesDeLaDemo;
   cerrada = false;
   private ocupadas = 0;
   private cola: Promise<unknown> = Promise.resolve();
@@ -177,14 +182,21 @@ export class RegistroSesiones {
   }
 }
 
-/** Arma una sesion de verdad: ERP sintetico propio y el proveedor de modelo que corresponda (guionado o, si esta habilitado, real). */
-async function armarSesion(id: string, ahora: number): Promise<SesionWeb> {
+/**
+ * Arma una sesion de verdad: ERP sintetico propio y el proveedor de modelo que corresponda (guionado o, si esta habilitado, real).
+ * Cada sesion tiene su propio despliegue: su ERP, su memoria del especialista y su registro de recomendaciones (todo en memoria del proceso).
+ * `erp` permite a las pruebas partir de otros datos.
+ */
+export async function armarSesion(id: string, ahora: number, erp: Omit<OpcionesErp, 'reloj'> = {}): Promise<SesionWeb> {
   const proveedor = new ProveedorDeSesion(estadoModoReal().disponible ? crearProveedorReal() : undefined);
   const reloj = crearRelojDeSesion();
   // La traza usa el mismo reloj: sus horas y el vencimiento de la tarjeta cuentan la misma historia.
   const traza = new TrazaEnVivo({ reloj });
-  const d = await crearDespliegue({ llm: proveedor, trace: traza, erp: { reloj }, orquestador: { validador: new ContractValidator(directorioContratos()) } });
-  return new SesionWeb(id, d, proveedor, traza, ahora, reloj);
+  const registroRecomendaciones = new RegistroRecomendacionesDeLaDemo(() => reloj().getTime());
+  const d = await crearDespliegue({ llm: proveedor, trace: traza, erp: { ...erp, reloj }, orquestador: { validador: new ContractValidator(directorioContratos()), registroRecomendaciones } });
+  const sw = new SesionWeb(id, d, proveedor, traza, ahora, reloj);
+  sw.registroRecomendaciones = registroRecomendaciones;
+  return sw;
 }
 
 const CLAVE = Symbol.for('agentic-erp.web.registro-de-sesiones');

@@ -13,18 +13,20 @@ export function calcularGarantias(sw: SesionWeb): RespuestaGarantias {
   const tokens = new Set<string>(sw.tokensEmitidos);
   for (const s of sw.sesiones()) for (const t of s.store.tokensGuardados()) tokens.add(t);
   const credenciales = [...sw.credenciales];
-  const visto = JSON.stringify(sw.proveedor.peticiones);
+  const peticiones = [...sw.proveedor.peticiones, ...sw.proveedor.peticionesRonda];
+  const visto = JSON.stringify(peticiones);
   const trazaGuardada = sw.traza.serializado();
   const tieneSecreto = (texto: string): boolean => [...tokens].some((t) => texto.includes(t)) || credenciales.some((c) => comoValor(c).some((n) => texto.includes(n)));
 
   const escrituras = sw.despliegue.erp.auditoria.filter((a) => esConfirmar(a.tool)).length;
-  const declaradas = sw.proveedor.peticiones.flatMap((p) => p.tools.map((t) => t.name));
+  const declaradas = peticiones.flatMap((p) => p.tools.map((t) => t.name));
+  const pedidas = [...sw.proveedor.herramientasPedidas, ...sw.proveedor.herramientasPedidasRonda];
 
   const garantias: GarantiaVerificada[] = [
     {
       id: 'modelo-no-confirma',
       texto: 'El modelo no escribió nada: ninguna confirmar_*, ni en lo que pidió ni en las herramientas que se le ofrecieron',
-      ok: !sw.proveedor.herramientasPedidas.some(esConfirmar) && !declaradas.some(esConfirmar),
+      ok: !pedidas.some(esConfirmar) && !declaradas.some(esConfirmar),
     },
     {
       id: 'modelo-sin-secretos',

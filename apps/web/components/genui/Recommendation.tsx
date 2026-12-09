@@ -82,7 +82,7 @@ export function Recommendation({ data, acciones, intentId, emitir }: PropsBase<D
         <p className="mt-4 text-sm text-papel" data-accion-ofrecida>
           <span className="font-semibold">Se ofrece: </span>
           {data.accion.etiqueta}
-          <span className="ml-2 text-tenue">Aceptar todavía no ejecuta nada.</span>
+          <span className="ml-2 text-tenue">El especialista no ejecutó nada: si aceptás, el servidor la resuelve con tu rol, y lo que escriba lo confirmás vos en el comprobante.</span>
         </p>
       ) : null}
       <div className="mt-3">

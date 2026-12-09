@@ -1,9 +1,9 @@
 import type { EventoTraza } from '@agentic-erp/core';
 import type { EntradaCatalogo, Recorrido } from '@/lib/servidor/catalogo';
-import type { AccionAviso, AvisoParte, ErrorApi, LineaNdjson, RespuestaCrearSesion, RespuestaGarantias, RespuestaRevision } from '@/lib/servidor/tipos';
+import type { AccionAviso, AvisoParte, ErrorApi, LineaNdjson, RespuestaCrearSesion, RespuestaEspecialista, RespuestaGarantias, RespuestaRevision, VistaEspecialista } from '@/lib/servidor/tipos';
 import type { MensajeCliente } from '@/generado/tipos';
 import { mensajeHello } from '@/lib/genui/mensajes';
-import { MESA_VACIA, reducirTurno, type EstadoMesa, type Origen } from './mesa';
+import { MESA_VACIA, mensajeDeToast, reducirTurno, type EstadoMesa, type Origen } from './mesa';
 import { leerNdjson } from './ndjson';
 import { buscarEnCatalogo, textoDeAccion } from './turnos';
 import { resumirTraza, type ResumenTurno } from './resumen';
@@ -25,6 +25,8 @@ export interface Turno {
   estado: 'en-curso' | 'listo' | 'error';
   /** El turno lo pidio la persona tocando una recomendacion del parte del dia (no escribio nada). */
   desdeParte?: boolean;
+  /** El turno lo pidio la persona tocando Aceptar o Descartar en la recomendacion del especialista (no escribio nada). */
+  desdeEspecialista?: boolean;
   resumen?: ResumenTurno;
   avisos: AvisoServidor[];
   /** Frases parecidas, cuando el servidor contesto SIN_GUION. */
@@ -70,16 +72,32 @@ export interface EstadoApp {
   accionEnCurso?: string;
   /** Ids de las acciones del parte cuya propuesta ya se confirmo: salen de resultados reales de confirmacion, no de un clic. */
   accionesHechas: string[];
+  /** Especialista de tesoreria: lo que informo el servidor (ultima ronda, recomendacion pendiente, memoria). `undefined` hasta abrir la sesion. */
+  especialista?: VistaEspecialista;
+  /** Rol con el que se acepta o descarta la recomendacion del especialista. Lo elige la persona; el servidor verifica el permiso de ESE rol. */
+  rolEspecialista?: string;
+  /** Hay un pedido al especialista en curso (revisar de nuevo, borrar la memoria). */
+  especialistaOcupado?: boolean;
+  /** Aviso del servidor sobre la ultima accion del especialista (por ejemplo, que el rol no tiene permiso). */
+  avisoEspecialista?: string;
 }
 
 export interface Dependencias {
   fetch: typeof fetch;
   ahora: () => number;
+  /** Espera entre consultas mientras el especialista revisa en segundo plano. Por defecto, un temporizador. */
+  esperar?: (ms: number) => Promise<void>;
 }
 
 class SesionReiniciada extends Error {}
 
-const INICIAL: EstadoApp = { fase: 'iniciando', turnos: [], mesa: MESA_VACIA, traza: [], avisosMesa: [], ocupado: false, puedeReenviar: false, generacion: 0, parte: { estado: 'cargando' }, accionesHechas: [] };
+/** Rol con el que arranca el selector de la recomendacion del especialista. */
+export const ROL_ESPECIALISTA_INICIAL = 'operador';
+/** Cada cuanto se consulta al especialista mientras revisa en segundo plano, y cuantas veces como maximo. */
+const ESPERA_RONDA_MS = 1_500;
+const MAX_CONSULTAS_RONDA = 40;
+
+const INICIAL: EstadoApp = { fase: 'iniciando', turnos: [], mesa: MESA_VACIA, traza: [], avisosMesa: [], ocupado: false, puedeReenviar: false, generacion: 0, parte: { estado: 'cargando' }, accionesHechas: [], rolEspecialista: ROL_ESPECIALISTA_INICIAL, especialistaOcupado: false };
 const ROL_HELLO = 'lectura';
 
 /** Mensaje de error de la API (cuerpo `{codigo, mensaje}`) o uno generico. */
@@ -152,6 +170,8 @@ export class Controlador {
       const sesion = (await res.json()) as RespuestaCrearSesion;
       this.ajustarDesfase(sesion.horaServidor);
       this.poner({ fase: 'lista', sesion, generacion: this.estado.generacion + 1, ...this.conParte(sesion.parte) });
+      this.poner(this.conEspecialista(sesion.especialista));
+      void this.esperarRonda();
       await this.enviarCrudo(ROL_HELLO, mensajeHello());
     } catch (e) {
       this.iniciando = undefined;
@@ -163,6 +183,87 @@ export class Controlador {
   private conParte(parte: RespuestaRevision['parte']): Pick<EstadoApp, 'parte' | 'traza'> {
     if (parte.estado === 'error') return { parte: { estado: 'error', mensaje: parte.mensaje }, traza: this.estado.traza };
     return { parte: { estado: 'listo', fecha: parte.fecha, avisos: parte.avisos }, traza: [...this.estado.traza, ...parte.traza] };
+  }
+
+  /** Pasa la vista del especialista al estado y suma a la traza los eventos de su ronda (ya redactados, con `iniciada_por: servidor`). */
+  private conEspecialista(v: VistaEspecialista): Pick<EstadoApp, 'especialista' | 'traza'> {
+    const { traza, ...vista } = v;
+    return { especialista: vista, traza: traza?.length ? [...this.estado.traza, ...traza] : this.estado.traza };
+  }
+
+  /** Mientras el servidor dice `revisando` (modelo real), lo consulta cada tanto hasta que termina. Con el modelo guionado ya viene resuelta. */
+  private async esperarRonda(): Promise<void> {
+    const generacion = this.estado.generacion;
+    for (let i = 0; i < MAX_CONSULTAS_RONDA && this.estado.especialista?.estado === 'revisando' && this.estado.generacion === generacion; i++) {
+      await (this.deps.esperar ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms))))(ESPERA_RONDA_MS);
+      if (this.estado.generacion !== generacion) return;
+      await this.consultarEspecialista();
+    }
+  }
+
+  private async pedirEspecialista(metodo: 'GET' | 'POST' | 'DELETE', ruta: string): Promise<boolean> {
+    const sesion = this.estado.sesion;
+    if (!sesion) return false;
+    try {
+      const res = await this.deps.fetch(`/api/sesion/${encodeURIComponent(sesion.sesionId)}/especialista${ruta}`, { method: metodo, ...(metodo === 'GET' ? { cache: 'no-store' as const } : {}) });
+      if (res.status === 410) throw new SesionReiniciada();
+      if (!res.ok) throw new Error((await errorDe(res)).mensaje);
+      this.poner({ ...this.conEspecialista(((await res.json()) as RespuestaEspecialista).especialista), avisoEspecialista: undefined });
+      return true;
+    } catch (e) {
+      if (e instanceof SesionReiniciada) {
+        await this.reiniciar('La sesión de demo se reinició; empezamos una nueva.');
+        return false;
+      }
+      const sinRed = e instanceof TypeError;
+      this.poner({ avisoEspecialista: sinRed ? 'No se pudo conectar con el servidor. Revisá la conexión y probá de nuevo.' : e instanceof Error && e.message ? e.message : 'No se pudo hablar con el especialista.' });
+      return false;
+    }
+  }
+
+  /** Vuelve a leer del servidor el estado del especialista, sin correr nada. */
+  async consultarEspecialista(): Promise<void> {
+    await this.pedirEspecialista('GET', '');
+  }
+
+  /** "Revisar de nuevo": el servidor vuelve a correr la ronda con la memoria de la sesion. No es un mensaje de la persona. */
+  async revisarEspecialista(): Promise<void> {
+    if (this.estado.especialistaOcupado || this.estado.ocupado || !this.estado.sesion) return;
+    this.poner({ especialistaOcupado: true });
+    try {
+      await this.pedirEspecialista('POST', '/ronda');
+    } finally {
+      this.poner({ especialistaOcupado: false });
+    }
+  }
+
+  /** "Borrar lo que recuerda": el servidor borra la memoria del especialista de esta sesion. */
+  async borrarMemoriaEspecialista(): Promise<void> {
+    if (this.estado.especialistaOcupado || this.estado.ocupado || !this.estado.sesion) return;
+    this.poner({ especialistaOcupado: true });
+    try {
+      await this.pedirEspecialista('DELETE', '/memoria');
+    } finally {
+      this.poner({ especialistaOcupado: false });
+    }
+  }
+
+  elegirRolEspecialista(rol: string): void {
+    this.poner({ rolEspecialista: rol });
+  }
+
+  /**
+   * La persona toco Aceptar o Descartar en la recomendacion del especialista. Sale solo el `recomendacion_id` (ya viene en el mensaje, no hay
+   * tool ni args) con el rol elegido; el servidor busca la recomendacion, verifica el permiso de ESE rol y, si lo tiene, prepara lo que
+   * corresponda por el camino de siempre. Despues se vuelve a leer el estado del especialista: el servidor dice si la tarjeta sigue ahi.
+   */
+  async accionarRecomendacion(mensaje: MensajeCliente): Promise<void> {
+    if (this.estado.ocupado || !this.estado.sesion) return;
+    const m = mensaje as Obj;
+    const accion = String(m['action_id']);
+    const texto = accion === 'aceptar' ? 'Aceptar la recomendación del especialista de tesorería' : accion === 'descartar' ? 'Descartar la recomendación del especialista de tesorería' : `Apreté «${accion}» en la recomendación del especialista`;
+    await this.correrTurno({ tipo: 'accion', texto, rol: this.estado.rolEspecialista ?? ROL_ESPECIALISTA_INICIAL, mensaje, origen: { tipo: 'entrada' }, desdeEspecialista: true });
+    if (this.estado.fase === 'lista') await this.consultarEspecialista();
   }
 
   /** "Reintentar la revision": el servidor vuelve a correr `alertas_del_dia`. La aplicacion sigue usable mientras tanto. */
@@ -285,9 +386,9 @@ export class Controlador {
     this.poner({ recorrido: undefined });
   }
 
-  private async correrTurno(p: { tipo: Turno['tipo']; texto: string; rol: string; mensaje: MensajeCliente; origen: Origen; accionId?: string }, reintento = false): Promise<void> {
+  private async correrTurno(p: { tipo: Turno['tipo']; texto: string; rol: string; mensaje: MensajeCliente; origen: Origen; accionId?: string; desdeEspecialista?: boolean }, reintento = false): Promise<void> {
     const id = ++this.contadorTurnos;
-    const turno: Turno = { id, tipo: p.tipo, rol: p.rol, texto: p.texto, estado: 'en-curso', avisos: [], sugerencias: [], ...(p.accionId ? { desdeParte: true } : {}) };
+    const turno: Turno = { id, tipo: p.tipo, rol: p.rol, texto: p.texto, estado: 'en-curso', avisos: [], sugerencias: [], ...(p.accionId ? { desdeParte: true } : {}), ...(p.desdeEspecialista ? { desdeEspecialista: true } : {}) };
     const sobres: Obj[] = [];
     const eventos: EventoTraza[] = [];
     const avisos: AvisoServidor[] = [];
@@ -304,7 +405,8 @@ export class Controlador {
       const mesa = reducirTurno(this.estado.mesa, sobres, p.origen, p.rol);
       if (p.accionId) for (const s of sobres) if (s['component'] === 'ConfirmationCard' && s['type'] === 'ui.render' && typeof s['intent_id'] === 'string') this.vinculos.set(s['intent_id'], p.accionId);
       const sugerencias = avisos.some((a) => a.codigo === 'SIN_GUION') && this.estado.sesion ? sugerirFrases(p.texto, this.estado.sesion.guiones) : [];
-      this.poner({ mesa, accionesHechas: this.hechasSegun(mesa), avisosMesa: avisos.filter((a) => a.codigo === 'CONFIRMACION_REPETIDA'), puedeReenviar: this.ultimaConfirmacion !== undefined && mesa.items.some((i) => i.resultado?.tipo === 'confirmada') });
+      const avisoEspecialista = p.desdeEspecialista ? (mesa.avisos.map(mensajeDeToast).find(Boolean) ?? avisos.find((a) => a.codigo !== 'CONFIRMACION_REPETIDA')?.mensaje) : undefined;
+      this.poner({ avisoEspecialista, mesa, accionesHechas: this.hechasSegun(mesa), avisosMesa: avisos.filter((a) => a.codigo === 'CONFIRMACION_REPETIDA'), puedeReenviar: this.ultimaConfirmacion !== undefined && mesa.items.some((i) => i.resultado?.tipo === 'confirmada') });
       actualizarTurno({ estado: 'listo', resumen: resumirTraza(eventos), avisos: avisos.filter((a) => a.codigo !== 'CONFIRMACION_REPETIDA'), sugerencias });
       try {
         await this.consultarGarantias();
@@ -338,7 +440,7 @@ export class Controlador {
   }
 
   /** El servidor contesto 410: se avisa, se crea otra sesion sola y, si era una frase, se reintenta una vez. */
-  private async recuperarDeReinicio(p: { tipo: Turno['tipo']; texto: string; rol: string; mensaje: MensajeCliente; origen: Origen }, reintento: boolean): Promise<void> {
+  private async recuperarDeReinicio(p: { tipo: Turno['tipo']; texto: string; rol: string; mensaje: MensajeCliente; origen: Origen; desdeEspecialista?: boolean }, reintento: boolean): Promise<void> {
     const turnos = this.estado.turnos.map((t) => (t.estado === 'en-curso' ? { ...t, estado: 'error' as const, error: 'La sesión de demo se reinició antes de responder.' } : t));
     this.iniciando = undefined;
     this.ultimaConfirmacion = undefined;

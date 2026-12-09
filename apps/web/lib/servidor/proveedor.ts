@@ -8,13 +8,19 @@ const copia = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
  * delega en el proveedor real. En los dos casos acumula todo lo que recibio y pidio el modelo para auditarlo despues.
  */
 export class ProveedorDeSesion implements LlmProvider {
-  /** Todas las peticiones que recibio el modelo en la sesion (copias profundas). */
+  /** Las peticiones que recibio el modelo en los turnos de la persona (copias profundas). */
   readonly peticiones: LlmRequest[] = [];
-  /** Nombre de cada tool que el modelo pidio llamar. */
+  /** Nombre de cada tool que el modelo pidio llamar en los turnos de la persona. */
   readonly herramientasPedidas: string[] = [];
-  /** Llamadas al modelo hechas en la sesion. */
+  /** Lo mismo, pero de las rondas que arranca el servidor (el especialista). Las garantias auditan las dos listas. */
+  readonly peticionesRonda: LlmRequest[] = [];
+  readonly herramientasPedidasRonda: string[] = [];
+  /** Llamadas al modelo hechas por turnos de la persona. Las de las rondas del especialista se cuentan aparte (`llamadasRonda`). */
   llamadas = 0;
+  /** Llamadas al modelo hechas por rondas que arranca el servidor (el especialista). */
+  llamadasRonda = 0;
   private turno: ScriptedProvider | undefined;
+  private rondaEnCurso = false;
 
   constructor(private readonly real?: LlmProvider) {}
 
@@ -38,13 +44,30 @@ export class ProveedorDeSesion implements LlmProvider {
     return sobrantes;
   }
 
+  /**
+   * Corre `fn` como una ronda del servidor: sus llamadas, peticiones y herramientas pedidas se anotan aparte de las de los turnos de la
+   * persona (`llamadasRonda`, `peticionesRonda`, `herramientasPedidasRonda`); las garantias auditan las dos. En modo guionado carga `guion`.
+   */
+  async enRonda<T>(guion: PasoGuion[] | undefined, fn: () => Promise<T>): Promise<T> {
+    this.rondaEnCurso = true;
+    if (guion && !this.real) this.cargarGuion(guion);
+    try {
+      return await fn();
+    } finally {
+      this.rondaEnCurso = false;
+      if (guion && !this.real) this.finDeTurno();
+    }
+  }
+
   async generate(req: LlmRequest): Promise<LlmResponse> {
-    this.llamadas++;
-    this.peticiones.push(copia(req));
+    const ronda = this.rondaEnCurso;
+    if (ronda) this.llamadasRonda++;
+    else this.llamadas++;
+    (ronda ? this.peticionesRonda : this.peticiones).push(copia(req));
     const interno = this.real ?? this.turno;
     if (!interno) throw new LlmError('No hay guion cargado para este turno: el modo demo solo responde a las frases del catalogo.');
     const r = await interno.generate(req);
-    for (const tc of r.toolCalls) this.herramientasPedidas.push(tc.name);
+    for (const tc of r.toolCalls) (ronda ? this.herramientasPedidasRonda : this.herramientasPedidas).push(tc.name);
     return r;
   }
 }
