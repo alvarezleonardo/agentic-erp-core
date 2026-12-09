@@ -24,8 +24,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
   - La corrida automática queda en la traza con `iniciada_por: "servidor"` en cada evento, no cuenta como mensaje de la persona y no altera las garantías. Si cambia `examples/erp-sintetico`: `AccionRecomendada` y `accionesRecomendadasDelDia()`, sin tocar la salida de `alertas_del_dia`.
   - En pantallas angostas, la conversación suma el conteo real y "Ver el parte del día", y la pestaña Mesa avisa que llegó.
 
+- Memoria del especialista (ADR-005, decisiones 6 y 7), todavía sin uso por ningún agente ni por el `Orquestador`: `MemoriaEspecialista` guarda por `(tenant, especialista)` las últimas `MAX_RECOMENDACIONES_RECORDADAS` (50) recomendaciones emitidas (id, código de situación, tool, fecha AAAA-MM-DD y desenlace `pendiente`, `aceptada`, `rechazada`, `ignorada` o `vencida`) y preferencias de un conjunto cerrado que declara quien la construye. Todo valor pasa por la forma de identificador de `MemoriaSesion` (`esIdentificador`): sin texto libre, montos, motivos, usuarios, tokens ni `source_id`. Operaciones: `registrar`, `anotarDesenlace`, `fijarPreferencia`, `quitarPreferencia`, `rechazadaReciente(situacion, hoy, dias)` (la fecha llega por parámetro), `texto()`, `exportar()` / `MemoriaEspecialista.restaurar()` (foto `version: 1` con `tenant`, `especialista` y `guardadoEn`; una foto manipulada pierde lo que no cumple la forma) y `borrar()`.
+- Puerto `AlmacenEspecialistas` (`guardar`, `cargar`, `borrar` con clave `(tenant, especialista)`) con `AlmacenEspecialistasMemoria` y `AlmacenEspecialistasArchivo` (`dir/<tenant>/<especialista>.json`, escritura atómica, permisos 0600, ids validados contra path traversal). Al cargar rechaza una versión desconocida y una foto de otra identidad; un archivo corrupto lanza error. No reutiliza `AlmacenSesiones`.
+- `npm run ejemplo:memoria` y `docs/ejemplos/memoria-especialista.md`.
+
 ### Cambiado
 
+- README (los dos idiomas): la fila "Aprender o adaptarse" aclara que los agentes de hoy no aprenden y que el núcleo trae una memoria de especialista aún sin uso; sección nueva "Memoria del especialista" / "Specialist memory".
 - `apps/web`: los resúmenes de la `ConfirmationCard` y del `DetailCard` apilan etiqueta y valor en pantallas angostas (antes un valor largo quedaba cortado a 390 px).
 - README (los dos idiomas): arriba va el GIF de la demo web; el GIF de terminal pasa a la sección "Demo de terminal" / "Terminal demo". Sección nueva "Demo web" / "Web demo" con el límite conocido de las sesiones en memoria, y la superficie de referencia sale de "Pendiente".
 
