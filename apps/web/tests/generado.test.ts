@@ -53,7 +53,7 @@ describe('validadores precompilados', () => {
     expect(analizarSobre({ ...base, component: 'Inventado', component_version: 1 })).toMatchObject({ ok: false, motivo: 'componente_desconocido' });
     expect(analizarSobre({ ...base, component: 'KpiTiles', component_version: 2 })).toMatchObject({ ok: false, motivo: 'version_desconocida' });
     expect(COMPONENTES_SOPORTADOS['ConfirmationCard']).toEqual([1]);
-    expect(Object.keys(COMPONENTES_SOPORTADOS)).toHaveLength(9);
+    expect(Object.keys(COMPONENTES_SOPORTADOS)).toHaveLength(10);
   });
 });
 

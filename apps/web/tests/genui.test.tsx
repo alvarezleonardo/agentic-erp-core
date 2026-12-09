@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PIN_SUPERVISOR_DE_PRUEBA } from '@ejemplo/erp-sintetico';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { Catalogo } from '../app/componentes/Catalogo';
 import { GenUiRenderer } from '../components/genui/GenUiRenderer';
 import type { ResultadoConfirmacion } from '../components/genui/tipos';
 import type { MensajeCliente } from '../generado/tipos';
@@ -41,8 +42,9 @@ const RELOJ_ABIERTA = () => Date.parse('2026-03-31T12:00:30.000Z');
 const RELOJ_VENCIDA = () => Date.parse('2026-03-31T12:11:00.000Z');
 
 describe('cada componente dibuja un sobre real del catalogo', () => {
-  it('hay un ejemplo real de cada uno de los 9 componentes', () => {
-    expect(new Set(ejemplos.map((e) => e.componente)).size).toBe(9);
+  it('hay un ejemplo de cada uno de los 10 componentes; solo Recommendation se arma con una fuente de prueba', () => {
+    expect(new Set(ejemplos.map((e) => e.componente)).size).toBe(10);
+    expect(ejemplos.filter((e) => e.origen === 'fuente_de_prueba').map((e) => e.componente)).toEqual(['Recommendation']);
   });
 
   it('KpiTiles: valores formateados y la variacion se juzga por sentido_favorable, con palabras', () => {
@@ -423,5 +425,75 @@ describe('ConfirmationCard', () => {
     expect(container).toHaveTextContent('Esta propuesta venció');
     expect(container).toHaveTextContent('Venció el 31/03/2026 09:10');
     expect(enviados).toHaveLength(0);
+  });
+});
+
+describe('Recommendation', () => {
+  const tarjeta = (): Obj => de('Recommendation');
+
+  it('muestra el consejo con su evidencia al lado: cada valor con su origen y su fecha, y cada texto con su procedencia', () => {
+    const { container } = montar(tarjeta());
+    expect(container.querySelector('[data-componente="Recommendation"]')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Saldo de caja justo para los pagos de la semana' })).toBeInTheDocument();
+    expect(container.querySelector('[data-bloque="consejo"]')).toHaveTextContent('Conviene reforzar la caja');
+    expect(container.querySelector('[data-bloque="consejo"] [data-motivo]')).toHaveTextContent('no cubre los pagos previstos');
+    expect(container.querySelector('[data-bloque="consejo"] [data-procedencia="modelo"]')).toHaveTextContent('redactado por el modelo');
+    expect(container.querySelector('[data-bloque="evidencia"] [data-procedencia="servidor"]')).toHaveTextContent('cifras del servidor');
+    const filas = container.querySelectorAll('[data-bloque="evidencia"] [data-evidencia]');
+    expect(filas).toHaveLength(3);
+    expect(filas[0]).toHaveTextContent('Saldo disponible');
+    expect(filas[0]).toHaveTextContent('USD 1.200,00');
+    expect(filas[2]).toHaveTextContent('02/04/2026');
+    for (const f of filas) expect(f.querySelector('[data-fuente]')).toHaveTextContent(/Fuente: .+ · actualizado \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/);
+    expect(container.querySelector('[data-prioridad="alta"]')).toHaveTextContent('Prioridad alta');
+  });
+
+  it('dice qué se ofrece y que aceptar todavía no ejecuta nada; en el sobre no hay tool ni args', () => {
+    const s = tarjeta();
+    montar(s);
+    expect(screen.getByText(/Preparar una transferencia interna/)).toBeInTheDocument();
+    expect(screen.getByText(/Aceptar todavía no ejecuta nada/)).toBeInTheDocument();
+    expect(JSON.stringify(s)).not.toMatch(/"(tool|args)"/);
+    expect(((s['actions'] as Obj[]) ?? []).some((a) => a['confirms'])).toBe(false);
+  });
+
+  it('se maneja con el teclado: Aceptar y Descartar son botones alcanzables y emiten solo el recomendacion_id', async () => {
+    const s = tarjeta();
+    const { enviados } = montar(s);
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Aceptar' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Descartar' })).toHaveFocus();
+    await userEvent.keyboard(' ');
+    expect(enviados.map((m) => (m.type === 'ui.action' ? m.action_id : m.type))).toEqual(['aceptar', 'descartar']);
+    for (const m of enviados) {
+      expect(m).toMatchObject({ type: 'ui.action', intent_id: s['intent_id'], recomendacion_id: (s['data'] as Obj)['recomendacion_id'] });
+      expect(Object.keys(m)).not.toEqual(expect.arrayContaining(['tool']));
+      expect(JSON.stringify(m)).not.toMatch(/"(tool|args|confirmation)"/);
+      expect(validarMensajeCliente(m).ok).toBe(true);
+    }
+  });
+
+  it('un sobre con consejo que lleva dígitos no se dibuja: el contrato lo rechaza', () => {
+    const { container } = montar(conData(tarjeta(), { consejo: 'Esperá 3 días.' }));
+    expect(container.querySelector('[data-componente="Recommendation"]')).toBeNull();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('sin evidencia el sobre no es válido y no se dibuja', () => {
+    const { container } = montar(conData(tarjeta(), { evidencia: [] }));
+    expect(container.querySelector('[data-componente="Recommendation"]')).toBeNull();
+  });
+});
+
+describe('catalogo /componentes', () => {
+  it('dibuja los diez componentes y rotula el ejemplo armado con una fuente de prueba', () => {
+    const { container } = render(<Catalogo ejemplos={ejemplos.map((e) => ({ ...e, sobre: JSON.parse(JSON.stringify(e.sobre)) as Obj }))} />);
+    expect(screen.getByText(/Los diez componentes del contrato/)).toBeInTheDocument();
+    const rotulos = container.querySelectorAll('[data-origen="fuente_de_prueba"]');
+    expect(rotulos).toHaveLength(1);
+    expect(rotulos[0]).toHaveTextContent('ningún agente emite este componente todavía');
+    expect(container.querySelector('[data-ejemplo="Recommendation"] [data-origen="fuente_de_prueba"]')).not.toBeNull();
   });
 });

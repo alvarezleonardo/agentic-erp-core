@@ -194,6 +194,7 @@ export class AgentRunner {
               resultados.push({ callId: call.id, name: call.name, result: { ok: true, mostrado: true } });
               continue;
             }
+            for (const d of comp.descartes ?? []) t('campo_descartado', { campo: d.campo, motivo: d.motivo });
             errores = comp.errores;
           }
           t('validacion_fallida', { errores, reintento: reintentosValidacion });

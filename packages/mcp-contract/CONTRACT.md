@@ -29,11 +29,13 @@ Opcionales con forma definida: `serie_metrica` (serie temporal) y `detectar_anom
 
 ## 3. Salidas de lectura
 
-Las lecturas devuelven una de tres formas, que los componentes genéricos saben dibujar:
+Las lecturas devuelven una de cuatro formas, que los componentes genéricos saben dibujar:
 
 - **Tabla** (`SalidaTabla`): `{ titulo?, columnas: [{ id, etiqueta, tipo? }], filas: [{...}], total_filas? }`.
 - **Detalle** (`SalidaDetalle`): `{ titulo, campos: [{ etiqueta, valor }] }`.
 - **Serie** (`SalidaSerie`): `{ titulo?, unidad?, tipo?: 'linea' | 'barras', x: string[], series: [{ id, etiqueta, valores: string[] }] }`. `x` son las etiquetas del eje horizontal y cada serie trae un valor (string decimal) por cada una.
+
+- **Recomendaciones** (`SalidaRecomendaciones`): `{ recomendaciones: [{ recomendacion_id, especialista, prioridad: 'alta' | 'media' | 'baja', situacion, titulo, evidencia: [{ etiqueta, valor: { tipo: 'moneda' | 'cantidad' | 'porcentaje' | 'fecha', valor, moneda? }, fuente: { origen, actualizado_en } }], accion?: { etiqueta } }] }`. Se muestra con `Recommendation`. La evidencia (de 1 a 8 valores) la calcula el servidor y cada valor lleva su origen y su fecha. `accion` es solo lo que se le dice a la persona: la `tool` y los `args` que corresponden los guarda el servidor y se resuelven por `recomendacion_id`; no viajan a la pantalla. El modelo elige cuál mostrar con `recomendacion_id` y redacta `consejo` y `motivo`, que no pueden llevar ningún dígito. Hoy ninguna tool del repo devuelve esta forma.
 
 El orquestador guarda la lectura en el `ProposalStore` y el modelo recibe un `source_id`. Los datos que se muestran salen de esa fuente, no de lo que el modelo escriba.
 

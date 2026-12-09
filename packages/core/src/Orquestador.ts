@@ -534,9 +534,33 @@ export class Sesion {
       return [this.compositor.sobreDismiss(intentId, traceId, agente)];
     }
     if (accion === 'cerrar') return [this.compositor.sobreDismiss(intentId, traceId, agente)];
+    if (accion === 'aceptar' || accion === 'descartar') return this.alAccionarRecomendacion(accion, m, intentId, traceId);
     if (accion === 'elegir' && typeof m['option_id'] === 'string') return this.alElegir(m['option_id'], intentId);
     this.orq.trace.registrar(traceId, intentId, 'accion_desconocida', { accion });
     return [];
+  }
+
+  /**
+   * Acciones de una `Recommendation`. La pantalla manda solo el `recomendacion_id`: el id se comprueba contra las lecturas que esta
+   * sesión guardó para la intención (la pantalla no puede inventar una recomendación). Ninguna acción confirma ni escribe nada.
+   * - `descartar`: retira la tarjeta.
+   * - `aceptar`: resolver la acción por id en el servidor es de otro paso (ADR-005); hasta entonces queda en la traza y se avisa
+   *   a la persona que todavía no se ejecuta, sin tocar la tarjeta.
+   */
+  private alAccionarRecomendacion(accion: 'aceptar' | 'descartar', m: Obj, intentId: string, traceId: string): Sobre[] {
+    const id = typeof m['recomendacion_id'] === 'string' ? m['recomendacion_id'] : undefined;
+    const ctx = this.ctxOrquestador(intentId, traceId);
+    const fuente = id ? this.store.deIntencion(intentId).find((f) => f.kind === 'tool' && Array.isArray(f.salida['recomendaciones']) && f.salida['recomendaciones'].some((r) => esObjeto(r) && r['recomendacion_id'] === id)) : undefined;
+    if (!id || !fuente) {
+      this.orq.trace.registrar(traceId, intentId, 'recomendacion_desconocida', { accion, ...(id ? { recomendacion_id: id } : {}) });
+      return [this.compositor.sobreToast(ctx, 'aviso', 'No encuentro esa recomendación en esta sesión; puede haber vencido.')];
+    }
+    if (accion === 'descartar') {
+      this.orq.trace.registrar(traceId, intentId, 'recomendacion_descartada', { recomendacion_id: id });
+      return [this.compositor.sobreDismiss(intentId, traceId, fuente.agente, 'Recommendation')];
+    }
+    this.orq.trace.registrar(traceId, intentId, 'recomendacion_aceptada_sin_resolver', { recomendacion_id: id });
+    return [this.compositor.sobreToast(ctx, 'aviso', 'Todavía no se puede ejecutar esta recomendación desde acá. No se hizo ningún cambio.')];
   }
 
   /** Anota en la memoria de la sesión el desenlace de propuestas que se acaban de cerrar (solo tool, id y desenlace). */

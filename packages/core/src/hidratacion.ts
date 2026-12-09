@@ -16,6 +16,8 @@ export interface AccionCatalogo {
 
 export interface ContextoHidratacion {
   ahora: () => Date;
+  /** Lo que el modelo mandó en `data` (dato no confiable). Solo sirve para ELEGIR entre registros de la fuente, nunca para completar campos. */
+  data?: Obj;
 }
 
 export interface Hidratado {
@@ -34,6 +36,11 @@ export interface Hidratador {
   esperada: string;
   acepta(f: Fuente): boolean;
   hidratar(f: Fuente, ctx: ContextoHidratacion): Hidratado;
+  /**
+   * Campo de `data` con el que el modelo elige un registro de la fuente (p. ej. `recomendacion_id`). Si lo que mandó
+   * coincide con lo que hidrató el servidor no se anota como descarte; si no coincide, sí.
+   */
+  campoSeleccion?: string;
 }
 
 const copiar = (salida: Obj, campos: readonly string[]): Obj => {
@@ -92,8 +99,30 @@ const TrendChart: Hidratador = {
   hidratar: (f) => ({ fuente: copiar(f.salida, ['unidad', 'x', 'series']) }),
 };
 
+/** Etiqueta de la acción de aceptar: la de catálogo, igual para toda recomendación. La etiqueta de lo que se ofrece va en `accion` de la data. */
+const ACEPTAR_RECOMENDACION: AccionCatalogo = { id: 'aceptar', label: 'Aceptar', kind: 'primary' };
+const DESCARTAR_RECOMENDACION: AccionCatalogo = { id: 'descartar', label: 'Descartar', kind: 'ghost' };
+
+const Recommendation: Hidratador = {
+  esperada: 'una lectura de recomendaciones ({ recomendaciones: [...] })',
+  acepta: (f) => f.kind === 'tool' && Array.isArray(f.salida['recomendaciones']) && f.salida['recomendaciones'].some(esObjeto),
+  campoSeleccion: 'recomendacion_id',
+  hidratar(f, ctx) {
+    const lista = (f.salida['recomendaciones'] as unknown[]).filter(esObjeto);
+    const pedida = ctx.data?.['recomendacion_id'];
+    // El modelo elige cuál mostrar; si el id no existe en la fuente o falta, se muestra la primera.
+    const elegida = (typeof pedida === 'string' ? lista.find((r) => r['recomendacion_id'] === pedida) : undefined) ?? lista[0];
+    if (!elegida) return { fuente: {}, error: `La fuente ${f.id} no trae ninguna recomendación` };
+    const fuente = copiar(elegida, ['recomendacion_id', 'especialista', 'prioridad', 'situacion', 'titulo', 'evidencia']);
+    // La pantalla no recibe tool ni args: de la acción solo viaja lo que se le dice a la persona.
+    const etiqueta = esObjeto(elegida['accion']) ? elegida['accion']['etiqueta'] : undefined;
+    if (typeof etiqueta === 'string') fuente['accion'] = { etiqueta };
+    return { fuente, acciones: typeof etiqueta === 'string' ? [{ ...ACEPTAR_RECOMENDACION }, { ...DESCARTAR_RECOMENDACION }] : [{ ...DESCARTAR_RECOMENDACION }] };
+  },
+};
+
 /** Hidratadores de los componentes genéricos. Un despliegue puede sumar los suyos: `{ ...HIDRATADORES_BASE, MiTarjeta }`. */
-export const HIDRATADORES_BASE: Readonly<Record<string, Hidratador>> = { ConfirmationCard, DataTable, KpiTiles, DetailCard, TrendChart };
+export const HIDRATADORES_BASE: Readonly<Record<string, Hidratador>> = { ConfirmationCard, DataTable, KpiTiles, DetailCard, TrendChart, Recommendation };
 
 /** Busca el objeto de un resultado de tool que tiene un id (`id`, `*_id`) igual a `id`. */
 export function buscarPorId(valor: unknown, id: string): Obj | undefined {

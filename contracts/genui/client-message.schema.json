@@ -39,6 +39,7 @@
         "message_id": { "type": "string" },
         "intent_id": { "type": "string" },
         "proposal_id": { "type": "string" },
+        "recomendacion_id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$", "description": "Para Recommendation: la recomendación sobre la que se acciona. La pantalla devuelve solo este id; la acción se resuelve en el servidor." },
         "action_id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
         "option_id": { "type": "string", "description": "Para Clarification: la opción elegida." },
         "confirmation": {

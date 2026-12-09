@@ -7,7 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ### Agregado
 
 - `apps/web`: superficie web de referencia (Next.js 16, build con webpack) para los componentes de `contracts/genui`.
-  - Renderer genérico que valida cada sobre y dibuja los nueve componentes, con la procedencia de cada dato marcada (servidor, propuesta del modelo, escrito por la persona). Catálogo en `/componentes`.
+  - Renderer genérico que valida cada sobre y dibuja los diez componentes, con la procedencia de cada dato marcada (servidor, propuesta del modelo, escrito por la persona). Catálogo en `/componentes`.
   - Servidor del modo demo (`/api/sesion`): una sesión por navegador con su ERP sintético, un LLM guionado y la traza en vivo; sin red ni claves. El modo con LLM real existe solo en local, con opt-in explícito, y queda deshabilitado en Vercel.
   - Aplicación en `/`: chat, mesa de componentes, cinta de auditoría, cuatro recorridos guiados y las garantías verificadas en el servidor por sesión.
   - Pruebas: 126 unitarias y de componentes en `npm test` y pruebas e2e de Playwright con `npm run e2e`.
@@ -24,6 +24,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
   - La corrida automática queda en la traza con `iniciada_por: "servidor"` en cada evento, no cuenta como mensaje de la persona y no altera las garantías. Si cambia `examples/erp-sintetico`: `AccionRecomendada` y `accionesRecomendadasDelDia()`, sin tocar la salida de `alertas_del_dia`.
   - En pantallas angostas, la conversación suma el conteo real y "Ver el parte del día", y la pestaña Mesa avisa que llegó.
 
+- Componente `Recommendation` (v1), décimo del catálogo cerrado (ADR-005, paso 5). Existe en el contrato, el núcleo y la web; todavía ningún agente lo emite ni hay una tool que produzca recomendaciones.
+  - `contracts/genui/components/Recommendation.v1.schema.json`: identificador, especialista, prioridad, situación, título, evidencia (de 1 a 8 valores, cada uno con origen y fecha) y acción opcional, todo del servidor (`x-source`); `consejo` y `motivo` del modelo, sin ningún dígito (el schema también lo exige). `client-message.schema.json` suma `recomendacion_id` en `ui.action`.
+  - `Compositor`: descarta `consejo` o `motivo` con cualquier dígito (`texto_con_digitos`, más estricto que `contieneMonto`; nuevo `contieneDigito` en `util`); sin `consejo` rechaza y el modelo reintenta, y el descarte queda en la traza. Lifecycle propio (`dismiss_on: ["action_done"]`). Hidratador desde una lectura `{ recomendaciones: [...] }` (tipo `SalidaRecomendaciones` en `@agentic-erp/mcp-contract`, documentado en `CONTRACT.md`); el modelo elige con `recomendacion_id` y la pantalla no recibe `tool` ni `args`.
+  - Acciones `aceptar` (solo con acción ofrecida) y `descartar`, sin `confirms`. `descartar` retira la tarjeta. `aceptar` todavía no se resuelve en el servidor: deja el evento `recomendacion_aceptada_sin_resolver` y avisa que no se hizo nada; un id que la sesión no emitió deja `recomendacion_desconocida`.
+  - `apps/web`: componente `Recommendation` (evidencia al lado del consejo, accesible por teclado), tipos regenerados y ejemplo en `/componentes` armado por el `Compositor` real desde una fuente de prueba, rotulado como tal.
 - Rondas autónomas en el núcleo (ADR-005, paso 3): `Sesion.correrRonda(dominio, { consigna, contexto?, topeUsd, topePasos })` corre un agente sin pasar por el router y sin persona. Devuelve un `ResultadoRonda` con `estado` (`resultado`, `sin_novedades` o `error`), `sobres`, `codigo`, `gastoUsd` (`null` si el proveedor no informa costo) y `pasos`. No hay planificador: ningún despliegue dispara rondas todavía.
   - Solo lectura impuesta por el núcleo: el modelo no recibe la declaración de ningún `preparar_*`; si igual lo llama, `tool_bloqueada` con `motivo: "ronda_solo_lectura"`. Nunca hay `propuesta_guardada`. Sin `clarify` ni `ConfirmationCard`, `Clarification`, `FormCard`, `ErrorNotice` o `StatusToast` como resultado. Las corridas normales no cambian.
   - Marca de origen en el núcleo, por corrida: todos los eventos de la ronda llevan `iniciada_por: "servidor"` (`INICIADA_POR_SERVIDOR`). `Sesion.manejar`, `texto` y `comando` aceptan `{ iniciadaPor }` (`OpcionesCorrida`); `TrazaEnVivo` de `apps/web` deja de guardar ese estado (se quita `iniciadaPor`) y el parte del día usa la opción.
@@ -42,6 +47,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Cambiado
 
+- Los textos que decían nueve componentes ahora dicen diez (README en los dos idiomas, `/componentes`, pruebas).
 - README (los dos idiomas): la fila "Aprender o adaptarse" aclara que los agentes de hoy no aprenden y que el núcleo trae una memoria de especialista aún sin uso; sección nueva "Memoria del especialista" / "Specialist memory".
 - `apps/web`: los resúmenes de la `ConfirmationCard` y del `DetailCard` apilan etiqueta y valor en pantallas angostas (antes un valor largo quedaba cortado a 390 px).
 - README (los dos idiomas): arriba va el GIF de la demo web; el GIF de terminal pasa a la sección "Demo de terminal" / "Terminal demo". Sección nueva "Demo web" / "Web demo" con el límite conocido de las sesiones en memoria, y la superficie de referencia sale de "Pendiente".

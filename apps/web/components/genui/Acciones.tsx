@@ -11,6 +11,7 @@ export function Acciones({
   acciones,
   intentId,
   proposalId,
+  recomendacionId,
   emitir,
   omitir = [],
   deshabilitadas = false,
@@ -19,6 +20,8 @@ export function Acciones({
   acciones: Accion[];
   intentId: string;
   proposalId?: string;
+  /** Para una Recommendation: la pantalla devuelve solo este id, nunca tool ni args. */
+  recomendacionId?: string;
   emitir: Emitir;
   /** Acciones que el componente maneja por su cuenta (p. ej. `confirmar`, `elegir`). */
   omitir?: string[];
@@ -35,7 +38,7 @@ export function Acciones({
           variant={VARIANTE[a.kind]}
           disabled={deshabilitadas}
           onClick={() => {
-            void emitir(mensajeAccion({ intentId, accionId: a.id, ...(proposalId ? { proposalId } : {}) }));
+            void emitir(mensajeAccion({ intentId, accionId: a.id, ...(proposalId ? { proposalId } : {}), ...(recomendacionId ? { recomendacionId } : {}) }));
             alAccionar?.(a);
           }}
         >

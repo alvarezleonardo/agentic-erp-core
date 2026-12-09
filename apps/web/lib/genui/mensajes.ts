@@ -21,7 +21,7 @@ export interface Confirmacion {
   step_up?: { usuario?: string; pin?: string; motivo?: string };
 }
 
-export function mensajeAccion(p: { intentId: string; accionId: string; proposalId?: string; optionId?: string; confirmation?: Confirmacion }): MensajeCliente {
+export function mensajeAccion(p: { intentId: string; accionId: string; proposalId?: string; recomendacionId?: string; optionId?: string; confirmation?: Confirmacion }): MensajeCliente {
   return {
     v: V,
     type: 'ui.action',
@@ -29,6 +29,7 @@ export function mensajeAccion(p: { intentId: string; accionId: string; proposalI
     intent_id: p.intentId,
     action_id: p.accionId,
     ...(p.proposalId ? { proposal_id: p.proposalId } : {}),
+    ...(p.recomendacionId ? { recomendacion_id: p.recomendacionId } : {}),
     ...(p.optionId ? { option_id: p.optionId } : {}),
     ...(p.confirmation ? { confirmation: p.confirmation } : {}),
   } as MensajeCliente;
