@@ -1,4 +1,4 @@
-import { BLOQUE_RONDA, CODIGO_SIN_NOVEDADES, INICIADA_POR_SERVIDOR, type EventoTraza, type ResultadoRonda } from '@agentic-erp/core';
+import { AVISO_DATOS, BLOQUE_RONDA, CODIGO_SIN_NOVEDADES, definirPlantillaRonda, ErrorPlantillaRonda, INICIADA_POR_SERVIDOR, type EventoTraza, type ResultadoRonda } from '@agentic-erp/core';
 import { llamada, LlmError, ProveedorConPresupuesto, ScriptedProvider, UsoLlm, ultimoResultadoDeLectura, type LlmProvider, type LlmRequest, type LlmResponse, type PasoGuion } from '@agentic-erp/llm';
 import { describe, expect, it } from 'vitest';
 import { contextoDe, crearDespliegue, PIN_SUPERVISOR_DE_PRUEBA, type Despliegue } from '../examples/erp-sintetico/src/index.js';
@@ -442,6 +442,101 @@ describe('ronda: serialización con los turnos de la persona', () => {
       liberar();
       const sobres = await turno;
       expect(JSON.stringify(sobres)).toContain('Cancelado');
+    });
+  });
+});
+
+describe('ronda con plantilla', () => {
+  const plantilla = definirPlantillaRonda({
+    id: 'ronda_prueba',
+    version: 3,
+    consigna: 'Revisá la posición de tesorería y avisá si hay algo que valga la pena mirar.',
+    contexto: 'Memoria: {{memoria}}. Foco: {{foco}}.',
+    variables: [
+      { nombre: 'memoria', descripcion: 'Resumen de la memoria.', maxLargo: 200 },
+      { nombre: 'foco', descripcion: 'Qué mirar.', obligatoria: false, porDefecto: 'ninguno', maxLargo: 100 },
+    ],
+  });
+  const topes = { topeUsd: 1, topePasos: 4 };
+
+  it('el modelo ve la consigna y el contexto armados, con el valor delimitado como dato', async () => {
+    const llm = new ScriptedProvider([sinNovedades()]);
+    await conAcciones(llm, async (d) => {
+      const r = await d.orquestador.crearSesion(contextoDe('lectura')).correrRonda('tesoreria', { plantilla, variables: { memoria: 'caja_baja 2026-12-01 rechazada', foco: 'depósitos' }, ...topes });
+      expect(r.estado).toBe('sin_novedades');
+      const visto = llm.entradasSerializadas();
+      expect(visto).toContain('Consigna de la ronda: Revisá la posición de tesorería');
+      expect(visto).toContain('Memoria: «caja_baja 2026-12-01 rechazada». Foco: «depósitos».');
+      expect(visto).toContain(AVISO_DATOS);
+    });
+  });
+
+  it('la traza lleva plantilla_id, plantilla_version y los nombres de las variables provistas; nunca los valores', async () => {
+    const llm = new ScriptedProvider([sinNovedades()]);
+    await conAcciones(llm, async (d) => {
+      const valor = 'valor-de-memoria-que-no-va-a-la-traza';
+      const foco = 'foco-que-tampoco-va';
+      const r = await d.orquestador.crearSesion(contextoDe('lectura')).correrRonda('tesoreria', { plantilla, variables: { memoria: valor, foco }, ...topes });
+      const ev = deRonda(d, r);
+      const inicio = ev.find((e) => e.evento === 'ronda_inicio')!;
+      expect(inicio).toMatchObject({ plantilla_id: 'ronda_prueba', plantilla_version: 3, plantilla_variables: ['foco', 'memoria'] });
+      const traza = JSON.stringify(ev);
+      expect(traza).not.toContain(valor);
+      expect(traza).not.toContain(foco);
+      // la consigna de la traza es la de la plantilla, sin valores sustituidos
+      expect(ev.find((e) => e.evento === 'intencion_inicio')!['texto']).toBe(plantilla.consigna);
+      expect(ev.every((e) => e['iniciada_por'] === INICIADA_POR_SERVIDOR)).toBe(true);
+    });
+  });
+
+  it('si la variable opcional no se pasa, la traza no la nombra y el modelo ve el valor por defecto; una ronda cruda no lleva campos de plantilla', async () => {
+    const llm = new ScriptedProvider([sinNovedades(), sinNovedades()]);
+    await conAcciones(llm, async (d) => {
+      const s = d.orquestador.crearSesion(contextoDe('lectura'));
+      const r = await s.correrRonda('tesoreria', { plantilla, variables: { memoria: 'm' }, ...topes });
+      expect(deRonda(d, r).find((e) => e.evento === 'ronda_inicio')).toMatchObject({ plantilla_variables: ['memoria'] });
+      expect(llm.entradasSerializadas()).toContain('Foco: «ninguno».');
+      const cruda = await s.correrRonda('tesoreria', consigna);
+      const inicio = deRonda(d, cruda).find((e) => e.evento === 'ronda_inicio')!;
+      expect(Object.keys(inicio).some((k) => k.startsWith('plantilla_'))).toBe(false);
+    });
+  });
+
+  it('consigna/contexto crudos y plantilla/variables son excluyentes: con las dos formas la ronda no corre ni llama al modelo', async () => {
+    const llm = new ScriptedProvider([]);
+    await conAcciones(llm, async (d) => {
+      const s = d.orquestador.crearSesion(contextoDe('lectura'));
+      const mezcla = [
+        { plantilla, variables: { memoria: 'm' }, consigna: 'otra', ...topes },
+        { plantilla, variables: { memoria: 'm' }, contexto: 'otro', ...topes },
+        { consigna: 'x', variables: { memoria: 'm' }, ...topes },
+      ];
+      for (const m of mezcla) await expect(s.correrRonda('tesoreria', m as never)).rejects.toThrow(TypeError);
+      await expect(s.correrRonda('tesoreria', { plantilla, variables: { memoria: 'm' }, consigna: 'otra', ...topes } as never)).rejects.toThrow(/no las dos formas/);
+      expect(llm.llamadas).toHaveLength(0);
+      expect(d.trace.eventos.filter((e) => e.evento === 'ronda_inicio')).toEqual([]);
+    });
+  });
+
+  it('un error de la plantilla (falta una obligatoria, sobra una variable, valor largo) es un error de quien dispara la ronda: rechaza sin correr', async () => {
+    const llm = new ScriptedProvider([]);
+    await conAcciones(llm, async (d) => {
+      const s = d.orquestador.crearSesion(contextoDe('lectura'));
+      await expect(s.correrRonda('tesoreria', { plantilla, variables: {}, ...topes })).rejects.toBeInstanceOf(ErrorPlantillaRonda);
+      await expect(s.correrRonda('tesoreria', { plantilla, ...topes })).rejects.toMatchObject({ codigo: 'VARIABLE_FALTANTE' });
+      await expect(s.correrRonda('tesoreria', { plantilla, variables: { memoria: 'm', otra: 'x' }, ...topes })).rejects.toMatchObject({ codigo: 'VARIABLE_NO_DECLARADA' });
+      await expect(s.correrRonda('tesoreria', { plantilla, variables: { memoria: 'x'.repeat(201) }, ...topes })).rejects.toMatchObject({ codigo: 'VALOR_MUY_LARGO' });
+      await expect(s.correrRonda('tesoreria', { plantilla, variables: { memoria: 'm' }, topeUsd: 0, topePasos: 4 })).rejects.toThrow(RangeError);
+      expect(llm.llamadas).toHaveLength(0);
+    });
+  });
+
+  it('los topes de largo de la ronda se siguen aplicando a lo crudo', async () => {
+    const llm = new ScriptedProvider([]);
+    await conAcciones(llm, async (d) => {
+      const s = d.orquestador.crearSesion(contextoDe('lectura'));
+      await expect(s.correrRonda('tesoreria', { consigna: 'x'.repeat(2_001), ...topes })).rejects.toThrow(RangeError);
+      await expect(s.correrRonda('tesoreria', { ...consigna, contexto: 'x'.repeat(8_001) })).rejects.toThrow(RangeError);
     });
   });
 });

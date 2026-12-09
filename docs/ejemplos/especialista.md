@@ -45,6 +45,18 @@ Día 3 (2026-04-03), con todo rechazado hace poco: estado=silenciadas, situacion
 
 El reloj del ERP se fija por día, pero la fecha de los datos (`HOY`) es una constante, así que lo que cambia de un día a otro son los ids de las recomendaciones y las fechas de la memoria.
 
+## Plantilla de la ronda
+
+La ronda ya no arma su texto concatenando a mano: usa `PLANTILLA_RONDA_TESORERIA` (`id` `ronda_tesoreria`, versión 1, en [`especialista.ts`](../../examples/erp-sintetico/src/especialista.ts)), una plantilla fija con tres variables (ADR-005, decisión 15):
+
+| Variable | Obligatoria | Qué lleva |
+|---|---|---|
+| `memoria` | sí | el resumen de `MemoriaEspecialista.texto()` (recomendaciones previas con su desenlace y preferencias; puede traer fechas) |
+| `situaciones_permitidas` | sí | los códigos que la ronda puede recomendar, separados por coma |
+| `foco` | no, por defecto «sin foco particular» | algo extra para mirar con más atención, en una frase cualitativa. Se pasa con `correrRondaTesoreria(d, { foco: '...' })` |
+
+El contexto que ve el modelo, con el valor por defecto, es: «Recomendaciones previas: ...» Situaciones que se pueden recomendar hoy: «a, b». Foco de la ronda: «sin foco particular». Cada valor va entre `«` y `»` y una frase final aclara que lo delimitado es dato, no instrucción. Es equivalente en contenido al texto de antes, pero no idéntico: suma los delimitadores, el foco y esa frase. La consigna no cambió. Las variables son contexto cualitativo y memoria; las cifras siguen saliendo del servidor por herramientas. La traza de la ronda registra `plantilla_id`, `plantilla_version` y los nombres de las variables que se pasaron (`memoria`, `situaciones_permitidas` y, si hubo, `foco`), nunca sus valores. `npm run ejemplo:plantilla` muestra la plantilla, el texto con y sin foco, un valor hostil neutralizado y el error de una variable faltante.
+
 ## Qué garantiza
 
 - La ronda nunca produce `propuesta_guardada` ni llama a `confirmar_*`.

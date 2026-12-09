@@ -1,4 +1,4 @@
-import { AlmacenEspecialistasMemoria, MemoriaEspecialista, type AlmacenEspecialistas, type EventoRecomendacion, type ResultadoRonda } from '@agentic-erp/core';
+import { AlmacenEspecialistasMemoria, definirPlantillaRonda, MemoriaEspecialista, type AlmacenEspecialistas, type EventoRecomendacion, type ResultadoRonda } from '@agentic-erp/core';
 import { esObjeto, type ContextoSesion } from '@agentic-erp/mcp-contract';
 import { diasEntre } from './fechas.js';
 import type { Despliegue } from './despliegue.js';
@@ -18,6 +18,27 @@ export const DIAS_HASTA_VENCIDA = 2;
 
 export const CONSIGNA_RONDA_TESORERIA =
   'Revisá las situaciones de tesorería que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.';
+
+/** Valor de `foco` cuando la ronda no pide ninguno. */
+export const FOCO_POR_DEFECTO_TESORERIA = 'sin foco particular';
+
+/**
+ * Plantilla de la ronda de tesorería (ADR-005, decisión 15): el mismo prompt siempre, con tres variables. Son contexto cualitativo y memoria:
+ * ninguna lleva cifras de negocio, que el modelo obtiene del servidor por herramientas. `memoria` es `MemoriaEspecialista.texto()` (puede traer
+ * fechas); `situaciones_permitidas` son códigos; `foco` es opcional y deja pasarle algo extra a la ronda sin cambiar el prompt.
+ * Si se cambia el texto o las variables, sube `version`.
+ */
+export const PLANTILLA_RONDA_TESORERIA = definirPlantillaRonda({
+  id: 'ronda_tesoreria',
+  version: 1,
+  consigna: CONSIGNA_RONDA_TESORERIA,
+  contexto: '{{memoria}} Situaciones que se pueden recomendar hoy: {{situaciones_permitidas}}. Foco de la ronda: {{foco}}.',
+  variables: [
+    { nombre: 'memoria', descripcion: 'Resumen de la memoria del especialista (recomendaciones previas con su desenlace y preferencias).', maxLargo: 2_000 },
+    { nombre: 'situaciones_permitidas', descripcion: 'Códigos de las situaciones que la ronda puede recomendar, separados por coma.', maxLargo: 1_000 },
+    { nombre: 'foco', descripcion: 'Qué mirar con más atención en esta ronda, en una frase cualitativa y sin cifras.', obligatoria: false, porDefecto: FOCO_POR_DEFECTO_TESORERIA, maxLargo: 200 },
+  ],
+});
 
 /**
  * Mantiene la memoria de los especialistas del despliegue: se entera de lo que pasa con cada recomendación por el gancho `alRecomendacion` del
@@ -88,6 +109,8 @@ export interface OpcionesRondaEspecialista {
   rol?: string;
   topeUsd?: number;
   topePasos?: number;
+  /** Algo extra que mirar en esta ronda, en una frase cualitativa (variable `foco` de la plantilla). Sin esto, `FOCO_POR_DEFECTO_TESORERIA`. */
+  foco?: string;
 }
 
 /**
@@ -145,8 +168,8 @@ export async function correrRondaTesoreria(d: Despliegue, o: OpcionesRondaEspeci
 
   const sesion = d.orquestador.crearSesion(contexto);
   const ronda = await sesion.correrRonda(ESPECIALISTA_TESORERIA, {
-    consigna: CONSIGNA_RONDA_TESORERIA,
-    contexto: `${memoria.texto()} Situaciones que se pueden recomendar hoy: ${permitidas.join(', ')}.`,
+    plantilla: PLANTILLA_RONDA_TESORERIA,
+    variables: { memoria: memoria.texto(), situaciones_permitidas: permitidas.join(', '), ...(o.foco !== undefined ? { foco: o.foco } : {}) },
     topeUsd: o.topeUsd ?? 0.25,
     topePasos: o.topePasos ?? 5,
     situacionesPermitidas: permitidas,

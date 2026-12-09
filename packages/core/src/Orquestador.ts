@@ -14,7 +14,7 @@ import type { Permisos } from './permisos.js';
 import { ProposalStore, type Fuente } from './ProposalStore.js';
 import { RegistroRecomendacionesMemoria, VIGENCIA_RECOMENDACION_MS, type DestinoRecomendacion, type EventoRecomendacion, type RecomendacionRegistrada, type RegistroRecomendaciones } from './recomendaciones.js';
 import type { PlanRouter, Router } from './Router.js';
-import { CODIGO_RONDA_DOMINIO_DESCONOCIDO, CODIGO_RONDA_FALLIDA, CODIGO_SIN_NOVEDADES, INICIADA_POR_SERVIDOR, marcaDe, validarOpcionesRonda, type OpcionesCorrida, type OpcionesRonda, type ResultadoRonda } from './ronda.js';
+import { CODIGO_RONDA_DOMINIO_DESCONOCIDO, CODIGO_RONDA_FALLIDA, CODIGO_SIN_NOVEDADES, INICIADA_POR_SERVIDOR, marcaDe, resolverOpcionesRonda, type OpcionesCorrida, type OpcionesRonda, type RondaResuelta, type ResultadoRonda } from './ronda.js';
 import { MedicionIntencion, Trace, camposDeUso, duracionMs, relojMsPorDefecto, type RelojMs } from './trace.js';
 import { clonar, esObjeto, nuevoIntentId, nuevoSessionId, nuevoTraceId, type Obj } from './util.js';
 
@@ -462,14 +462,17 @@ export class Sesion {
    *   código `SIN_NOVEDADES`) y `error` (incluidos los topes `RONDA_TOPE_GASTO` y `RONDA_TOPE_PASOS`, sin resultado parcial).
    * - Corre con el rol de esta `Sesion`: el despliegue elige qué rol (y por lo tanto qué tools) puede usar una ronda.
    *
-   * Lanza si las opciones son inválidas (consigna vacía, topes que no son números positivos).
+   * Acepta consigna y contexto crudos, o una `PlantillaRonda` con los valores de sus variables (excluyentes). Con plantilla, la traza lleva
+   * `plantilla_id`, `plantilla_version` y los nombres de las variables provistas, nunca sus valores.
+   *
+   * Lanza si las opciones son inválidas (consigna vacía, topes que no son números positivos, las dos formas a la vez, una variable que falta).
    */
   async correrRonda(dominio: string, opciones: OpcionesRonda): Promise<ResultadoRonda> {
-    validarOpcionesRonda(opciones);
-    return this.enCola(() => this.ejecutarRonda(dominio, opciones));
+    const resuelta = resolverOpcionesRonda(opciones);
+    return this.enCola(() => this.ejecutarRonda(dominio, opciones, resuelta));
   }
 
-  private async ejecutarRonda(dominio: string, o: OpcionesRonda): Promise<ResultadoRonda> {
+  private async ejecutarRonda(dominio: string, o: OpcionesRonda, r: RondaResuelta): Promise<ResultadoRonda> {
     const { agentes, contextoDelNegocio } = this.orq.opciones;
     const intentId = nuevoIntentId();
     const traceId = nuevoTraceId();
@@ -477,8 +480,8 @@ export class Sesion {
     const medicion = new MedicionIntencion(this.ahoraMs());
     const ctx: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), medicion, marca, ronda: { topeUsd: o.topeUsd, topePasos: o.topePasos, ...(o.situacionesPermitidas ? { situacionesPermitidas: o.situacionesPermitidas } : {}) } };
     const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, { ...datos, ...marca });
-    t('intencion_inicio', { texto: o.consigna, rol: this.contexto.rol, modo: 'ronda' });
-    t('ronda_inicio', { dominio, tope_usd: o.topeUsd, tope_pasos: o.topePasos });
+    t('intencion_inicio', { texto: r.consignaTraza, rol: this.contexto.rol, modo: 'ronda' });
+    t('ronda_inicio', { dominio, tope_usd: o.topeUsd, tope_pasos: o.topePasos, ...r.camposPlantilla });
 
     const agente = agentes.get(dominio);
     const errorPropio = (codigo: string, mensaje: string): SalidaAgente => ({ sobre: this.compositor.sobreError(this.ctxOrquestador(intentId, traceId, agente?.nombre ?? 'orquestador'), codigo, mensaje, undefined, false), esError: true, codigoError: codigo, componente: 'ErrorNotice', acciones: [] });
@@ -487,7 +490,7 @@ export class Sesion {
       salida = errorPropio(CODIGO_RONDA_DOMINIO_DESCONOCIDO, 'Esa área no existe.');
     } else {
       const extra = contextoDelNegocio?.(this.contexto);
-      const entrada = `Consigna de la ronda: ${o.consigna}${o.contexto ? `\n\n[Contexto de la ronda: ${o.contexto}]` : ''}`;
+      const entrada = `Consigna de la ronda: ${r.consigna}${r.contexto ? `\n\n[Contexto de la ronda: ${r.contexto}]` : ''}`;
       try {
         salida = await this.runner.ejecutar(agente, ctx, this.contexto, this.store, this.compositor, entrada, extra);
       } catch (e) {
