@@ -73,7 +73,7 @@ test.describe('especialista de tesoreria', () => {
     await abrir(page);
     await panel(page).getByRole('radio', { name: 'lectura' }).check();
     await panel(page).getByRole('button', { name: 'Aceptar' }).click();
-    await expect(page.getByText('No tenés permiso para esa operación')).toBeVisible();
+    await expect(panel(page).getByText('No tenés permiso para esa operación')).toBeVisible();
     await expect(tarjeta(page)).toHaveCount(0);
     await expect(panel(page).locator('[data-componente="Recommendation"]')).toBeVisible();
   });
