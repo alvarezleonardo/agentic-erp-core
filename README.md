@@ -123,7 +123,7 @@ apps/web/        reference web surface (Next.js): GenUI renderer, demo server, a
 examples/erp-sintetico/  deterministic ERP (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and price lists, daily operations) + router rules
   src/agentes/<area>/    one agent per folder: agente.ts and playbook.md (the prompt)
 examples/langgraph/      a LangGraph.js graph as the agent, with confirmation through the Confirmador
-evals/           73 golden phrases, runner and report
+evals/           73 golden phrases, 13 specialist round cases, runner and report
 tests/           end-to-end security tests
 docs/adr/        design decisions
 docs/agentes/    catalog of agents by area, with example phrases tested by the evals
@@ -137,7 +137,7 @@ Requires Node 22 or higher.
 npm install
 npm run check        # typecheck + tests + evals
 npm run demo         # cash withdrawal with a supervisor credential, offline
-npm run eval         # 73 phrases with ScriptedProvider, no network or keys
+npm run eval         # 73 phrases and 13 specialist round cases with ScriptedProvider, no network or keys
 npm run ejemplo:servidor   # the synthetic ERP as an MCP server over stdio
 npm run ejemplo:indicadores  # queries inflation over MCP with the fixed value, no network
 npm run web:dev      # the web demo at http://localhost:3000
@@ -342,6 +342,8 @@ What does not leave: tool arguments, the person's text (unless you pass `incluir
 - `apps/web`: 210 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
 - `npm run e2e`: browser tests of the web demo with Playwright (walkthroughs, credential and token handling, keyboard and narrow screens, CSP violations). They build and start the app, are not part of `npm run check`, and need Chromium once: `npx playwright install chromium` from `apps/web`.
 - Golden evals: 73 phrases with the router plan, tools used and expected component; they run offline and are part of `npm run check`.
+- Specialist round cases: 13 cases (separate from the 73 phrases) that run the treasury specialist with a scripted model; same command, same offline run.
+- `tests/seguridad.test.ts` also covers the specialist flow end to end (round, accept, confirm): the token, the confirmation credential, the reason and the recommendation's destination never reach the model.
 
 ## Eval results
 
@@ -361,6 +363,12 @@ How to read it (each column counts phrases out of 73; the report also gives corr
 Each column is measured separately and does not change the overall pass criterion, which also requires tools, valid envelopes and step-up. With a real model the router origin is reported but does not fail the phrase.
 
 Runs against real models are added with `npm run eval:real` (see the thresholds above); the provider respects the spend cap `LLM_LIMITE_USD`. Latency per phrase is only reported with a real model: offline it measures the machine, not a model.
+
+### Specialist round cases
+
+Besides the 73 phrases, `npm run eval` runs 13 round cases from `evals/rondas.json`; they are counted and reported on their own (their own section in `evals/reportes/ultimo.md` and `ultimo.json`, and their own line in the summary). Each case sets the specialist's initial memory, the day of the round, the fixed value of the indicator, the adjustments to the ERP data when a situation is not triggered by the seed, the model's script and the expected outcome. They cover the four treasury situations, inflation as extra evidence, a round with no news, rounds silenced by a recent rejection (and one whose rejection is old, so the situation comes back), a round where the server finds nothing, a blocked `preparar_*` attempt, a digit in the advice corrected on retry, and a foreign `source_id` as extra evidence.
+
+Each case checks: the outcome (recommendation, no news, or no round because the server's pre-check or the memory silenced it, with zero model calls); that every evidence value resolves to a read of that round, compared against what the servers returned; that `consejo` and `motivo` have no digits; that the registered destination is a `preparar_*` or a read, never `confirmar_*`; that the round's trace has no `propuesta_guardada`, no calls to `preparar_*` or `confirmar_*`, and every event is marked `iniciada_por: servidor`; that spend and steps are within the caps; and that every envelope is valid. With the script it also checks that no token reaches the model and that no script step is left unused. Offline requires 100 %. With a real model (`--proveedor=openai`) the cases run too, without requiring the exact trajectory (only the type of outcome and the guarantees), and the cases that depend on a script that misbehaves on purpose are skipped; they are reported without a threshold, and there are no published results against a real model. To run only these: `npm run eval -- --filtro=ron`.
 
 ## Pending
 

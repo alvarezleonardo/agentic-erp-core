@@ -1,6 +1,6 @@
-import { llamada, ScriptedProvider, ultimoResultadoDeLectura, type PasoGuion } from '@agentic-erp/llm';
+import { llamada, ScriptedProvider, ultimoResultado, ultimoResultadoDeLectura, type PasoGuion } from '@agentic-erp/llm';
 import { describe, expect, it } from 'vitest';
-import { PIN_SUPERVISOR_DE_PRUEBA, contextoDe, crearDespliegue, HOY } from '../examples/erp-sintetico/src/index.js';
+import { PIN_SUPERVISOR_DE_PRUEBA, contextoDe, correrRondaTesoreria, crearDespliegue, generarDatos, HOY, TOOL_RECOMENDACIONES_TESORERIA } from '../examples/erp-sintetico/src/index.js';
 
 type Obj = Record<string, unknown>;
 
@@ -136,6 +136,71 @@ describe('seguridad: una ronda autónoma no abre un camino nuevo', () => {
       expect(traza).not.toContain(PIN_SUPERVISOR_DE_PRUEBA);
       // Del lado del ERP solo figura lo de la persona: ni una transferencia ni una segunda confirmación.
       expect(d.erp.auditoria.map((a) => a.tool).filter((t) => t !== 'preparar_movimiento_caja')).toEqual(['confirmar_movimiento_caja']);
+    } finally {
+      await d.cerrar();
+    }
+  });
+});
+
+describe('seguridad: el flujo completo de un especialista (ronda, aceptar, confirmar)', () => {
+  it('ni el token, ni la credencial de confirmación, ni el motivo, ni el destino de la recomendación llegan al modelo; y la traza no guarda en claro el token ni la credencial, ni la ronda los args del destino ni el motivo', async () => {
+    // Una cuenta de pagos sin saldo dispara pagos_sin_cobertura, cuyo destino es un preparar_* con el importe que calcula el servidor.
+    const datos = generarDatos();
+    datos.cuentasBancarias = datos.cuentasBancarias.map((c) => (c.id === 'cta_01' ? { ...c, saldo_inicial: c.saldo_inicial - 6_000_000 } : c));
+    const llm = new ScriptedProvider([
+      llamada(TOOL_RECOMENDACIONES_TESORERIA, {}),
+      (req) => {
+        const l = ultimoResultado(req, TOOL_RECOMENDACIONES_TESORERIA);
+        const rec = (l['recomendaciones'] as Obj[]).find((r) => r['situacion'] === 'pagos_sin_cobertura')!;
+        return llamada('render_ui', { component: 'Recommendation', proposal_id: l['source_id'], data: { recomendacion_id: rec['recomendacion_id'], consejo: 'Conviene reforzar la cuenta de pagos con una transferencia entre cuentas propias.', motivo: 'Lo que vence esta semana supera lo disponible.' } });
+      },
+    ]);
+    const d = await crearDespliegue({ llm, llmRouter: null, erp: { datos } });
+    try {
+      // 1. Ronda sin nadie delante: queda una recomendación pendiente con su destino guardado en el servidor.
+      const r = await correrRondaTesoreria(d, { hoy: HOY });
+      expect(r.estado).toBe('resultado');
+      const tarjetaRec = r.ronda!.sobres[0]!;
+      const idRec = String((tarjetaRec['data'] as Obj)['recomendacion_id']);
+      const destino = (await d.orquestador.recomendaciones.obtener('demo', idRec))!.destino!;
+      expect(destino.tool).toBe('preparar_transferencia_interna');
+      expect(Object.keys(destino.args).sort()).toEqual(['cuenta_destino_id', 'cuenta_origen_id', 'importe']);
+
+      // 2. Una persona acepta: el servidor prepara la transferencia con SU rol y devuelve la tarjeta de confirmación.
+      const persona = d.orquestador.crearSesion(contextoDe('operador'));
+      const aceptada = await persona.manejar({ v: '1.1', type: 'ui.action', message_id: 'm_ace', intent_id: r.ronda!.intentId, action_id: 'aceptar', recomendacion_id: idRec });
+      const tarjeta = aceptada.find((x) => x['component'] === 'ConfirmationCard')!;
+      expect(tarjeta).toBeDefined();
+      const data = tarjeta['data'] as Obj;
+      const token = String(data['confirmation_token']);
+      expect(token.length).toBeGreaterThan(16);
+
+      // 3. Confirma con la credencial del supervisor y un motivo (la superficie lo manda aunque esta operación no lo exija).
+      const motivo = 'Cubrir los vencimientos de proveedores de la semana';
+      const conf = await persona.manejar({ v: '1.1', type: 'ui.action', message_id: 'm_conf', intent_id: tarjeta['intent_id'], action_id: 'confirmar', proposal_id: data['proposal_id'], confirmation: { confirmation_token: token, step_up: { usuario: 'supervisor1', pin: PIN_SUPERVISOR_DE_PRUEBA, motivo } } });
+      expect(JSON.stringify(conf)).toContain('registrada');
+      expect(d.erp.auditoria.map((a) => a.tool)).toEqual(['preparar_transferencia_interna', 'confirmar_transferencia_interna']);
+
+      // El modelo solo participó en la ronda: lo que recibió no tiene nada de esto.
+      expect(llm.llamadas).toHaveLength(2);
+      const visto = llm.entradasSerializadas();
+      for (const secreto of [token, PIN_SUPERVISOR_DE_PRUEBA, motivo, 'confirmation_token', 'idempotency_key']) expect(visto, String(secreto)).not.toContain(secreto);
+      // El destino (tool y args) no está en nada de lo que se conversó con el modelo. El texto fijo del agente (system) nombra sus tools, por eso se mira lo que viaja en los mensajes.
+      const conversado = JSON.stringify(llm.llamadas.map((l) => l.messages));
+      for (const dato of [destino.tool, ...Object.keys(destino.args).map((k) => `"${k}":`)]) expect(conversado, String(dato)).not.toContain(String(dato));
+      for (const l of llm.llamadas) expect(l.tools.map((t) => t.name).some((n) => n.startsWith('preparar_') || n.startsWith('confirmar_'))).toBe(false);
+
+      // La traza no guarda el token ni la credencial de confirmación, en ningún evento.
+      const traza = JSON.stringify(d.trace.eventos);
+      expect(traza).not.toContain(token);
+      expect(traza).not.toContain(PIN_SUPERVISOR_DE_PRUEBA);
+      expect(traza).not.toContain('confirmation_token');
+      // Los eventos de la ronda no llevan los args del destino ni el motivo; del destino solo figura el nombre de la tool que registró el servidor.
+      const delaRonda = JSON.stringify(d.trace.eventos.filter((e) => e.trace_id === r.ronda!.traceId));
+      for (const clave of Object.keys(destino.args)) expect(delaRonda, clave).not.toContain(`"${clave}"`);
+      expect(delaRonda).not.toContain(motivo);
+      // La transferencia interna pide la credencial del supervisor pero no un motivo: el que manda la superficie no se usa ni se guarda en la traza.
+      expect(traza).not.toContain(motivo);
     } finally {
       await d.cerrar();
     }

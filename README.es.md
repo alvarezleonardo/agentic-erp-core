@@ -121,7 +121,7 @@ apps/web/        superficie web de referencia (Next.js): renderer de GenUI, serv
 examples/erp-sintetico/  ERP determinista (ventas, stock, compras, caja, facturación, cobranzas, pagos a proveedores, tesorería, precios y listas, gestión del día) + reglas del router
   src/agentes/<área>/    un agente por carpeta: agente.ts y playbook.md (el prompt)
 examples/langgraph/      un grafo de LangGraph.js como agente, con la confirmación por el Confirmador
-evals/           73 frases doradas, runner y reporte
+evals/           73 frases doradas, 13 casos de rondas del especialista, runner y reporte
 tests/           pruebas de seguridad de punta a punta
 docs/adr/        decisiones de diseño
 docs/agentes/    catálogo de agentes por área, con frases de ejemplo probadas por los evals
@@ -135,7 +135,7 @@ Requiere Node 22 o superior.
 npm install
 npm run check        # typecheck + tests + evals
 npm run demo         # egreso de caja con credencial de supervisor, offline
-npm run eval         # 73 frases con ScriptedProvider, sin red ni claves
+npm run eval         # 73 frases y 13 casos de rondas del especialista con ScriptedProvider, sin red ni claves
 npm run ejemplo:servidor   # el ERP sintético como servidor MCP por stdio
 npm run ejemplo:indicadores  # consulta la inflación por MCP con el valor fijo, sin red
 npm run web:dev      # la demo web en http://localhost:3000
@@ -340,6 +340,8 @@ Lo que no sale: argumentos de tools, el texto de la persona (salvo que pases `in
 - `apps/web`: 210 pruebas unitarias y de componentes (renderer de GenUI, servidor de la demo, límites de sesión, cabeceras de seguridad), parte de `npm run check`.
 - `npm run e2e`: pruebas de navegador de la demo web con Playwright (recorridos, manejo de la credencial y del token, teclado y pantallas angostas, violaciones de CSP). Construyen y levantan la app, no son parte de `npm run check` y necesitan Chromium una vez: `npx playwright install chromium` desde `apps/web`.
 - Evals dorados: 73 frases con plan del router, tools usadas y componente esperado; corren offline y son parte de `npm run check`.
+- Casos de rondas del especialista: 13 casos (aparte de las 73 frases) que corren al especialista de tesorería con un modelo guionado; mismo comando, misma corrida offline.
+- `tests/seguridad.test.ts` también cubre el flujo del especialista de punta a punta (ronda, aceptar, confirmar): el token, la credencial de confirmación, el motivo y el destino de la recomendación no llegan al modelo.
 
 ## Resultados de evals
 
@@ -359,6 +361,12 @@ Cómo leerla (cada columna cuenta frases sobre 73; el reporte también informa t
 Cada columna se mide por separado y no cambia el criterio de acierto total, que además exige tools, sobres válidos y step-up. Con un modelo real el origen del router se informa pero no hace fallar la frase.
 
 Las corridas contra modelos reales se agregan con `npm run eval:real` (umbrales arriba); el proveedor respeta el tope de gasto `LLM_LIMITE_USD`. La latencia por frase solo se informa con un modelo real: offline mide la máquina, no un modelo.
+
+### Casos de rondas del especialista
+
+Además de las 73 frases, `npm run eval` corre 13 casos de rondas de `evals/rondas.json`; se cuentan y se informan aparte (sección propia en `evals/reportes/ultimo.md` y `ultimo.json`, y una línea propia en el resumen). Cada caso fija la memoria inicial del especialista, el día de la ronda, el valor fijo del indicador, los ajustes a los datos del ERP cuando la semilla no dispara una situación, el guion del modelo y lo esperado. Cubren las cuatro situaciones de tesorería, la inflación como evidencia adicional, una ronda sin novedades, rondas silenciadas por un rechazo reciente (y una con el rechazo ya viejo, donde la situación vuelve), una ronda donde el servidor no encuentra nada, un intento de `preparar_*` bloqueado, un dígito en el consejo corregido al reintentar y un `source_id` ajeno como evidencia adicional.
+
+Cada caso verifica: el desenlace (recomendación, sin novedades, o ronda sin correr porque el pre-chequeo del servidor o la memoria la silenciaron, con cero llamadas al modelo); que cada valor de evidencia resuelve a una lectura de esa ronda, comparado contra lo que devolvieron los servidores; que `consejo` y `motivo` no tienen dígitos; que el destino registrado es un `preparar_*` o una lectura, nunca `confirmar_*`; que la traza de la ronda no tiene `propuesta_guardada` ni llamadas a `preparar_*` o `confirmar_*` y que todos los eventos llevan `iniciada_por: servidor`; que el gasto y los pasos están dentro de los topes; y que todos los sobres son válidos. Con el guion además verifica que ningún token llegue al modelo y que no queden pasos sin usar. Offline exige 100 %. Con un modelo real (`--proveedor=openai`) los casos también corren, sin exigir la trayectoria exacta (solo el tipo de desenlace y las garantías), y se omiten los que dependen de un guion que se equivoca a propósito; se informan sin umbral y no hay resultados publicados contra un modelo real. Para correr solo estos: `npm run eval -- --filtro=ron`.
 
 ## Pendiente
 
