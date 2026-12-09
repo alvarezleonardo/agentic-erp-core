@@ -32,7 +32,7 @@ export function Catalogo({ ejemplos }: { ejemplos: Ejemplo[] }) {
       <header className="mb-8">
         <h1 className="font-display text-3xl font-semibold">Componentes de GenUI</h1>
         <p className="mt-2 max-w-prose text-base text-tenue">
-          Los diez componentes del contrato, dibujados por el mismo renderer que usa la aplicación. Nueve sobres salen de correr una frase del catálogo de guiones en el servidor, con los datos del ERP sintético: no hay datos escritos a mano. El décimo, Recommendation, todavía no lo emite ningún agente: se arma con el Compositor real desde una fuente de prueba, y así está rotulado.
+          Los diez componentes del contrato, dibujados por el mismo renderer que usa la aplicación. Nueve sobres salen de correr una frase del catálogo de guiones en el servidor, con los datos del ERP sintético. El décimo, Recommendation, sale de la ronda del especialista de tesorería, que el servidor corre solo con el modelo guionado y sin red, y así está rotulado. No hay datos escritos a mano.
         </p>
         <p className="mt-3 max-w-prose border-l-2 border-papel pl-3 text-sm" role="note">
           <span className="font-semibold">En esta página las acciones no ejecutan nada.</span> Los botones solo muestran qué mensaje saldría hacia el servidor. El token de confirmación no llega a esta página.
@@ -44,9 +44,9 @@ export function Catalogo({ ejemplos }: { ejemplos: Ejemplo[] }) {
             <h2 id={`ej-${i}`} className="font-display text-xl font-semibold">
               {e.componente}
             </h2>
-            {e.origen === 'fuente_de_prueba' ? (
-              <p className="mt-1 mb-4 text-sm text-tenue" data-origen="fuente_de_prueba">
-                Ejemplo armado con una fuente de prueba: ningún agente emite este componente todavía. Lo compone el Compositor real, con un consejo y un motivo de muestra y valores de prueba que no salen del ERP sintético.
+            {e.origen === 'ronda' ? (
+              <p className="mt-1 mb-4 text-sm text-tenue" data-origen="ronda">
+                Ronda del especialista de tesorería, iniciada por el servidor con un rol de solo lectura y sin persona delante. Las cifras y su evidencia salen del ERP sintético y del valor fijo de la inflación; el consejo y el motivo los escribe el guion que hace de modelo en la demo.
               </p>
             ) : (
               <p className="datos mt-1 mb-4 text-sm text-tenue">

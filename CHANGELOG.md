@@ -6,7 +6,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Agregado
 
-- Especialista de tesorería de punta a punta en el núcleo y en `examples/erp-sintetico` (ADR-005, primera mitad del paso 6; la web todavía no lo muestra).
+- `apps/web`: el especialista de tesorería en la demo (ADR-005, paso 6, parte de la web).
+  - Al crear la sesión, después del parte del día, el servidor corre la ronda de `correrRondaTesoreria` con el modelo guionado (determinista, sin red): rol de solo lectura, topes y memoria de la sesión. No cuenta como mensaje de la persona y todos sus eventos de traza llevan `iniciada_por: "servidor"`. Con modelo real, solo en local y con `AGENTIC_WEB_MODO_REAL=1`, se lanza aparte; en Vercel nunca.
+  - La recomendación se ve en la mesa, arriba del parte, con el componente `Recommendation` (consejo, motivo, evidencia con origen y fecha, inflación incluida). "Aceptar" y "Descartar" mandan solo el `recomendacion_id` con el rol elegido en la tarjeta; el servidor verifica el permiso de ese rol. Se quitó de `Recommendation` el texto provisorio "Aceptar todavía no ejecuta nada".
+  - "Revisar de nuevo" (`POST /api/sesion/[id]/especialista/ronda`): tras descartar, la situación no se repite y la pantalla dice que la silenció un rechazo reciente. "Lo que recuerda el especialista" (`GET /api/sesion/[id]/especialista`) muestra la foto de la memoria y `DELETE /api/sesion/[id]/especialista/memoria` la borra. Es la decisión 6 del ADR ("la persona puede verla y borrarla").
+  - Memoria y registro de recomendaciones por sesión de demo, en memoria del proceso: un visitante no ve ni borra lo de otro. Las llamadas al modelo de la ronda se cuentan aparte (`llamadasRonda`); las garantías auditan también sus peticiones y herramientas.
+  - `/componentes`: el ejemplo de `Recommendation` ahora sale de una ronda real del especialista, ya no de una fuente de prueba.
+  - Pruebas de servidor, de componentes y e2e del especialista.
+- Especialista de tesorería de punta a punta en el núcleo y en `examples/erp-sintetico` (ADR-005, primera mitad del paso 6).
   - Núcleo: aceptar una `Recommendation` se resuelve por `recomendacion_id` en el servidor, con el permiso del rol de quien acepta y preparando la operación como un comando de esa persona; el destino (`preparar_*` o lectura, nunca `confirmar_*`) vive en un registro por tenant del `Orquestador` con vigencia propia (`RegistroRecomendaciones`, 24 horas por defecto). Ganchos `alRecomendacion` (emitida, aceptada, descartada), `situacionesPermitidas` en `correrRonda` y evidencia de otras lecturas de la misma corrida (`data.fuentes_adicionales`). Al modelo ya no le llegan la `tool` ni los `args` del destino.
   - Contrato: `RecomendacionServidor.accion` lleva `tool` y `args`; `Recommendation` suma `fuentes_adicionales` (opcional, hasta 4 ids).
   - Ejemplo: tool `sugerir_recomendaciones_tesoreria` con cuatro situaciones, `correrRondaTesoreria` (pre-chequeo por cálculo, filtro de la memoria, ronda de solo lectura) y `npm run ejemplo:especialista`, con su página en `docs/ejemplos/especialista.md`.

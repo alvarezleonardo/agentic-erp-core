@@ -1,6 +1,6 @@
 # Especialista de tesorería
 
-Ejemplo de punta a punta de [ADR-005](../adr/ADR-005-especialistas.md): un especialista que asesora con evidencia, recuerda qué hizo la persona con sus consejos y no ejecuta nada. Código: [`examples/erp-sintetico/src/especialista-tesoreria.ts`](../../examples/erp-sintetico/src/especialista-tesoreria.ts) (el ejemplo) y [`especialista.ts`](../../examples/erp-sintetico/src/especialista.ts) (`correrRondaTesoreria` y `ServicioEspecialistas`). Se corre con `npm run ejemplo:especialista`, con el modelo guionado y sin red; una prueba (`examples/erp-sintetico/tests/especialista.test.ts`) verifica la salida. **La web todavía no lo muestra.**
+Ejemplo de punta a punta de [ADR-005](../adr/ADR-005-especialistas.md): un especialista que asesora con evidencia, recuerda qué hizo la persona con sus consejos y no ejecuta nada. Código: [`examples/erp-sintetico/src/especialista-tesoreria.ts`](../../examples/erp-sintetico/src/especialista-tesoreria.ts) (el ejemplo) y [`especialista.ts`](../../examples/erp-sintetico/src/especialista.ts) (`correrRondaTesoreria` y `ServicioEspecialistas`). Se corre con `npm run ejemplo:especialista`, con el modelo guionado y sin red; una prueba (`examples/erp-sintetico/tests/especialista.test.ts`) verifica la salida. **La demo web ya lo muestra** (`npm run web:dev`), con el modelo guionado: ver [la sección de la web](#en-la-demo-web).
 
 ## Flujo
 
@@ -54,7 +54,18 @@ El reloj del ERP se fija por día, pero la fecha de los datos (`HOY`) es una con
 - El destino (tool y args) no llega al modelo ni a la pantalla.
 - La memoria guarda identificadores, no texto libre ni montos.
 
-Pruebas: `packages/core/tests/recomendaciones.test.ts`, `examples/erp-sintetico/tests/especialista.test.ts` y, para el flujo completo (ronda, aceptar, confirmar), `tests/seguridad.test.ts`.
+## En la demo web
+
+`apps/web` corre la ronda al crear la sesión (después del parte del día, en la misma respuesta de `POST /api/sesion`) con el modelo guionado de la demo (`apps/web/lib/servidor/guionEspecialista.ts`: lee las situaciones, consulta la inflación del valor fijo y muestra la primera situación permitida; el texto del consejo está escrito de antemano). Con un modelo real, solo en local y con `AGENTIC_WEB_MODO_REAL=1`, la ronda se lanza aparte y la pantalla consulta hasta que termina; en Vercel nunca hay modelo real.
+
+- **Dónde se ve.** En la mesa, arriba del parte del día, en una sección "Especialista de tesorería" que dice que trabajó solo, con un rol de solo lectura, y que no ejecutó nada. Adentro, la `Recommendation` de siempre.
+- **Aceptar / Descartar.** Mandan solo el `recomendacion_id` por el `/mensaje` de siempre, con el rol que se elige en la tarjeta. Sin permiso, el servidor avisa y la tarjeta sigue; con permiso, aparece el comprobante de siempre (un `preparar_*`) o la lectura (con la semilla, la conciliación de depósitos, porque ninguna situación ofrece una escritura).
+- **Revisar de nuevo.** `POST /api/sesion/[id]/especialista/ronda`. Tras descartar una situación, la ronda siguiente no la repite y la pantalla dice que la silenció un rechazo reciente.
+- **Lo que recuerda.** `GET /api/sesion/[id]/especialista` devuelve la foto exportada de la memoria (situación, fecha, desenlace y preferencias) y `DELETE /api/sesion/[id]/especialista/memoria` la borra, junto con las recomendaciones pendientes.
+- **Aislamiento.** Cada sesión de demo tiene su propio despliegue: su ERP, su memoria de especialistas y su registro de recomendaciones, en memoria del proceso. Un visitante solo llega a lo suyo por el id de su sesión.
+- **Cuenta de llamadas.** Las llamadas al modelo de la ronda se cuentan aparte de las de los turnos de la persona (`llamadasRonda`); las garantías de la sesión auditan las peticiones y las herramientas pedidas de las dos.
+
+Pruebas: `packages/core/tests/recomendaciones.test.ts`, `examples/erp-sintetico/tests/especialista.test.ts`, para el flujo completo (ronda, aceptar, confirmar) `tests/seguridad.test.ts`, y en la web `apps/web/tests/especialista.test.ts`, `apps/web/tests/especialistaUi.test.tsx` y `apps/web/e2e/especialista.spec.ts`.
 
 ## Evals de rondas
 

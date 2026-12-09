@@ -1,5 +1,6 @@
 import { contextoDe, PIN_SUPERVISOR_DE_PRUEBA } from '@ejemplo/erp-sintetico';
 import { catalogo, RECORRIDOS, ROLES_DEMO } from '@/lib/servidor/catalogo';
+import { correrRondaDeLaSesion, lanzarRondaEnSegundoPlano, vistaEspecialista } from '@/lib/servidor/especialista';
 import { errorInterno, errorJson, json } from '@/lib/servidor/http';
 import { ipDe, limitePorIp } from '@/lib/servidor/limiteIp';
 import { estadoModoReal } from '@/lib/servidor/modoReal';
@@ -23,6 +24,15 @@ export async function POST(req: Request): Promise<Response> {
     const sw = await reg.crear();
     // La revision automatica del dia corre antes de que la persona escriba nada y no cuenta como mensaje suyo.
     const parte = await sw.ejecutar(() => revisionAutomatica(sw));
+    // Despues del parte, el especialista de tesoreria corre su ronda (rol de solo lectura, topes, memoria de la sesion). Con el modelo guionado
+    // tarda milisegundos y va en la misma respuesta; con un modelo real (solo local) se lanza aparte para no demorar la primera pantalla.
+    let especialista;
+    if (sw.proveedor.esReal) {
+      lanzarRondaEnSegundoPlano(sw);
+      especialista = await vistaEspecialista(sw);
+    } else {
+      especialista = await sw.ejecutar(() => correrRondaDeLaSesion(sw));
+    }
     const cuerpo: RespuestaCrearSesion = {
       sesionId: sw.id,
       roles: [...ROLES_DEMO],
@@ -36,6 +46,7 @@ export async function POST(req: Request): Promise<Response> {
       vencimientoMs: reg.vencimientoMs,
       limiteDeMensajes: MAX_MENSAJES_POR_SESION,
       parte,
+      especialista,
     };
     return json(cuerpo, 201);
   } catch (e) {
