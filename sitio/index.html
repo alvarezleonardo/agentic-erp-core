@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentic-erp-core: agentes de IA sobre tu ERP, y la decisión es de una persona</title>
+<meta name="description" content="Núcleo open source en TypeScript para poner especialistas de IA sobre un ERP sin que el modelo toque el dinero ni confirme nada. El modelo propone, la persona decide.">
+<meta name="theme-color" content="#e7ecf1">
+<link rel="canonical" href="https://alvarezleonardo.github.io/agentic-erp-core/">
+<link rel="alternate" hreflang="es" href="https://alvarezleonardo.github.io/agentic-erp-core/">
+<link rel="alternate" hreflang="en" href="https://alvarezleonardo.github.io/agentic-erp-core/en/">
+<link rel="alternate" hreflang="x-default" href="https://alvarezleonardo.github.io/agentic-erp-core/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="agentic-erp-core">
+<meta property="og:title" content="agentic-erp-core: el modelo propone, la persona decide">
+<meta property="og:description" content="Especialistas de IA sobre un ERP que trabajan solos en rondas de solo lectura, recuerdan lo que aceptaste y lo que rechazaste, y asesoran con evidencia que pone el servidor.">
+<meta property="og:url" content="https://alvarezleonardo.github.io/agentic-erp-core/">
+<meta property="og:image" content="https://alvarezleonardo.github.io/agentic-erp-core/img/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="agentic-erp-core: el modelo propone, la persona decide">
+<meta property="og:locale" content="es_AR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="agentic-erp-core: el modelo propone, la persona decide">
+<meta name="twitter:description" content="Núcleo open source para poner agentes de IA sobre un ERP sin sacarle la decisión a la persona.">
+<meta name="twitter:image" content="https://alvarezleonardo.github.io/agentic-erp-core/img/social.png">
+<link rel="icon" href="img/icono.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add("js")</script>
+<link rel="stylesheet" href="estilo.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="salto" href="#contenido">Ir al contenido</a>
+
+<div class="caja">
+  <div class="barra">
+    <a class="marca" href="#contenido">agentic-erp-core</a>
+    <nav aria-label="Principal">
+      <a href="#equipo">Especialistas</a>
+      <a href="#principios">Principios</a>
+      <a href="#pruebas">Pruebas</a>
+      <a href="#probalo">Probalo</a>
+      <a href="https://github.com/alvarezleonardo/agentic-erp-core">GitHub</a>
+      <a class="idioma" href="en/" hreflang="en" lang="en" title="Read this page in English">EN</a>
+    </nav>
+  </div>
+</div>
+
+<main id="contenido">
+  <div class="caja">
+    <div class="hero">
+      <div>
+        <p class="etiqueta">Primera hora de la mañana</p>
+        <h1>Antes de que abras el sistema, el especialista de tesorería ya revisó la caja.</h1>
+        <p class="bajada">Encontró que la cuenta de pagos no alcanza para lo que vence esta semana. Te lo sugiere con las cifras a la vista, dice de dónde sale cada una y <strong>no ejecuta nada</strong>. Si aceptás, el servidor prepara la transferencia entre tus cuentas por lo que falta, y solo cuando confirmás se escribe en el ERP.</p>
+        <div class="acciones">
+          <a class="btn" href="https://github.com/alvarezleonardo/agentic-erp-core">Abrir el repo y dejar una estrella</a>
+          <a class="btn suave" href="#demo">Ver la demo</a>
+        </div>
+        <p class="etiqueta" style="margin-top:1.5rem">Open source, licencia MIT, TypeScript, versión 0.3.0</p>
+      </div>
+
+      <div class="escena">
+        <span class="rotulo">Paso 1: lo propone el especialista. Ejemplo de la demo web, datos sintéticos</span>
+        <article class="tarjeta" data-tarjeta aria-labelledby="t1">
+          <header>
+            <h2 id="t1">Banco Nación CC 1234 no cubre lo vencido y lo de la semana</h2>
+            <span class="prio">Prioridad alta</span>
+          </header>
+          <p class="datos meta">Especialista de tesorería. situación: pagos_sin_cobertura</p>
+          <div class="consejo">
+            <p>Conviene reforzar la cuenta de pagos antes de los próximos vencimientos.</p>
+            <p class="por">El saldo, descontados los débitos pendientes, no cubre lo que vence en los próximos días.</p>
+            <span class="quien m">texto del modelo, sin cifras</span>
+          </div>
+          <ul class="evidencia">
+            <li><span class="et">Saldo de la cuenta de pagos, neto de débitos pendientes</span><span class="vr">7.456,31 USD</span><span class="fu">ERP sintético, posición de tesorería</span></li>
+            <li><span class="et">Vencido y por vencer en los próximos 7 días</span><span class="vr">8.770,50 USD</span><span class="fu">ERP sintético, posición de tesorería</span></li>
+            <li><span class="et">Faltante</span><span class="vr">1.314,19 USD</span><span class="fu">ERP sintético, posición de tesorería</span></li>
+            <li><span class="et">Inflación mensual (octubre de 2026)</span><span class="vr">2,2%</span><span class="fu">Banco Central de la República Argentina, API de Estadísticas Monetarias v4.0. Valor fijo de la demo, uso como demostración.</span></li>
+          </ul>
+          <span class="quien s quien-ev">cifras puestas por el servidor</span>
+          <p class="nota">Se ofrece: preparar la transferencia entre mis cuentas. El especialista no ejecutó nada.</p>
+          <div class="botones solo-js">
+            <button type="button" class="btn persona chico" data-aceptar data-texto="Aceptada. El servidor preparó la transferencia por el faltante que él calculó. Todavía no se escribió nada: falta que la persona confirme.">Aceptar</button>
+            <button type="button" class="btn suave chico" data-descartar data-texto="Anotado como rechazado. En las rondas siguientes esta situación se silencia por un plazo (14 días por defecto) y el especialista sigue con otra.">Descartar</button>
+          </div>
+          <p class="resultado" data-resultado aria-live="polite"></p>
+        </article>
+
+        <div data-paso2>
+          <span class="rotulo p">Paso 2: la persona confirma</span>
+          <article class="tarjeta conf" data-confirmacion aria-labelledby="t1c">
+            <p class="nota solo-estatico">Esto aparece al aceptar. Hasta que la persona confirma, no se escribe nada en el ERP.</p>
+            <header>
+              <h2 id="t1c">Transferencia interna de Banco Galicia CA USD 5678 a Banco Nación CC 1234</h2>
+            </header>
+            <dl class="resumen">
+              <div><dt>Cuenta de origen</dt><dd>Banco Galicia CA USD 5678</dd></div>
+              <div><dt>Cuenta de destino</dt><dd>Banco Nación CC 1234</dd></div>
+              <div class="total"><dt>Total</dt><dd class="datos">1.314,19 USD</dd></div>
+            </dl>
+            <span class="quien s quien-ev">calculado por el servidor</span>
+            <ul class="lineas">
+              <li><span>Débito en Banco Galicia CA USD 5678</span><span class="datos">1.314,19 USD</span></li>
+              <li><span>Crédito en Banco Nación CC 1234</span><span class="datos">1.314,19 USD</span></li>
+            </ul>
+            <p class="nota">Al confirmar queda un débito en la cuenta de origen y un crédito en la de destino, con la misma fecha.</p>
+            <p class="nota">No pide supervisor: el importe está por debajo del umbral. Confirma la persona que aceptó.</p>
+            <div class="botones solo-js">
+              <button type="button" class="btn persona chico" data-confirmar data-texto="Confirmada por la persona. Recién ahora el ERP registra el débito y el crédito.">Confirmar</button>
+            </div>
+            <p class="resultado" data-resultado2 aria-live="polite"></p>
+            <span class="sello" data-sello hidden>Confirmada</span>
+          </article>
+        </div>
+
+        <ul class="leyenda" aria-label="Quién escribe cada parte">
+          <li class="m"><i></i> lo redacta el modelo</li>
+          <li><i></i> lo calcula y rotula el servidor</li>
+          <li class="p"><i></i> lo decide la persona</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <section class="banda" id="equipo">
+    <div class="caja">
+      <p class="etiqueta">Qué cambia</p>
+      <h2>Una consulta responde. Un especialista tiene un puesto.</h2>
+      <p class="lead">Preguntarle algo a un modelo es una consulta: se te olvida al cerrar la ventana. Un especialista es otra cosa, con rol, memoria y límites, y trabaja aunque nadie le escriba.</p>
+      <div class="dos">
+        <div class="panel sin">
+          <h3>Una consulta</h3>
+          <ul>
+            <li>Espera a que alguien pregunte.</li>
+            <li>No recuerda qué hiciste con su respuesta.</li>
+            <li>Puede decir cualquier cifra, y suena igual de seguro.</li>
+            <li>Los permisos son los de quien lo usa, o ninguno.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Un especialista por área</h3>
+          <ul>
+            <li><strong>Rol:</strong> una ronda de solo lectura que dispara el despliegue, con tope de gasto y de pasos. Hoy hay uno: tesorería.</li>
+            <li><strong>Memoria:</strong> guarda qué recomendó y si lo aceptaste o lo rechazaste. Una situación rechazada hace poco no vuelve (7, 14 o 30 días de silencio, 14 por defecto).</li>
+            <li><strong>Evidencia:</strong> cada valor llega con origen y fecha, puestos por el servidor. También datos de afuera del ERP, como la inflación mensual del Banco Central.</li>
+            <li><strong>Límites:</strong> no tiene herramientas de escritura. Si aceptás, el servidor prepara la operación con el rol de quien aceptó, y la confirma la persona.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="escena" style="margin-top:3rem;max-width:34rem">
+        <span class="rotulo">Después de descartar, en la ronda siguiente</span>
+        <article class="tarjeta" aria-labelledby="t2" style="box-shadow:0.4rem 0.4rem 0 var(--tinta)">
+          <header>
+            <h2 id="t2">Especialista de tesorería</h2>
+            <span class="prio">Prioridad alta</span>
+          </header>
+          <p class="datos meta">situación: deposito_con_diferencia. La anterior, descartada, quedó silenciada.</p>
+          <div class="consejo">
+            <p>Conviene revisar con el banco por qué el depósito acreditado no coincide con lo que salió de la caja.</p>
+            <p class="por">La caja y el extracto no cierran para ese día. La inflación se muestra como contexto, no como causa.</p>
+            <span class="quien m">texto del modelo, sin cifras</span>
+          </div>
+          <ul class="evidencia">
+            <li><span class="et">Importe que salió de la caja</span><span class="vr">470,24 USD</span><span class="fu">ERP sintético, conciliación de depósitos</span></li>
+            <li><span class="et">Importe que acreditó el banco</span><span class="vr">350,24 USD</span><span class="fu">ERP sintético, conciliación de depósitos</span></li>
+            <li><span class="et">Diferencia</span><span class="vr">-120,00 USD</span><span class="fu">ERP sintético, conciliación de depósitos</span></li>
+            <li><span class="et">Inflación mensual (octubre de 2026)</span><span class="vr">2,2%</span><span class="fu">Banco Central de la República Argentina, API de Estadísticas Monetarias v4.0. Valor fijo de la demo, uso como demostración.</span></li>
+          </ul>
+          <span class="quien s quien-ev">cifras puestas por el servidor</span>
+        </article>
+        <p style="font-size:.92rem;color:var(--tenue)">Misma tarjeta, otra ronda: el especialista ya sabe que la persona descartó lo de la cuenta de pagos y no insiste. Sigue con la próxima situación, en este orden: depósito con diferencia, depósito sin acreditar y pesos sin uso.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="principios">
+    <div class="caja">
+      <p class="etiqueta">Los principios</p>
+      <h2>Lo que el modelo no puede hacer está en el código, no en el prompt.</h2>
+      <p class="lead">Un ERP guarda dinero, existencias y obligaciones. Un modelo puede equivocarse, inventar una cifra o dejarse engañar por un texto. Por eso cada regla se cumple en el servidor y se verifica con pruebas.</p>
+      <div class="principios">
+        <div class="principio m">
+          <h3>El modelo propone, la persona decide</h3>
+          <p>El modelo solo llama herramientas <code>preparar_*</code>. Escribir en el ERP lo hace <code>confirmar_*</code>, que sale de la pantalla y nunca del modelo.</p>
+        </div>
+        <div class="principio">
+          <h3>Los montos los pone el servidor</h3>
+          <p>El modelo no elige importes. El servidor los calcula y el componente los hidrata desde ahí.</p>
+        </div>
+        <div class="principio p">
+          <h3>Lo secreto no llega al modelo</h3>
+          <p>El token de confirmación y la credencial del supervisor viajan de la pantalla al servidor. Ni el valor ni el nombre del campo pasan por el modelo.</p>
+        </div>
+        <div class="principio m">
+          <h3>Sin números en el texto del modelo</h3>
+          <p>En una recomendación, <code>consejo</code> y <code>motivo</code> no pueden llevar dígitos: el contrato los rechaza. Las cifras salen solo de la evidencia.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="banda" id="armado">
+    <div class="caja">
+      <p class="etiqueta">Cómo está armado</p>
+      <h2>Un orquestador, agentes chicos, un catálogo cerrado.</h2>
+      <p class="lead">No es un enjambre. Un orquestador enruta con reglas más un modelo, cada agente de área ve como mucho 15 herramientas y cada corrida termina en una pantalla validada, una pregunta o un error explicado.</p>
+      <ol class="flujo">
+        <li class="p"><strong>Persona</strong>escribe, acepta o confirma</li>
+        <li><strong>Orquestador</strong>router de reglas y modelo; un solo punto de entrada</li>
+        <li class="m"><strong>Agente de área</strong>ventas, stock, compras, caja, tesorería y más</li>
+        <li class="s"><strong>Servidor MCP del ERP</strong>fuente de verdad: calcula y guarda</li>
+        <li class="s"><strong>Compositor</strong>valida y arma lo que ve la persona</li>
+      </ol>
+      <div class="dos">
+        <div class="panel">
+          <h3>Catálogo cerrado de diez componentes</h3>
+          <p>El modelo no inventa pantallas: elige entre componentes con contrato versionado. Las cifras se hidratan desde el servidor.</p>
+          <ul class="catalogo" aria-label="Componentes">
+            <li>ConfirmationCard</li><li>Recommendation</li><li>DataTable</li><li>DetailCard</li><li>KpiTiles</li><li>TrendChart</li><li>FormCard</li><li>Clarification</li><li>StatusToast</li><li>ErrorNotice</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Trazas de auditoría</h3>
+          <p>Cada intención deja una traza JSONL: router, agente, herramientas, propuestas y confirmación, con los secretos tachados. Las rondas del especialista salen marcadas como iniciadas por el servidor y sin escrituras.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pruebas">
+    <div class="caja">
+      <p class="etiqueta">Qué se prueba</p>
+      <h2>Las garantías se verifican, no se prometen.</h2>
+      <div class="cifras">
+        <div class="cifra"><b>73</b><span>frases en el conjunto de evals, con el plan del router, las herramientas usadas y el componente esperado</span></div>
+        <div class="cifra"><b>13</b><span>casos de rondas del especialista, aparte de las 73 frases</span></div>
+        <div class="cifra"><b>210</b><span>pruebas unitarias y de componentes de la demo web</span></div>
+      </div>
+      <p>Las pruebas de seguridad comprueban que el modelo nunca recibe el token ni la credencial, que los montos salen del servidor y que el modelo no puede confirmar. Todo corre sin red y sin claves, con un modelo guionado. La demo web además tiene pruebas de navegador con Playwright, que no entran en <code>npm run check</code>.</p>
+      <p class="honesto"><strong>Lo que todavía no está medido:</strong> no hay resultados publicados contra modelos reales. El corredor y sus umbrales existen, pero la corrida con un modelo real queda pendiente. Tampoco hay todavía un planificador de rondas ni especialistas para las otras nueve áreas.</p>
+    </div>
+  </section>
+
+  <section class="banda demo" id="demo">
+    <div class="caja">
+      <p class="etiqueta">La demo</p>
+      <h2>De una frase al comprobante confirmado.</h2>
+      <figure class="demo">
+        <img src="demo/web.gif" width="1200" height="760" loading="lazy" alt="Demo web: un retiro de caja que necesita a un supervisor, desde la frase hasta el sello de confirmado y las garantías">
+        <figcaption>Un retiro de caja que necesita a un supervisor: el comprobante muestra el total marcado como calculado por el servidor, el supervisor escribe su credencial y la cinta de auditoría muestra las garantías verificadas en esa sesión. Corre con el ERP sintético y un modelo guionado, sin red ni claves. La demo web también muestra al especialista de tesorería: su recomendación, el Aceptar que lleva a la tarjeta de confirmación de una transferencia y lo que recuerda.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="probalo">
+    <div class="caja">
+      <p class="etiqueta">Probalo</p>
+      <h2>Dos comandos y una pestaña del navegador.</h2>
+      <p class="lead">Hace falta Node 22 o superior. No necesita claves ni red.</p>
+<pre class="cmd"><span class="c"># desde la raíz del repositorio</span>
+npm install
+npm run web:dev</pre>
+      <p>Después abrí <code>http://localhost:3000</code>. Para la terminal, <code>npm run demo</code> corre el retiro de caja completo y <code>npm run ejemplo:especialista</code> imprime las tres rondas del especialista.</p>
+    </div>
+  </section>
+
+  <section class="banda cierre">
+    <div class="caja">
+      <p class="etiqueta">Si te sirvió leerlo</p>
+      <h2>Mirá el código y las decisiones de diseño.</h2>
+      <p class="lead">Cada decisión importante tiene su registro: por qué un orquestador y no un enjambre, cómo se guardan las sesiones, qué hace un especialista y qué no. Están en español, con contexto, alternativas y consecuencias. Si el enfoque te parece útil, una estrella en GitHub ayuda a que otros lo encuentren.</p>
+      <div class="acciones">
+        <a class="btn" href="https://github.com/alvarezleonardo/agentic-erp-core">Abrir el repo y dejar una estrella</a>
+        <a class="btn suave" href="https://github.com/alvarezleonardo/agentic-erp-core/tree/main/docs/adr">Leer los ADR</a>
+        <a class="btn suave" href="https://github.com/alvarezleonardo/agentic-erp-core/blob/main/docs/ejemplos/especialista.md">El especialista, paso a paso</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="caja">
+    <p>Inflación: Banco Central de la República Argentina, API de Estadísticas Monetarias. En esta página y en la demo se usa un valor fijo, como demostración.</p>
+    <p>Todos los datos de los ejemplos son sintéticos. agentic-erp-core es MIT. Autor: <a href="https://github.com/alvarezleonardo">alvarezleonardo</a> en GitHub.</p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="agentic-erp-core: el modelo propone, la persona decide">
+  <rect width="1200" height="630" fill="#e7ecf1"/>
+  <rect x="60" y="60" width="1080" height="510" rx="28" fill="#f8fafb" stroke="#101b2c" stroke-width="4"/>
+  <text x="110" y="140" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="34" font-weight="700" fill="#101b2c">agentic-erp-core</text>
+  <text x="110" y="290" font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" font-size="92" font-weight="800" letter-spacing="-3" fill="#101b2c">El modelo propone.</text>
+  <text x="110" y="395" font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" font-size="92" font-weight="800" letter-spacing="-3" fill="#101b2c">La persona decide.</text>
+  <line x1="110" y1="470" x2="410" y2="470" stroke="#a64b08" stroke-width="10" stroke-dasharray="26 14"/>
+  <line x1="430" y1="470" x2="730" y2="470" stroke="#1f4fb8" stroke-width="10"/>
+  <line x1="750" y1="470" x2="1050" y2="470" stroke="#1b6a47" stroke-width="10"/>
+  <text x="110" y="515" font-family="system-ui, Arial, sans-serif" font-size="26" fill="#4a5668">modelo</text>
+  <text x="430" y="515" font-family="system-ui, Arial, sans-serif" font-size="26" fill="#4a5668">servidor: montos y evidencia</text>
+  <text x="750" y="515" font-family="system-ui, Arial, sans-serif" font-size="26" fill="#4a5668">persona</text>
+</svg>
