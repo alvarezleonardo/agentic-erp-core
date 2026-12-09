@@ -2,14 +2,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OpenAiCompatibleProvider, ProveedorConPresupuesto, ProveedorConReintentos, UsoLlm, type LlmProvider } from '@agentic-erp/llm';
 import { cargarFrases, correrFrase, desglosar, DIR_EVALS, evaluarUmbrales, generarReporte, MedidorUso, parsearOpcionesEval, resumirLatencia, textoCosto, textoIncumplimiento, type ResultadoFrase } from './lib.js';
+import { cargarRondas, correrCasoRonda, desglosarRondas, generarSeccionRondas, resumenRondas, type ResultadoCasoRonda } from './rondas.js';
 
 /**
  * npm run eval                          trayectorias doradas con ScriptedProvider (gratis, determinista, exige 100 %)
- * npm run eval -- --filtro=ven,sto-03   solo esas frases (id o prefijo de área)
+ * npm run eval -- --filtro=ven,sto-03   solo esas frases (id o prefijo de área); `ron` o `ron-05` eligen casos de rondas
  * npm run eval:real                     contra un modelo real (variables LLM_* del entorno; respeta LLM_LIMITE_USD)
  *   --umbral=0.9 --umbral-tools=0.9 --umbral-componente=0.9   fracción mínima (0 a 1) de frases, tools y componente correctos
  *   --costo-max-usd=0.5 --latencia-max-ms=20000               tope de costo medido y de p95 por frase
  *   --trayectoria=estricta|superconjunto                      cómo se comparan las tools (por defecto superconjunto)
+ * Además de las frases corre los casos de rondas del especialista (evals/rondas.json): offline exigen 100 %; con un modelo real se informan
+ * (sin umbral) y los que dependen de un guion que se equivoca a propósito se omiten.
  * Sin umbrales, la corrida real informa pero no falla por aciertos. Con uno incumplido sale con código 1; un flag inválido, con 2.
  */
 async function main(): Promise<void> {
@@ -27,8 +30,12 @@ async function main(): Promise<void> {
   const real = opciones.real;
   let llm: LlmProvider | undefined;
   let medidor: MedidorUso | undefined;
+  let medidorRondas: MedidorUso | undefined;
   if (real) {
-    medidor = new MedidorUso(new ProveedorConPresupuesto(new ProveedorConReintentos(OpenAiCompatibleProvider.desdeEntorno()), new UsoLlm({ archivo: '.uso-llm.json' })));
+    // Dos medidores sobre el mismo proveedor: el uso de las frases y el de las rondas se informan por separado.
+    const base = new ProveedorConPresupuesto(new ProveedorConReintentos(OpenAiCompatibleProvider.desdeEntorno()), new UsoLlm({ archivo: '.uso-llm.json' }));
+    medidor = new MedidorUso(base);
+    medidorRondas = new MedidorUso(base);
     llm = medidor;
   }
 
@@ -49,6 +56,18 @@ async function main(): Promise<void> {
   if (real) console.log(`Latencia por frase: ${latencia ? `mediana ${latencia.medianaMs.toFixed(0)} ms, p95 ${latencia.p95Ms.toFixed(0)} ms, máximo ${latencia.maxMs.toFixed(0)} ms` : 'sin frases'}. Comparación de tools: ${opciones.trayectoria}.`);
 
   const incumplimientos = real ? evaluarUmbrales(opciones, d, uso, latencia ?? null) : [];
+
+  // Casos de rondas del especialista: sección aparte, sin tocar lo de las frases.
+  const rondas = cargarRondas().filter((c) => !filtro || filtro.some((x) => c.id === x || c.id.startsWith(`${x}-`)));
+  const resultadosRondas: ResultadoCasoRonda[] = [];
+  console.log('');
+  for (const c of rondas) {
+    const r = await correrCasoRonda(c, medidorRondas ? { llm: medidorRondas } : {});
+    resultadosRondas.push(r);
+    console.log(`${r.omitido ? 'omite' : r.ok ? 'ok   ' : 'FALLA'} ${r.id.padEnd(8)} ${r.descripcion}${r.ok ? '' : `\n         ${r.fallas.join('\n         ')}`}`);
+  }
+  console.log(`\n${resumenRondas(resultadosRondas)}${medidorRondas ? ` Costo de las rondas ${textoCosto(medidorRondas.resumen())}.` : ''}`);
+  const dr = desglosarRondas(resultadosRondas);
   const dir = join(DIR_EVALS, 'reportes');
   mkdirSync(dir, { recursive: true });
   const proveedor = real ? (llm?.nombre ?? 'openai') : 'scripted';
@@ -62,12 +81,13 @@ async function main(): Promise<void> {
     ...(latencia !== undefined ? { latencia } : {}),
     incumplimientos,
   } as const;
-  writeFileSync(join(dir, 'ultimo.md'), generarReporte(resultados, meta));
+  writeFileSync(join(dir, 'ultimo.md'), generarReporte(resultados, meta) + generarSeccionRondas(resultadosRondas, { proveedor }));
   const detalle = real ? resultados : resultados.map(({ duracionMs: _omitido, ...r }) => r);
-  writeFileSync(join(dir, 'ultimo.json'), `${JSON.stringify({ ...meta, desglose: d, resultados: detalle }, null, 2)}\n`);
+  writeFileSync(join(dir, 'ultimo.json'), `${JSON.stringify({ ...meta, desglose: d, resultados: detalle, rondas: { proveedor, ...(medidorRondas ? { uso: medidorRondas.resumen() } : {}), desglose: dr, resultados: resultadosRondas } }, null, 2)}\n`);
   console.log(`Reporte: evals/reportes/ultimo.md`);
 
   if (!real && aciertos !== resultados.length) process.exitCode = 1;
+  if (!real && dr.aciertos !== dr.total) process.exitCode = 1;
   if (incumplimientos.length) {
     console.error(`\nUMBRALES INCUMPLIDOS (${incumplimientos.length}):`);
     for (const i of incumplimientos) console.error(`  - ${textoIncumplimiento(i)}`);

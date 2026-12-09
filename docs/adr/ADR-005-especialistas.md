@@ -1,6 +1,6 @@
 # ADR-005: Especialistas por área que asesoran con evidencia, sin ejecutar
 
-- Estado: aceptado, implementado en parte. Hecho: memoria y almacén, rondas con marca de origen en el núcleo, servidor de indicadores (valor fijo y consulta real), componente `Recommendation`, y el especialista de tesorería en el núcleo y en `examples/erp-sintetico` con su ejemplo ejecutable, `docs/ejemplos/especialista.md` y los README. Falta: mostrarlo en `apps/web`, el respaldo con el archivo de IPC del INDEC y los casos de eval de rondas (segundo pull request).
+- Estado: aceptado, implementado en parte. Hecho: memoria y almacén, rondas con marca de origen en el núcleo, servidor de indicadores (valor fijo y consulta real), componente `Recommendation`, y el especialista de tesorería en el núcleo y en `examples/erp-sintetico` con su ejemplo ejecutable, `docs/ejemplos/especialista.md` y los README. Hecho también: los casos de eval de rondas y la prueba de seguridad del flujo completo. Falta: mostrarlo en `apps/web` y el respaldo con el archivo de IPC del INDEC.
 - Relacionada con: ADR-001, ADR-002, ADR-003
 
 ## Contexto
@@ -85,9 +85,9 @@ Un pull request por paso, en este orden:
 3. Núcleo: rondas (entrada en `Sesion`, marca de origen, tope por ronda) (hecho).
 4. Indicadores: servidor MCP con valor fijo y consulta real opcional (hecho; falta el respaldo del INDEC).
 5. Contrato y pantalla: componente `Recommendation` (hecho en el contrato y el núcleo).
-6. Ejemplo: especialista de tesorería de punta a punta, evals nuevos y actualización de los README. Hecho la primera mitad: núcleo (aceptar por id, evidencia de varias lecturas, ganchos), ejemplo y README. Falta la web y los evals de rondas.
+6. Ejemplo: especialista de tesorería de punta a punta, evals nuevos y actualización de los README. Hecho: núcleo (aceptar por id, evidencia de varias lecturas, ganchos), ejemplo, README y los evals de rondas (`evals/rondas.json`). Falta la web.
 
 ## Cómo se va a verificar
 
-- Pruebas de seguridad nuevas: una ronda nunca produce `propuesta_guardada` ni llama a `preparar_*` o `confirmar_*`; `consejo` y `motivo` no tienen dígitos; cada evidencia resuelve a una fuente de la ronda; la memoria no contiene texto libre ni montos; el gasto de la ronda respeta su tope.
-- Un tipo de caso de eval nuevo, con memoria inicial, fecha de referencia y valor fijo del indicador.
+- Pruebas de seguridad nuevas: una ronda nunca produce `propuesta_guardada` ni llama a `preparar_*` o `confirmar_*`; `consejo` y `motivo` no tienen dígitos; cada evidencia resuelve a una fuente de la ronda; la memoria no contiene texto libre ni montos; el gasto de la ronda respeta su tope. **Hecho:** `tests/rondas.test.ts`, `packages/core/tests/recomendaciones.test.ts`, `examples/erp-sintetico/tests/especialista.test.ts` y, para el flujo completo (ronda, aceptar, confirmar con credencial y motivo), `tests/seguridad.test.ts`: ni el token, ni la credencial de confirmación, ni el motivo, ni el destino llegan al modelo.
+- Un tipo de caso de eval nuevo, con memoria inicial, fecha de referencia y valor fijo del indicador. **Hecho:** `evals/rondas.json` y `evals/rondas.ts`, 13 casos que corren en `npm run eval` y `npm run check`, con sección propia en el reporte (las 73 frases no cambian). Con un modelo real los casos corren sin exigir la trayectoria exacta; todavía no se corrieron contra un modelo real y no hay resultados.
