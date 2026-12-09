@@ -95,6 +95,8 @@ Cada punto se verificó contra el código del repositorio; el archivo de pruebas
 
 **Integridad de la propuesta (ERP de ejemplo).** El ERP sintético guarda un `hashPayload` del efecto al preparar y lo recalcula al confirmar; si no coincide, rechaza con `PROPUESTA_ALTERADA`. Además solo permite confirmar a quien preparó la propuesta. Estas dos son decisiones del servidor de ejemplo, no del núcleo.
 
+**Una ronda autónoma no abre un camino nuevo.** El núcleo puede correr un agente sin persona (`Sesion.correrRonda`; ningún despliegue lo dispara todavía). Esa corrida es de solo lectura por construcción: al modelo no se le entrega ningún `preparar_*` y, si igual lo llama, queda bloqueado con `tool_bloqueada` (`ronda_solo_lectura`), así que nunca hay `propuesta_guardada` ni nada para confirmar. No puede mostrar una `ConfirmationCard`. Todos sus eventos de traza llevan `iniciada_por: "servidor"`, no escribe en la memoria de la sesión ni toca las propuestas abiertas de la persona, va en la misma cola que los turnos de la persona y tiene tope de gasto y de pasos. Lo que produce es un aviso: la acción que sugiera solo existe cuando una persona la pide y recorre el camino de arriba. Detalle en el [README](../README.es.md#rondas-autónomas) y en [`docs/ejemplos/ronda.md`](ejemplos/ronda.md); pruebas en [`tests/rondas.test.ts`](../tests/rondas.test.ts) y [`tests/seguridad.test.ts`](../tests/seguridad.test.ts).
+
 **Todo termina en una directiva final y queda auditado.** Cada corrida acaba en `render_ui`, `clarify` o `report_error`; cada paso deja una traza JSONL con secretos redactados ([`docs/ejemplos/auditoria.md`](ejemplos/auditoria.md)).
 
 ## Ejemplo mínimo

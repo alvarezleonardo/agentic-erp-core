@@ -1,0 +1,85 @@
+import type { Sobre } from './Compositor.js';
+
+/** Valor de `iniciada_por` en cada evento de traza de una corrida que arranca el servidor sin que nadie escriba (las de la persona no llevan el campo). */
+export const INICIADA_POR_SERVIDOR = 'servidor';
+
+/** Código con el que un agente avisa, en una ronda, que no hay nada que valga la pena mostrar. Solo vale dentro de una ronda. */
+export const CODIGO_SIN_NOVEDADES = 'SIN_NOVEDADES';
+/** La ronda alcanzó su tope de gasto en USD (se verifica antes de cada llamada al modelo). */
+export const CODIGO_RONDA_TOPE_GASTO = 'RONDA_TOPE_GASTO';
+/** La ronda alcanzó su tope de pasos (llamadas al modelo). */
+export const CODIGO_RONDA_TOPE_PASOS = 'RONDA_TOPE_PASOS';
+/** El dominio pedido no tiene agente. */
+export const CODIGO_RONDA_DOMINIO_DESCONOCIDO = 'RONDA_DOMINIO_DESCONOCIDO';
+/** La ronda falló por una excepción inesperada del orquestador. */
+export const CODIGO_RONDA_FALLIDA = 'RONDA_FALLIDA';
+
+export const MAX_CONSIGNA_RONDA = 2_000;
+export const MAX_CONTEXTO_RONDA = 8_000;
+
+/**
+ * Componentes que una ronda no puede mostrar aunque el agente los declare: los que piden una decisión o una entrada de la
+ * persona (confirmar, aclarar, formulario) y los de avisos de error o de estado, que no son un resultado.
+ */
+export const COMPONENTES_SIN_RONDA: ReadonlySet<string> = new Set(['ConfirmationCard', 'Clarification', 'FormCard', 'ErrorNotice', 'StatusToast']);
+
+/** Qué cuerpo de ronda pide el despliegue. Ningún texto de acá lo escribe una persona: lo escribe el código que dispara la ronda. */
+export interface OpcionesRonda {
+  /** Qué tiene que mirar el agente en esta ronda. Texto del despliegue, no de una persona. */
+  consigna: string;
+  /**
+   * Contexto adicional ya saneado por quien llama (por ejemplo el resumen de la memoria del especialista). El núcleo no lo
+   * interpreta ni lo sanea: entra tal cual al mensaje que ve el modelo y no se escribe en la traza.
+   */
+  contexto?: string;
+  /**
+   * Tope de gasto de la ronda en USD (mayor que cero). Se verifica antes de cada llamada al modelo; el costo se conoce después de la
+   * llamada, así que una sola llamada puede pasarse del tope. Si el proveedor no informa costo, este tope no puede actuar y queda el de pasos.
+   */
+  topeUsd: number;
+  /** Tope de llamadas al modelo de la ronda (entero, al menos 1). */
+  topePasos: number;
+}
+
+/** Cómo terminó una ronda: hay algo para mostrar, no hubo novedades, o falló. */
+export type EstadoRonda = 'resultado' | 'sin_novedades' | 'error';
+
+export interface ResultadoRonda {
+  estado: EstadoRonda;
+  dominio: string;
+  intentId: string;
+  traceId: string;
+  /** `resultado`: el componente final. `error`: un único aviso de error, sin resultado parcial. `sin_novedades`: vacío. */
+  sobres: Sobre[];
+  /** Código del error (`error`); en `sin_novedades` es `SIN_NOVEDADES`. */
+  codigo?: string;
+  /** Gasto acumulado de la ronda en USD, o `null` si el proveedor no informó costo. */
+  gastoUsd: number | null;
+  /** Llamadas al modelo que hizo la ronda. */
+  pasos: number;
+}
+
+/** Opciones por corrida de `Sesion.manejar` y `Sesion.comando`. */
+export interface OpcionesCorrida {
+  /** Marca de origen: todos los eventos de traza de esta corrida llevan `iniciada_por` con este valor. Por ejemplo `INICIADA_POR_SERVIDOR`. */
+  iniciadaPor?: string;
+}
+
+const MARCA_VALIDA = /^[a-z][a-z0-9_]{0,31}$/;
+
+/** La marca de una corrida como campo de traza, o `undefined` si no hay. Una marca con forma rara es un error de programación. */
+export function marcaDe(o: OpcionesCorrida | undefined): Readonly<Record<string, unknown>> | undefined {
+  if (o?.iniciadaPor === undefined) return undefined;
+  if (typeof o.iniciadaPor !== 'string' || !MARCA_VALIDA.test(o.iniciadaPor)) throw new RangeError('iniciadaPor tiene que ser un identificador corto en minúsculas');
+  return { iniciada_por: o.iniciadaPor };
+}
+
+/** Valida las opciones de una ronda. Lanza si están mal: es un error de quien dispara la ronda, no algo que se le muestre a nadie. */
+export function validarOpcionesRonda(o: OpcionesRonda): void {
+  if (typeof o?.consigna !== 'string' || !o.consigna.trim()) throw new TypeError('La ronda necesita una consigna (texto no vacío)');
+  if (o.consigna.length > MAX_CONSIGNA_RONDA) throw new RangeError(`La consigna de la ronda no puede pasar de ${MAX_CONSIGNA_RONDA} caracteres`);
+  if (o.contexto !== undefined && typeof o.contexto !== 'string') throw new TypeError('El contexto de la ronda tiene que ser un texto');
+  if (o.contexto !== undefined && o.contexto.length > MAX_CONTEXTO_RONDA) throw new RangeError(`El contexto de la ronda no puede pasar de ${MAX_CONTEXTO_RONDA} caracteres`);
+  if (typeof o.topeUsd !== 'number' || !Number.isFinite(o.topeUsd) || o.topeUsd <= 0) throw new RangeError('topeUsd tiene que ser un número finito mayor que cero');
+  if (!Number.isInteger(o.topePasos) || o.topePasos < 1) throw new RangeError('topePasos tiene que ser un entero de al menos 1');
+}

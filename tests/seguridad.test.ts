@@ -97,6 +97,51 @@ describe('seguridad: el modelo nunca ve el token ni la credencial de confirmaci�
   });
 });
 
+describe('seguridad: una ronda autónoma no abre un camino nuevo', () => {
+  it('con una propuesta abierta de la persona, ni el token, ni la credencial de confirmación ni el motivo llegan al modelo de la ronda, ni a su traza; y la ronda no puede preparar ni confirmar', async () => {
+    const llm = new ScriptedProvider([
+      llamada('preparar_movimiento_caja', { tipo: 'egreso', concepto: 'Equipos nuevos', importe: '2500' }),
+      final(),
+      // ronda: intenta escribir y confirmar, lee y termina sin novedades
+      llamada('preparar_transferencia_interna', { cuenta_origen_id: 'cta_01', cuenta_destino_id: 'cta_02', importe: '2000' }),
+      llamada('confirmar_movimiento_caja', { proposal_id: 'prop_1', confirmation_token: 'adivinado', idempotency_key: 'idk_x' }),
+      llamada('posicion_tesoreria', {}),
+      llamada('report_error', { codigo: 'SIN_NOVEDADES', mensaje: 'No hay nada para avisar.' }),
+    ]);
+    const d = await crearDespliegue({ llm, llmRouter: null });
+    try {
+      const s = d.orquestador.crearSesion(contextoDe('operador'));
+      const sobres = await s.texto('sacá 2500 de la caja por unos equipos nuevos');
+      const tarjeta = sobres.find((x) => x['component'] === 'ConfirmationCard')!;
+      const data = tarjeta['data'] as Obj;
+      const token = String(data['confirmation_token']);
+      const motivo = 'Reposición urgente del salón';
+
+      const r = await s.correrRonda('tesoreria', { consigna: 'Revisá la posición de tesorería.', topeUsd: 1, topePasos: 6 });
+      expect(r.estado).toBe('sin_novedades');
+      const delaRonda = d.trace.eventos.filter((e) => e.trace_id === r.traceId);
+      expect(delaRonda.filter((e) => e.evento === 'tool_bloqueada').map((e) => e['tool'])).toEqual(['preparar_transferencia_interna', 'confirmar_movimiento_caja']);
+      expect(delaRonda.some((e) => e.evento === 'propuesta_guardada' || e.evento === 'confirmacion_enviada')).toBe(false);
+
+      const conf = await s.manejar({ v: '1.1', type: 'ui.action', message_id: 'm1', intent_id: tarjeta['intent_id'], action_id: 'confirmar', proposal_id: data['proposal_id'], confirmation: { confirmation_token: token, step_up: { usuario: 'supervisor1', pin: PIN_SUPERVISOR_DE_PRUEBA, motivo } } });
+      expect(JSON.stringify(conf)).toContain('registrado');
+
+      const visto = llm.entradasSerializadas();
+      expect(visto).not.toContain(token);
+      expect(visto).not.toContain('confirmation_token":"cft');
+      expect(visto).not.toContain(PIN_SUPERVISOR_DE_PRUEBA);
+      expect(visto).not.toContain(motivo);
+      const traza = JSON.stringify(d.trace.eventos);
+      expect(traza).not.toContain(token);
+      expect(traza).not.toContain(PIN_SUPERVISOR_DE_PRUEBA);
+      // Del lado del ERP solo figura lo de la persona: ni una transferencia ni una segunda confirmación.
+      expect(d.erp.auditoria.map((a) => a.tool).filter((t) => t !== 'preparar_movimiento_caja')).toEqual(['confirmar_movimiento_caja']);
+    } finally {
+      await d.cerrar();
+    }
+  });
+});
+
 describe('seguridad: los montos los pone el servidor', () => {
   it('lo que el modelo escribe en data y speech no cambia el importe que ve la persona', async () => {
     const mentiroso = final({ data: { total: { monto: '1.00', moneda: 'USD' }, titulo: 'Egreso de 1' }, speech: 'Son 1 dólar.' });

@@ -19,7 +19,7 @@ Usá el reporte privado de GitHub: en el repositorio, pestaña **Security**, bot
 - Contrato MCP (`packages/mcp-contract`) y su verificación de conformidad, incluido el kit de servidor (token, idempotencia, credencial).
 - GenUI (`contracts/genui`): componentes y validación de lo que llega a la pantalla.
 
-Casos típicos: que el modelo logre confirmar una escritura, que filtre un token de confirmación o una credencial, que consiga fijar un monto, o que un `comando` del modo directo salte los permisos.
+Casos típicos: que una ronda autónoma (`Sesion.correrRonda`) logre preparar o confirmar una escritura, dejar una propuesta abierta o escribir en la memoria de la sesión; que una corrida del servidor salga sin la marca `iniciada_por` o que la de la persona salga con ella; que el modelo logre confirmar una escritura, que filtre un token de confirmación o una credencial, que consiga fijar un monto, o que un `comando` del modo directo salte los permisos.
 
 ## Qué queda fuera de alcance
 
