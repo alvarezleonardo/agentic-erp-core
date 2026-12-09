@@ -14,5 +14,6 @@ export * from './Compositor.js';
 export * from './AgentRunner.js';
 export * from './Confirmador.js';
 export * from './comando.js';
+export * from './ronda.js';
 export * from './Orquestador.js';
 export * from './otel.js';

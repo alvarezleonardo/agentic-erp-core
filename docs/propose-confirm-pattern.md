@@ -97,6 +97,8 @@ Each point was checked against the repository code; the end-to-end security test
 
 **Proposal integrity (example ERP).** The synthetic ERP stores a `hashPayload` of the effect when preparing and recomputes it on confirmation; if it does not match, it rejects with `PROPUESTA_ALTERADA`. It also lets only the person who prepared the proposal confirm it. These two are decisions of the example server, not of the core.
 
+**An autonomous round opens no new path.** The core can run an agent with no person (`Sesion.correrRonda`; no deployment triggers it yet). That run is read-only by construction: the model is not given any `preparar_*` tool and, if it calls one anyway, it is blocked with `tool_bloqueada` (`ronda_solo_lectura`), so there is never a `propuesta_guardada` or anything to confirm. It cannot show a `ConfirmationCard`. Every one of its trace events carries `iniciada_por: "servidor"`, it does not write to the session memory or touch the person's open proposals, it goes through the same queue as the person's turns, and it has a spend cap and a step cap. What it produces is a notice: the action it suggests only exists when a person asks for it and goes through the path above. Details in the [README](../README.md#autonomous-rounds) and in [`docs/ejemplos/ronda.md`](ejemplos/ronda.md) (in Spanish); tests in [`tests/rondas.test.ts`](../tests/rondas.test.ts) and [`tests/seguridad.test.ts`](../tests/seguridad.test.ts).
+
 **Everything ends in a final directive and is audited.** Every run ends in `render_ui`, `clarify` or `report_error`; every step leaves a JSONL trace with secrets redacted ([`docs/ejemplos/auditoria.md`](ejemplos/auditoria.md), in Spanish).
 
 ## Minimal example

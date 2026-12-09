@@ -24,6 +24,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
   - La corrida automática queda en la traza con `iniciada_por: "servidor"` en cada evento, no cuenta como mensaje de la persona y no altera las garantías. Si cambia `examples/erp-sintetico`: `AccionRecomendada` y `accionesRecomendadasDelDia()`, sin tocar la salida de `alertas_del_dia`.
   - En pantallas angostas, la conversación suma el conteo real y "Ver el parte del día", y la pestaña Mesa avisa que llegó.
 
+- Rondas autónomas en el núcleo (ADR-005, paso 3): `Sesion.correrRonda(dominio, { consigna, contexto?, topeUsd, topePasos })` corre un agente sin pasar por el router y sin persona. Devuelve un `ResultadoRonda` con `estado` (`resultado`, `sin_novedades` o `error`), `sobres`, `codigo`, `gastoUsd` (`null` si el proveedor no informa costo) y `pasos`. No hay planificador: ningún despliegue dispara rondas todavía.
+  - Solo lectura impuesta por el núcleo: el modelo no recibe la declaración de ningún `preparar_*`; si igual lo llama, `tool_bloqueada` con `motivo: "ronda_solo_lectura"`. Nunca hay `propuesta_guardada`. Sin `clarify` ni `ConfirmationCard`, `Clarification`, `FormCard`, `ErrorNotice` o `StatusToast` como resultado. Las corridas normales no cambian.
+  - Marca de origen en el núcleo, por corrida: todos los eventos de la ronda llevan `iniciada_por: "servidor"` (`INICIADA_POR_SERVIDOR`). `Sesion.manejar`, `texto` y `comando` aceptan `{ iniciadaPor }` (`OpcionesCorrida`); `TrazaEnVivo` de `apps/web` deja de guardar ese estado (se quita `iniciadaPor`) y el parte del día usa la opción.
+  - No es un turno de la persona: no escribe en `MemoriaSesion`, no toca `ultimaCorrida`, la intención en curso, las propuestas abiertas ni una aclaración pendiente, y no guarda la foto de la sesión.
+  - Cola por sesión: `manejar`, `texto`, `comando` y `correrRonda` de una `Sesion` corren de a uno, en orden de llegada. `ui.dismissed` no espera: tiene que poder cortar la corrida en curso.
+  - Topes por ronda, verificados antes de cada llamada al modelo: `RONDA_TOPE_GASTO` y `RONDA_TOPE_PASOS`, sin resultado parcial; una sola llamada puede pasarse del tope de gasto porque su costo se conoce después. El presupuesto global del proveedor sigue aplicando. Otros códigos: `SIN_NOVEDADES` (solo dentro de una ronda), `RONDA_DOMINIO_DESCONOCIDO`, `RONDA_FALLIDA`.
+  - `BLOQUE_RONDA` (se antepone al prompt solo en una ronda), `MedicionIntencion.gastoUsd` y los eventos de traza `ronda_inicio`, `ronda_fin` y `ronda_excepcion`.
+  - `npm run ejemplo:ronda` y `docs/ejemplos/ronda.md`; pruebas en `tests/rondas.test.ts`, `tests/seguridad.test.ts` y `examples/erp-sintetico/tests/ronda.test.ts`.
+
 ### Cambiado
 
 - `apps/web`: los resúmenes de la `ConfirmationCard` y del `DetailCard` apilan etiqueta y valor en pantallas angostas (antes un valor largo quedaba cortado a 390 px).

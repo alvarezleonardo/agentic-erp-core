@@ -1,5 +1,5 @@
 import { HOY } from '@ejemplo/erp-sintetico';
-import type { EventoTraza } from '@agentic-erp/core';
+import { INICIADA_POR_SERVIDOR, type EventoTraza } from '@agentic-erp/core';
 import type { SesionWeb } from './sesiones';
 import type { AccionAviso, AvisoParte, ParteDelDia, PrioridadAviso } from './tipos';
 
@@ -11,8 +11,8 @@ const PRIORIDADES: readonly string[] = ['alta', 'media', 'baja'];
 
 /** Rol con el que corre la revision: `alertas_del_dia` es de lectura, abierta a todos los roles, asi que va con el de menos permisos. */
 export const ROL_REVISION = 'lectura';
-/** Valor de `iniciada_por` en cada evento de traza de la corrida que arranca el servidor sin persona (las de la persona no llevan el campo). */
-export const INICIADA_POR_SERVIDOR = 'servidor';
+/** Valor de `iniciada_por` en cada evento de traza de la corrida que arranca el servidor sin persona: la marca la pone el nucleo (`@agentic-erp/core`). */
+export { INICIADA_POR_SERVIDOR };
 export const TEXTO_REVISION = 'Revisión automática del día (sin persona)';
 
 /** `2026-03-31` -> `31/03/2026`. */
@@ -20,7 +20,7 @@ export const fechaLegible = (iso: string): string => iso.split('-').reverse().jo
 
 /**
  * Corre `alertas_del_dia` como una corrida iniciada por el servidor, por el camino normal del orquestador (modo directo `comando`:
- * mismas herramientas y permisos, sin modelo). No cuenta como turno de la persona. Sus eventos de traza llevan `iniciada_por: 'servidor'`
+ * mismas herramientas y permisos, sin modelo). No cuenta como turno de la persona. Sus eventos de traza llevan `iniciada_por: 'servidor'` (la marca viene del nucleo, por corrida)
  * y quedan en la misma traza que se audita; no incluye ningun token ni credencial (no hay propuestas en una lectura).
  * Devuelve `estado: 'error'` si el orquestador no devolvio una tabla; nunca lanza.
  */
@@ -28,9 +28,7 @@ export async function revisionAutomatica(sw: SesionWeb): Promise<ParteDelDia> {
   const eventos: EventoTraza[] = [];
   const retirar = sw.traza.suscribir((e) => eventos.push(e));
   try {
-    const sobres = (await sw.traza.iniciadaPor(INICIADA_POR_SERVIDOR, () =>
-      sw.sesionDe(ROL_REVISION).manejar({ v: '1.1', type: 'user.input', message_id: `m_rev_${Date.now().toString(36)}`, text: TEXTO_REVISION, comando: { tool: 'alertas_del_dia', args: {} } }),
-    )) as Obj[];
+    const sobres = (await sw.sesionDe(ROL_REVISION).manejar({ v: '1.1', type: 'user.input', message_id: `m_rev_${Date.now().toString(36)}`, text: TEXTO_REVISION, comando: { tool: 'alertas_del_dia', args: {} } }, { iniciadaPor: INICIADA_POR_SERVIDOR })) as Obj[];
     for (const e of eventos) sw.trazaEmitida += `${JSON.stringify(e)}\n`;
     const tabla = sobres.find((s) => s['component'] === 'DataTable' && (s['type'] === 'ui.render' || s['type'] === 'ui.update'));
     const datos = tabla && esObj(tabla['data']) ? tabla['data'] : undefined;

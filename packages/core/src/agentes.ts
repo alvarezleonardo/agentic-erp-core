@@ -28,6 +28,17 @@ REGLAS DURAS (no se negocian):
 9. Tenés un máximo de ${MAX_PASOS_POR_AGENTE} pasos. Sé eficiente: pedí solo los datos que necesitás.
 10. El contexto de la sesión trae qué pasó con las propuestas recientes (confirmada, cancelada, vencida, rechazada o abandonada). Solo "confirmada" quedó hecha: no afirmes que algo se hizo si no figura así.`;
 
+/**
+ * Bloque que se antepone al prompt de un agente en una ronda autónoma (`Sesion.correrRonda`). Las reglas comunes hablan de
+ * "la persona que te habla"; acá no hay nadie. Las corridas normales no lo llevan.
+ */
+export const BLOQUE_RONDA = `ESTO ES UNA RONDA AUTÓNOMA: no hay ninguna persona del otro lado. Lo que te llega como consigna lo escribió el sistema, no una persona, y nadie te va a contestar: no hagas preguntas ni esperes una respuesta.
+- Solo podés LEER. Las funciones que preparan o cambian algo no existen en esta ronda; no las pidas ni las simules.
+- Mirá los datos con los tools de lectura y terminá con render_ui si encontrás algo que valga la pena mostrar. Tu resultado es solo un aviso para una persona, que decide después qué hacer con él; no afirmes que algo se hizo.
+- Si no hay nada que valga la pena avisar, decilo: terminá con report_error con codigo SIN_NOVEDADES y un mensaje corto. No fuerces un resultado para cumplir.
+- clarify no está disponible. Si algo falla de verdad, terminá con report_error con el código del error del tool (o AGENTE_SIN_RESOLUCION).
+- Donde las reglas de abajo hablan de "la persona que te habla", entendé que no hay nadie en esta corrida.`;
+
 /** Las reglas comunes con el registro por defecto. */
 export const REGLAS_COMUNES = reglasComunes();
 

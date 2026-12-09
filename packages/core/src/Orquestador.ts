@@ -13,6 +13,7 @@ import { VERSION_ESTADO_SESION, type AlmacenSesiones, type EstadoSesion } from '
 import type { Permisos } from './permisos.js';
 import { ProposalStore, type Fuente } from './ProposalStore.js';
 import type { PlanRouter, Router } from './Router.js';
+import { CODIGO_RONDA_DOMINIO_DESCONOCIDO, CODIGO_RONDA_FALLIDA, CODIGO_SIN_NOVEDADES, INICIADA_POR_SERVIDOR, marcaDe, validarOpcionesRonda, type OpcionesCorrida, type OpcionesRonda, type ResultadoRonda } from './ronda.js';
 import { MedicionIntencion, Trace, camposDeUso, duracionMs, relojMsPorDefecto, type RelojMs } from './trace.js';
 import { clonar, esObjeto, nuevoIntentId, nuevoSessionId, nuevoTraceId, type Obj } from './util.js';
 
@@ -126,6 +127,8 @@ export class Sesion {
   private readonly hidratadores: Readonly<Record<string, Hidratador>>;
   private readonly ahoraMs: RelojMs;
   private pendiente: Pendiente | undefined;
+  /** Cola de la sesión: lo que escribe o corre un agente (`manejar`, `texto`, `comando`, `correrRonda`) se procesa de a uno, en orden de llegada. */
+  private cola: Promise<unknown> = Promise.resolve();
   private intencionActual: { intentId: string; control: AbortController } | undefined;
 
   constructor(
@@ -176,16 +179,34 @@ export class Sesion {
     }
   }
 
-  /** Punto de entrada único: recibe un mensaje de la superficie (validado contra client-message.schema.json) y devuelve los sobres que emite. */
-  async manejar(msg: unknown): Promise<Sobre[]> {
-    try {
-      return await this.despachar(msg);
-    } finally {
-      await this.guardar();
-    }
+  /** Encola `fn` detrás de lo que ya esté corriendo en esta sesión. Un fallo no frena a los que vienen después. */
+  private enCola<T>(fn: () => Promise<T>): Promise<T> {
+    const corrida = this.cola.then(fn);
+    this.cola = corrida.then(
+      () => undefined,
+      () => undefined,
+    );
+    return corrida;
   }
 
-  private async despachar(msg: unknown): Promise<Sobre[]> {
+  /**
+   * Punto de entrada único: recibe un mensaje de la superficie (validado contra client-message.schema.json) y devuelve los sobres que emite.
+   * Los mensajes de una misma sesión se procesan de a uno (ADR-003); la excepción es `ui.dismissed`, que tiene que poder cortar una corrida en curso.
+   * `opciones.iniciadaPor` marca todos los eventos de traza de la corrida que arranque un `user.input` (el modo comando, por ejemplo); en otros mensajes no tiene efecto.
+   */
+  async manejar(msg: unknown, opciones?: OpcionesCorrida): Promise<Sobre[]> {
+    const marca = marcaDe(opciones);
+    const cuerpo = async (): Promise<Sobre[]> => {
+      try {
+        return await this.despachar(msg, marca);
+      } finally {
+        await this.guardar();
+      }
+    };
+    return esObjeto(msg) && msg['type'] === 'ui.dismissed' ? cuerpo() : this.enCola(cuerpo);
+  }
+
+  private async despachar(msg: unknown, marca?: Readonly<Record<string, unknown>>): Promise<Sobre[]> {
     const v = this.orq.validador.validarMensajeCliente(msg);
     if (!v.ok) {
       const ctx = this.ctxOrquestador('int_invalido', 'tr_invalido');
@@ -199,7 +220,7 @@ export class Sesion {
         return [];
       case 'user.input': {
         const comando = comandoDeMensaje(m);
-        return comando ? this.ejecutarComando(comando, typeof m['text'] === 'string' ? m['text'] : `[directo] ${comando.tool}`) : this.ejecutarTexto(String(m['text']));
+        return comando ? this.ejecutarComando(comando, typeof m['text'] === 'string' ? m['text'] : `[directo] ${comando.tool}`, marca) : this.ejecutarTexto(String(m['text']), marca);
       }
       case 'ui.dismissed':
         return this.alDescartar(String(m['intent_id']), m['reason'] === 'user');
@@ -208,16 +229,19 @@ export class Sesion {
     }
   }
 
-  /** Atajo de `user.input`. Guarda la foto al terminar, igual que `manejar`. */
-  async texto(texto: string): Promise<Sobre[]> {
-    try {
-      return await this.ejecutarTexto(texto);
-    } finally {
-      await this.guardar();
-    }
+  /** Atajo de `user.input`. Guarda la foto al terminar, igual que `manejar`, y va en la misma cola. */
+  async texto(texto: string, opciones?: OpcionesCorrida): Promise<Sobre[]> {
+    const marca = marcaDe(opciones);
+    return this.enCola(async () => {
+      try {
+        return await this.ejecutarTexto(texto, marca);
+      } finally {
+        await this.guardar();
+      }
+    });
   }
 
-  private async ejecutarTexto(texto: string): Promise<Sobre[]> {
+  private async ejecutarTexto(texto: string, marca?: Readonly<Record<string, unknown>>): Promise<Sobre[]> {
     // Una intención nueva retira lo anterior: las propuestas abiertas quedan abandonadas.
     if (this.intencionActual) this.anotarCierre(this.store.abandonarIntencion(this.intencionActual.intentId), 'abandonada');
     this.pendiente = undefined;
@@ -226,9 +250,9 @@ export class Sesion {
     const control = new AbortController();
     this.intencionActual = { intentId, control };
     const medicion = new MedicionIntencion(this.ahoraMs());
-    const ctx: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), senal: control.signal, medicion };
+    const ctx: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), senal: control.signal, medicion, ...(marca ? { marca } : {}) };
     const emitidos: Sobre[] = [];
-    const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, datos);
+    const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, { ...datos, ...marca });
 
     t('intencion_inicio', { texto, rol: this.contexto.rol });
     const inicioRouter = this.ahoraMs();
@@ -256,22 +280,25 @@ export class Sesion {
    * siempre (confirmar es el `ui.action` de la persona, que resuelve el Confirmador). Un `preparar_*` no ejecuta nada:
    * guarda la propuesta y muestra su ConfirmationCard como en una corrida normal.
    */
-  async comando(cmd: Comando, descripcion: string): Promise<Sobre[]> {
-    try {
-      return await this.ejecutarComando(cmd, descripcion);
-    } finally {
-      await this.guardar();
-    }
+  async comando(cmd: Comando, descripcion: string, opciones?: OpcionesCorrida): Promise<Sobre[]> {
+    const marca = marcaDe(opciones);
+    return this.enCola(async () => {
+      try {
+        return await this.ejecutarComando(cmd, descripcion, marca);
+      } finally {
+        await this.guardar();
+      }
+    });
   }
 
-  private async ejecutarComando(cmd: Comando, descripcion: string): Promise<Sobre[]> {
+  private async ejecutarComando(cmd: Comando, descripcion: string, marca?: Readonly<Record<string, unknown>>): Promise<Sobre[]> {
     if (this.intencionActual) this.anotarCierre(this.store.abandonarIntencion(this.intencionActual.intentId), 'abandonada');
     this.pendiente = undefined;
     const intentId = nuevoIntentId();
     const traceId = nuevoTraceId();
     const control = new AbortController();
     this.intencionActual = { intentId, control };
-    const ctxFin: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), medicion: new MedicionIntencion(this.ahoraMs()) };
+    const ctxFin: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), medicion: new MedicionIntencion(this.ahoraMs()), ...(marca ? { marca } : {}) };
     // Cualquier salida que no marque otra cosa (incluida una excepción) cuenta como error.
     const desenlace: { resultado: ResultadoIntencion; codigo?: string } = { resultado: 'error', codigo: 'INTERNO' };
     try {
@@ -285,7 +312,7 @@ export class Sesion {
     const { intentId, traceId } = ctxFin;
     const med = ctxFin.medicion;
     const { herramientas, permisos, agentes } = this.orq.opciones;
-    const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, datos);
+    const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, { ...datos, ...ctxFin.marca });
     const dueno = agentes.todos().find((a) => a.tools.includes(cmd.tool));
     this.ultimaCorrida = { intentId, traceId, texto: descripcion, plan: { plan: dueno ? [dueno.dominio] : [], origen: 'comando', entidades: {} }, salidas: [] };
     t('intencion_inicio', { texto: descripcion, rol: this.contexto.rol, modo: 'directo' });
@@ -397,6 +424,72 @@ export class Sesion {
   }
 
   /**
+   * Ronda autónoma (ADR-005): corre el agente de `dominio` sin pasar por el router y sin nadie del otro lado. Cuándo correr una ronda
+   * lo decide el despliegue; el núcleo no trae planificador.
+   *
+   * - Solo lectura, impuesta acá y no por el prompt: el modelo no recibe ningún `preparar_*` y, si igual lo llama, queda bloqueado (`tool_bloqueada`,
+   *   motivo `ronda_solo_lectura`). Una ronda nunca produce `propuesta_guardada`.
+   * - Todos sus eventos de traza llevan `iniciada_por: 'servidor'`, por corrida.
+   * - No es un turno de la persona: no escribe en `memoria`, no toca `ultimaCorrida`, la intención en curso, las propuestas abiertas ni una aclaración
+   *   pendiente, y no guarda la foto de la sesión.
+   * - Va en la misma cola que `manejar`, `texto` y `comando`: no corre a la vez que un turno de la persona de esta sesión.
+   * - Termina siempre en una directiva final. El resultado distingue `resultado` (hay algo para mostrar), `sin_novedades` (el agente cerró con el
+   *   código `SIN_NOVEDADES`) y `error` (incluidos los topes `RONDA_TOPE_GASTO` y `RONDA_TOPE_PASOS`, sin resultado parcial).
+   * - Corre con el rol de esta `Sesion`: el despliegue elige qué rol (y por lo tanto qué tools) puede usar una ronda.
+   *
+   * Lanza si las opciones son inválidas (consigna vacía, topes que no son números positivos).
+   */
+  async correrRonda(dominio: string, opciones: OpcionesRonda): Promise<ResultadoRonda> {
+    validarOpcionesRonda(opciones);
+    return this.enCola(() => this.ejecutarRonda(dominio, opciones));
+  }
+
+  private async ejecutarRonda(dominio: string, o: OpcionesRonda): Promise<ResultadoRonda> {
+    const { agentes, contextoDelNegocio } = this.orq.opciones;
+    const intentId = nuevoIntentId();
+    const traceId = nuevoTraceId();
+    const marca = { iniciada_por: INICIADA_POR_SERVIDOR };
+    const medicion = new MedicionIntencion(this.ahoraMs());
+    const ctx: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), medicion, marca, ronda: { topeUsd: o.topeUsd, topePasos: o.topePasos } };
+    const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, { ...datos, ...marca });
+    t('intencion_inicio', { texto: o.consigna, rol: this.contexto.rol, modo: 'ronda' });
+    t('ronda_inicio', { dominio, tope_usd: o.topeUsd, tope_pasos: o.topePasos });
+
+    const agente = agentes.get(dominio);
+    const errorPropio = (codigo: string, mensaje: string): SalidaAgente => ({ sobre: this.compositor.sobreError(this.ctxOrquestador(intentId, traceId, agente?.nombre ?? 'orquestador'), codigo, mensaje, undefined, false), esError: true, codigoError: codigo, componente: 'ErrorNotice', acciones: [] });
+    let salida: SalidaAgente;
+    if (!agente) {
+      salida = errorPropio(CODIGO_RONDA_DOMINIO_DESCONOCIDO, 'Esa área no existe.');
+    } else {
+      const extra = contextoDelNegocio?.(this.contexto);
+      const entrada = `Consigna de la ronda: ${o.consigna}${o.contexto ? `\n\n[Contexto de la ronda: ${o.contexto}]` : ''}`;
+      try {
+        salida = await this.runner.ejecutar(agente, ctx, this.contexto, this.store, this.compositor, entrada, extra);
+      } catch (e) {
+        t('ronda_excepcion', { mensaje: e instanceof Error ? e.message : String(e) });
+        salida = errorPropio(CODIGO_RONDA_FALLIDA, 'La ronda no se pudo completar.');
+      }
+    }
+
+    const sinNovedades = salida.esError && salida.codigoError === CODIGO_SIN_NOVEDADES;
+    const estado = sinNovedades ? 'sin_novedades' : salida.esError ? 'error' : 'resultado';
+    const codigo = salida.codigoError;
+    const resultado: ResultadoRonda = {
+      estado,
+      dominio,
+      intentId,
+      traceId,
+      sobres: sinNovedades ? [] : [salida.sobre],
+      ...(codigo ? { codigo } : {}),
+      gastoUsd: medicion.gastoUsd,
+      pasos: medicion.llamadasModelo,
+    };
+    t('ronda_fin', { estado, ...(codigo ? { codigo } : {}), gasto_usd: resultado.gastoUsd, pasos: resultado.pasos });
+    this.cerrarIntencion(ctx, estado === 'error' ? 'error' : 'ok', estado === 'error' ? codigo : undefined);
+    return resultado;
+  }
+
+  /**
    * Cierra la corrida (o el tramo, si la intención se retoma tras una aclaración) con sus totales. La medición se marca como cerrada:
    * un segundo cierre del mismo tramo no emite nada.
    */
@@ -404,7 +497,7 @@ export class Sesion {
     const m = ctx.medicion;
     if (!m || m.cerrada) return;
     m.cerrada = true;
-    this.orq.trace.registrar(ctx.traceId, ctx.intentId, 'intencion_fin', { resultado, ...(codigo ? { codigo } : {}), duracion_ms: duracionMs(m.inicioMs, this.ahoraMs()), ...m.campos() });
+    this.orq.trace.registrar(ctx.traceId, ctx.intentId, 'intencion_fin', { resultado, ...(codigo ? { codigo } : {}), duracion_ms: duracionMs(m.inicioMs, this.ahoraMs()), ...m.campos(), ...ctx.marca });
   }
 
   private async alAccionar(m: Obj): Promise<Sobre[]> {
@@ -495,7 +588,7 @@ export class Sesion {
     if (!opcion || p.ctx.intentId !== intentId) return [];
     this.pendiente = undefined;
     p.ctx.medicion = new MedicionIntencion(this.ahoraMs());
-    this.orq.trace.registrar(p.ctx.traceId, p.ctx.intentId, 'aclaracion_resuelta', { opcion: opcionId });
+    this.orq.trace.registrar(p.ctx.traceId, p.ctx.intentId, 'aclaracion_resuelta', { opcion: opcionId, ...p.ctx.marca });
     await this.ejecutarPlan(p.ctx, [p.dominio, ...p.resto], p.texto, `La persona eligió la opción ${opcion.id} (${opcion.etiqueta}). Seguí con el pedido original.`, emitidos);
     return emitidos;
   }

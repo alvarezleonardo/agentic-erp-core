@@ -4,24 +4,11 @@ export type SuscriptorTraza = (evento: EventoTraza) => void;
 
 /**
  * Trace en memoria que avisa a un suscriptor cada evento DESPUES de que `registrar` lo redacto: lo que sale hacia
- * la superficie es exactamente lo que quedo en `eventos`, nunca el dato crudo.
+ * la superficie es exactamente lo que quedo en `eventos`, nunca el dato crudo. La marca de origen (`iniciada_por`) ya no
+ * es de esta clase: la pone el nucleo en cada corrida.
  */
 export class TrazaEnVivo extends Trace {
   private suscriptor: SuscriptorTraza | undefined;
-  private quienInicia: string | undefined;
-
-  /**
-   * Marca con `iniciada_por` cada evento que se registre mientras corre `fn` (p. ej. 'servidor': una corrida que arranco el servidor
-   * sin que nadie escriba). Los eventos de una corrida de la persona no llevan el campo. (`origen` ya lo usa el orquestador para el plan.)
-   */
-  async iniciadaPor<T>(quien: string, fn: () => Promise<T>): Promise<T> {
-    this.quienInicia = quien;
-    try {
-      return await fn();
-    } finally {
-      this.quienInicia = undefined;
-    }
-  }
 
   /** Un solo suscriptor a la vez (un turno por sesion). Devuelve la funcion que lo retira. */
   suscribir(fn: SuscriptorTraza): () => void {
@@ -32,7 +19,7 @@ export class TrazaEnVivo extends Trace {
   }
 
   override registrar(traceId: string, intentId: string, evento: string, datos: Record<string, unknown> = {}): void {
-    super.registrar(traceId, intentId, evento, this.quienInicia ? { ...datos, iniciada_por: this.quienInicia } : datos);
+    super.registrar(traceId, intentId, evento, datos);
     const e = this.eventos[this.eventos.length - 1];
     if (!e || !this.suscriptor) return;
     try {
