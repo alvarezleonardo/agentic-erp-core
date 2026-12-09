@@ -11,7 +11,7 @@ Un núcleo open source para poner agentes de IA sobre un sistema de gestión sin
 [![CI](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
-[![Versión 0.3.0](https://img.shields.io/badge/versi%C3%B3n-0.3.0-informational.svg)](CHANGELOG.md)
+[![Versión 0.4.0](https://img.shields.io/badge/versi%C3%B3n-0.4.0-informational.svg)](CHANGELOG.md)
 
 ![Demo web: el especialista de tesorería recomienda reforzar la cuenta de pagos con su evidencia, la persona acepta, aparece la transferencia con el importe calculado por el servidor, confirma y el comprobante queda sellado](docs/demo/web.gif)
 

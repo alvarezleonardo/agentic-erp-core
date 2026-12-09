@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
 ### Agregado
 
 - `apps/web`: rediseño visual de la demo, sin cambios de comportamiento. Tema claro por defecto (el oscuro llega por `prefers-color-scheme`) con la identidad de la página de presentación: servidor azul, modelo ámbar y persona verde sobre gris azulado y tinta navy. Tipografía del sistema (la monoespaciada queda para identificadores y la traza de auditoría; los importes usan cifras tabulares), tokens de color, radio y elevación ordenados en `globals.css`, conversación en burbujas (quién dijo qué), recorridos como lista, barra superior con chips de estado, recomendación del especialista con zonas de procedencia (consejo del modelo punteado, evidencia del servidor sólida) y tarjeta de confirmación como pieza protagonista con la acción de confirmar en verde. Imágenes sociales (`opengraph-image`, `twitter-image`) a tono. Se quitan las tipografías Bricolage Grotesque y Atkinson Mono (también de `package.json` y del lockfile). Segunda pasada con las reglas de diseño UI: barra superior compacta en pantallas angostas (estado de la demo y enlaces plegados en "Menú"), esqueletos de carga con la forma del contenido, objetivos táctiles de 44 px, componente `Etiqueta` y clases `panel`/`skeleton`, escala `text-micro` y sombra de la cinta como tokens, estado vacío de la conversación y del parte con acción.
