@@ -1,3 +1,4 @@
+import { toolsIndicadores } from '@agentic-erp/indicadores';
 import { describe, expect, it } from 'vitest';
 import { DEPOSITO_CON_DIFERENCIA, DEPOSITO_SIN_ACREDITAR, ErpSintetico, HOY, REGISTRO_AGENTES, TOOLS, contextoDe, crearServidorMcp, generarDatos, saldoDeCuenta, type OpcionesErp } from '../src/index.js';
 
@@ -326,7 +327,8 @@ describe('por el servidor MCP y el agente', () => {
 
   it('el agente de tesorería usa tools que existen, no tiene ninguna confirmar_* y no pasa de 15', () => {
     const agente = REGISTRO_AGENTES.todos().find((a) => a.nombre === 'tesoreria')!;
-    const existentes = new Set(TOOLS.map((t) => t.nombre));
+    // `consultar_indicador` es del servidor de indicadores, no del ERP.
+    const existentes = new Set([...TOOLS.map((t) => t.nombre), ...toolsIndicadores().map((t) => t.nombre)]);
     for (const t of agente.tools) expect(existentes.has(t), t).toBe(true);
     expect(agente.tools.some((t) => t.startsWith('confirmar_'))).toBe(false);
     expect(agente.tools.length).toBeLessThanOrEqual(15);

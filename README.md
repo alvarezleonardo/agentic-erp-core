@@ -72,17 +72,17 @@ The pattern explained end to end, with a diagram and real code: [Propose/confirm
 
 ## Where it fits in the agentic loop
 
-Placed in the loop described by [IBM](https://www.ibm.com/think/topics/agentic-ai) and [Google Cloud](https://cloud.google.com/discover/what-is-agentic-ai), the core covers perception, reasoning, action and orchestration; action goes only as far as proposing, and learning is left out on purpose.
+Placed in the loop described by [IBM](https://www.ibm.com/think/topics/agentic-ai) and [Google Cloud](https://cloud.google.com/discover/what-is-agentic-ai), the core covers perception, reasoning, action and orchestration; action goes only as far as proposing, and learning is limited to explicit rules over a closed memory.
 
 | Stage | Components |
 |---|---|
 | Perceive | `Router` (Spanish rules and, if they are not enough, classification by the model), `Permisos` per role, session context injected by `Herramientas` |
 | Reason and plan | Each domain agent's `AgentRunner` (a bounded 6-step loop), with the domain plan built by the `Router` |
 | Act | The agent's reads and `preparar_*` tools; the `Compositor` builds the screen and the person confirms. Only the `Confirmador` calls `confirmar_*`. In an autonomous round (see below) only the reads |
-| Learn or adapt | None in the agents today. `MemoriaIntencion` and `MemoriaSesion` keep ids, focus, the last 5 intents and the outcome of the last 5 proposals (confirmed, canceled, expired, rejected or abandoned; tool and id only, no amounts or reasons) to pick the thread back up; they do not change behavior across sessions. The core also ships `MemoriaEspecialista` and its store (see [Specialist memory](#specialist-memory)), which no agent uses yet |
+| Learn or adapt | No model is tuned. What changes between days is explicit rules over a closed memory: `MemoriaEspecialista` keeps, per `(tenant, specialist)`, the last recommendations with their outcome (identifiers, no free text or amounts) and preferences from a fixed set, and the deployment decides with them (for example, not repeating a situation the person rejected recently). `MemoriaIntencion` and `MemoriaSesion` remain only for picking the thread back up inside a session. The treasury example uses it (see [Treasury specialist](#treasury-specialist)) |
 | Orchestrate | `Orquestador`: runs the plan's agents in a fixed order; the traces (`Trace`) leave every step auditable |
 
-The core does not learn or adapt by itself (no model tuning, no self-rewriting instructions), and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write. The one thing the core can do without a person is a read-only round (`Sesion.correrRonda`, see [Autonomous rounds](#autonomous-rounds)): its result is a notice, never an action.
+The core tunes no model and rewrites no instructions, and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. What it does is remember outcomes and apply explicit rules over that memory (see [Specialist memory](#specialist-memory)). IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write. The one thing the core can do without a person is a read-only round (`Sesion.correrRonda`, see [Autonomous rounds](#autonomous-rounds)): its result is a notice or a recommendation, never an action.
 
 ## Architecture
 
@@ -274,6 +274,17 @@ const r = await sesion.correrRonda('tesoreria', {
 ```
 
 Runnable example with the scripted model: `npm run ejemplo:ronda` ([`docs/ejemplos/ronda.md`](docs/ejemplos/ronda.md)). Code: [`packages/core/src/ronda.ts`](packages/core/src/ronda.ts) and `Sesion.correrRonda` in [`Orquestador.ts`](packages/core/src/Orquestador.ts).
+
+## Treasury specialist
+
+Status, stated literally: the treasury example has a specialist that advises with evidence and remembers outcomes. **The web does not show it yet**; today you see it by running `npm run ejemplo:especialista` and in the tests. Details in [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md) (in Spanish) and [ADR-005](docs/adr/ADR-005-especialistas.md).
+
+- The server computes the situations (`sugerir_recomendaciones_tesoreria`); before spending a model call, the deployment queries them and drops those the memory marks as recently rejected. If none is left, there is no model round.
+- In the round (read-only role, spend and step caps) the model picks an allowed situation and shows it with `Recommendation`. `consejo` and `motivo` carry no digits; the evidence (value, origin and date) is built by the server, also from other readings of the same run that the model names by `source_id` (for example inflation); a foreign id is dropped and leaves a trace event.
+- The recommendation is recorded in memory as pending. When someone taps "Accept", the screen sends only `recomendacion_id`: the server resolves the destination (a `preparar_*` or a read, never a `confirmar_*`), checks the permission of the accepting person's role and prepares the operation as if that person had asked for it; confirmation is still a tap on the `ConfirmationCard`. "Dismiss" records a rejection.
+- The destination lives in a per-tenant registry in the `Orquestador` with its own validity (24 hours by default, independent of the 15-minute proposal TTL), outside the session snapshot.
+
+Runnable: `npm run ejemplo:especialista`.
 
 ## Step-up
 

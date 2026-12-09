@@ -372,6 +372,12 @@ export interface RecommendationV1Data {
     etiqueta: string;
   };
   /**
+   * Entrada del modelo, no se muestra: `source_id` de otras lecturas de la misma corrida con forma de métricas. El servidor suma a la evidencia, con su origen y su fecha, los valores de esas lecturas (hasta completar 8). El Compositor consume este campo: no viaja en el mensaje a la pantalla.
+   *
+   * @maxItems 4
+   */
+  fuentes_adicionales?: string[];
+  /**
    * Texto del modelo. Ningún dígito: las cifras viajan en la evidencia.
    */
   consejo: string;

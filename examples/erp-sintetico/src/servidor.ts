@@ -301,6 +301,13 @@ export const TOOLS: DefTool[] = [
     manejar: (_a, _c, erp) => ({ ...erp.posicionTesoreria() }),
   },
   {
+    nombre: 'sugerir_recomendaciones_tesoreria',
+    descripcion:
+      'Situaciones de tesorería que merecen un consejo, detectadas con reglas del servidor: la cuenta de pagos que no cubre lo vencido y lo de la semana, depósitos de caja acreditados con diferencia o sin acreditar, y saldo en pesos sin obligaciones. Cada una trae su código, su prioridad, su evidencia con origen y fecha y, si hay algo para hacer, la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesTesoreria() }),
+  },
+  {
     nombre: 'preparar_transferencia_interna',
     descripcion: 'Prepara una transferencia entre dos cuentas bancarias propias (cuenta_origen_id y cuenta_destino_id de listar_cuentas_bancarias) con su importe. El servidor rechaza cuentas de monedas distintas, la misma cuenta de los dos lados y un importe mayor al saldo de origen, y calcula los saldos que quedan. Las transferencias grandes necesitan la confirmación de un supervisor. No se registra hasta que la persona confirma.',
     esquema: entrada(

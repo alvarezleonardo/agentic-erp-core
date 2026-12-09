@@ -16,6 +16,9 @@ export const CODIGO_RONDA_FALLIDA = 'RONDA_FALLIDA';
 
 export const MAX_CONSIGNA_RONDA = 2_000;
 export const MAX_CONTEXTO_RONDA = 8_000;
+export const MAX_SITUACIONES_RONDA = 50;
+/** Forma de un código de situación; es la del schema de `Recommendation`. */
+const SITUACION_VALIDA = /^[a-z][a-z0-9_]{1,63}$/;
 
 /**
  * Componentes que una ronda no puede mostrar aunque el agente los declare: los que piden una decisión o una entrada de la
@@ -39,6 +42,12 @@ export interface OpcionesRonda {
   topeUsd: number;
   /** Tope de llamadas al modelo de la ronda (entero, al menos 1). */
   topePasos: number;
+  /**
+   * Situaciones (códigos de `Recommendation`) que esta ronda puede recomendar. Las decide el despliegue (por ejemplo descontando las que la
+   * memoria del especialista marca como rechazadas hace poco), no el modelo: una `Recommendation` de otra situación no se muestra, el modelo
+   * reintenta una vez y, si insiste, la ronda termina en error sin recomendación. Sin esta opción no se restringe nada.
+   */
+  situacionesPermitidas?: readonly string[];
 }
 
 /** Cómo terminó una ronda: hay algo para mostrar, no hubo novedades, o falló. */
@@ -82,4 +91,10 @@ export function validarOpcionesRonda(o: OpcionesRonda): void {
   if (o.contexto !== undefined && o.contexto.length > MAX_CONTEXTO_RONDA) throw new RangeError(`El contexto de la ronda no puede pasar de ${MAX_CONTEXTO_RONDA} caracteres`);
   if (typeof o.topeUsd !== 'number' || !Number.isFinite(o.topeUsd) || o.topeUsd <= 0) throw new RangeError('topeUsd tiene que ser un número finito mayor que cero');
   if (!Number.isInteger(o.topePasos) || o.topePasos < 1) throw new RangeError('topePasos tiene que ser un entero de al menos 1');
+  if (o.situacionesPermitidas !== undefined) {
+    const s = o.situacionesPermitidas;
+    if (!Array.isArray(s) || s.length === 0 || s.length > MAX_SITUACIONES_RONDA || !s.every((x) => typeof x === 'string' && SITUACION_VALIDA.test(x))) {
+      throw new RangeError(`situacionesPermitidas tiene que ser una lista de 1 a ${MAX_SITUACIONES_RONDA} códigos de situación (minúsculas, dígitos y guion bajo)`);
+    }
+  }
 }

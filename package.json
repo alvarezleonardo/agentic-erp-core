@@ -47,6 +47,7 @@
     "ejemplo:auditoria": "tsx examples/erp-sintetico/src/auditoria.ts",
     "ejemplo:memoria": "tsx examples/erp-sintetico/src/memoria-especialista.ts",
     "ejemplo:ronda": "tsx examples/erp-sintetico/src/ronda.ts",
+    "ejemplo:especialista": "tsx examples/erp-sintetico/src/especialista-tesoreria.ts",
     "ejemplo:langgraph": "tsx examples/langgraph/src/demo.ts",
     "ejemplo:servidor": "tsx examples/erp-sintetico/src/main.ts",
     "check": "npm run typecheck && npm test && npm run eval",

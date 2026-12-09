@@ -70,17 +70,17 @@ El patrón explicado de punta a punta, con diagrama y código real: [Patrón pro
 
 ## Dónde encaja en el ciclo agéntico
 
-Ubicado en el ciclo que describen [IBM](https://www.ibm.com/mx-es/think/topics/agentic-ai) y [Google Cloud](https://cloud.google.com/discover/what-is-agentic-ai?hl=es-419), el núcleo cubre percepción, razonamiento, acción y orquestación; la acción llega solo hasta proponer y aprender queda afuera a propósito.
+Ubicado en el ciclo que describen [IBM](https://www.ibm.com/mx-es/think/topics/agentic-ai) y [Google Cloud](https://cloud.google.com/discover/what-is-agentic-ai?hl=es-419), el núcleo cubre percepción, razonamiento, acción y orquestación; la acción llega solo hasta proponer y el aprendizaje se limita a reglas explícitas sobre una memoria cerrada.
 
 | Etapa | Componentes |
 |---|---|
 | Percibir | `Router` (reglas en español y, si no alcanzan, clasificación por el modelo), `Permisos` por rol, contexto de sesión que inyecta `Herramientas` |
 | Razonar y planificar | El `AgentRunner` de cada agente de dominio (bucle acotado de 6 pasos), con el plan de dominios que arma el `Router` |
 | Actuar | Lecturas y tools `preparar_*` del agente; el `Compositor` arma la pantalla y la persona confirma. Solo el `Confirmador` llama a `confirmar_*`. En una ronda autónoma (ver abajo), solo las lecturas |
-| Aprender o adaptarse | En los agentes, hoy no hay. `MemoriaIntencion` y `MemoriaSesion` guardan ids, foco, las últimas 5 intenciones y el desenlace de las últimas 5 propuestas (confirmada, cancelada, vencida, rechazada o abandonada; solo tool e id, sin montos ni motivos) para retomar el hilo; no cambian el comportamiento entre sesiones. El núcleo trae además `MemoriaEspecialista` y su almacén (ver [Memoria del especialista](#memoria-del-especialista)), que todavía ningún agente usa |
+| Aprender o adaptarse | No se ajusta ningún modelo. Lo que cambia entre días son reglas explícitas sobre una memoria cerrada: `MemoriaEspecialista` guarda, por `(tenant, especialista)`, las últimas recomendaciones con su desenlace (identificadores, sin texto libre ni montos) y unas preferencias de un conjunto fijo, y el despliegue decide con ellas (por ejemplo, no repetir una situación que la persona rechazó hace poco). `MemoriaIntencion` y `MemoriaSesion` siguen siendo solo para retomar el hilo dentro de una sesión. El ejemplo de tesorería lo usa (ver [Especialista de tesorería](#especialista-de-tesorería)) |
 | Orquestar | `Orquestador`: corre los agentes del plan en orden fijo; las trazas (`Trace`) dejan cada paso auditable |
 
-El núcleo no aprende ni se adapta solo (no ajusta el modelo ni reescribe instrucciones), y es una decisión: en un ERP pesan más la previsibilidad y la auditoría que la autonomía. IBM define la IA agéntica como un sistema que logra un objetivo "bajo poca supervisión"; acá la supervisión es obligatoria en toda escritura. Lo único que el núcleo puede hacer sin una persona es una ronda de solo lectura (`Sesion.correrRonda`, ver [Rondas autónomas](#rondas-autónomas)): su resultado es un aviso, nunca una acción.
+El núcleo no ajusta ningún modelo ni reescribe instrucciones, y es una decisión: en un ERP pesan más la previsibilidad y la auditoría que la autonomía. Lo que sí hace es recordar resultados y aplicar reglas explícitas sobre esa memoria (ver [Memoria del especialista](#memoria-del-especialista)). IBM define la IA agéntica como un sistema que logra un objetivo "bajo poca supervisión"; acá la supervisión es obligatoria en toda escritura. Lo único que el núcleo puede hacer sin una persona es una ronda de solo lectura (`Sesion.correrRonda`, ver [Rondas autónomas](#rondas-autónomas)): su resultado es un aviso o una recomendación, nunca una acción.
 
 ## Arquitectura
 
@@ -272,6 +272,17 @@ const r = await sesion.correrRonda('tesoreria', {
 ```
 
 Ejemplo ejecutable con el modelo guionado: `npm run ejemplo:ronda` ([`docs/ejemplos/ronda.md`](docs/ejemplos/ronda.md)). Código: [`packages/core/src/ronda.ts`](packages/core/src/ronda.ts) y `Sesion.correrRonda` en [`Orquestador.ts`](packages/core/src/Orquestador.ts).
+
+## Especialista de tesorería
+
+Estado, dicho literalmente: el ejemplo de tesorería tiene un especialista que asesora con evidencia y recuerda desenlaces. **La web todavía no lo muestra**; hoy se ve corriendo `npm run ejemplo:especialista` y en las pruebas. Detalle en [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md) y [ADR-005](docs/adr/ADR-005-especialistas.md).
+
+- El servidor calcula las situaciones (`sugerir_recomendaciones_tesoreria`); antes de gastar una llamada al modelo, el despliegue las consulta y descarta las que la memoria marca como rechazadas hace poco. Si no queda ninguna, no hay ronda con modelo.
+- En la ronda (rol de solo lectura, topes de gasto y de pasos) el modelo elige una situación permitida y la muestra con `Recommendation`. `consejo` y `motivo` no llevan dígitos; la evidencia (valor, origen y fecha) la arma el servidor, también a partir de otras lecturas de la misma corrida que el modelo nombra por `source_id` (por ejemplo la inflación); un id ajeno se descarta y queda en la traza.
+- La recomendación queda en la memoria como pendiente. Al tocar "Aceptar", la pantalla manda solo `recomendacion_id`: el servidor resuelve el destino (un `preparar_*` o una lectura, nunca un `confirmar_*`), verifica el permiso del rol de quien acepta y prepara la operación como si la hubiera pedido esa persona; la confirmación sigue siendo un toque sobre la `ConfirmationCard`. "Descartar" anota un rechazo.
+- El destino vive en un registro del `Orquestador` por tenant, con su propia vigencia (24 horas por defecto, independiente de los 15 minutos de las propuestas) y fuera de la foto de la sesión.
+
+Ejecutable: `npm run ejemplo:especialista`.
 
 ## Step-up
 

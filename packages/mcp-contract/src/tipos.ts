@@ -260,8 +260,13 @@ export interface RecomendacionServidor {
   titulo: string;
   /** De 1 a 8 valores, todos calculados o leídos por el servidor. */
   evidencia: EvidenciaRecomendacion[];
-  /** Lo que se ofrece hacer, dicho para la persona. Qué tool corre y con qué argumentos lo guarda el servidor por `recomendacion_id`: no sale en esta forma. */
-  accion?: { etiqueta: string };
+  /**
+   * Lo que se ofrece hacer. `etiqueta` es lo único que ve la persona. `tool` y `args` son el destino: los arma el servidor MCP con datos
+   * propios (nunca con texto de una persona ni del modelo) y el orquestador los guarda por `recomendacion_id` al emitir la recomendación;
+   * no viajan ni a la pantalla ni al modelo. `tool` es un `preparar_*` o una lectura, nunca un `confirmar_*`. `args` no lleva importes
+   * elegidos a mano: un importe, si hace falta, lo calcula el servidor.
+   */
+  accion?: { etiqueta: string; tool: string; args: Obj };
 }
 
 /** Lectura de recomendaciones: se muestra con el componente Recommendation (el modelo elige cuál y redacta consejo y motivo). */

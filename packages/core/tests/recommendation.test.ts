@@ -1,8 +1,8 @@
 import { ScriptedProvider, llamada } from '@agentic-erp/llm';
 import type { ContextoSesion, Obj, ResultadoTool, ToolMcp } from '@agentic-erp/mcp-contract';
 import { describe, expect, it } from 'vitest';
-import { AgentRunner, Herramientas, Orquestador, RegistroAgentes, Router, contieneDigito } from '../src/index.js';
-import { AHORA, CTX, ClienteFalso, TOOLS_FALSAS, agenteDePrueba, bancoDeCompositor, nuevaIntencion, nuevoTrace } from './fakes.js';
+import { AgentRunner, Herramientas, contieneDigito } from '../src/index.js';
+import { CTX, ClienteFalso, TOOLS_FALSAS, agenteDePrueba, bancoDeCompositor, nuevaIntencion, nuevoTrace } from './fakes.js';
 
 const evidencia = (extra: Obj = {}): Obj => ({
   etiqueta: 'Saldo disponible',
@@ -220,55 +220,5 @@ describe('AgentRunner con Recommendation', () => {
     const llm = new ScriptedProvider([llamada('leer_recomendaciones', {}), render({ consejo: 'Esperá 3 días.' }), render({ consejo: 'Esperá 4 días.' })]);
     const { salida } = await correr(llm);
     expect(salida).toMatchObject({ esError: true, codigoError: 'UI_INVALIDA', componente: 'ErrorNotice' });
-  });
-});
-
-describe('Sesion: acciones de una Recommendation', () => {
-  async function sesionConLectura() {
-    const cliente = new ClienteConRecomendaciones();
-    const herramientas = await Herramientas.desde(cliente, { capacidades: [] });
-    const trace = nuevoTrace();
-    const orq = new Orquestador({ router: new Router({ dominios: [{ nombre: 'cosas', descripcion: 'Cosas' }], reglas: [] }), agentes: new RegistroAgentes([AGENTE]), llm: new ScriptedProvider([]), herramientas, trace, reloj: () => AHORA });
-    const sesion = orq.crearSesion(CTX);
-    sesion.store.guardarLectura('leer_recomendaciones', {}, JSON.parse(JSON.stringify(FUENTE)) as Obj, 'int_x', 'cosas');
-    const accion = (action_id: string, extra: Obj = {}): Obj => ({ v: '1.1', type: 'ui.action', message_id: 'm_acc_1', intent_id: 'int_x', action_id, ...extra });
-    return { sesion, trace, accion, cliente };
-  }
-
-  it('descartar retira la tarjeta, queda en la traza y no toca al servidor', async () => {
-    const { sesion, trace, accion, cliente } = await sesionConLectura();
-    const sobres = await sesion.manejar(accion('descartar', { recomendacion_id: 'rec_1' }));
-    expect(sobres).toHaveLength(1);
-    expect(sobres[0]).toMatchObject({ type: 'ui.dismiss', component: 'Recommendation', intent_id: 'int_x' });
-    expect(trace.eventos.some((e) => e.evento === 'recomendacion_descartada' && e['recomendacion_id'] === 'rec_1')).toBe(true);
-    expect(cliente.llamadas).toHaveLength(0);
-  });
-
-  it('aceptar no confirma ni ejecuta nada: deja el evento en la traza y avisa que todavía no se puede', async () => {
-    const { sesion, trace, accion, cliente } = await sesionConLectura();
-    const sobres = await sesion.manejar(accion('aceptar', { recomendacion_id: 'rec_1' }));
-    expect(sobres).toHaveLength(1);
-    expect(sobres[0]).toMatchObject({ type: 'ui.toast', component: 'StatusToast', data: { nivel: 'aviso' } });
-    expect(String((sobres[0]!['data'] as Obj)['mensaje'])).toContain('No se hizo ningún cambio');
-    expect(trace.eventos.some((e) => e.evento === 'recomendacion_aceptada_sin_resolver' && e['recomendacion_id'] === 'rec_1')).toBe(true);
-    expect(trace.eventos.some((e) => e.evento === 'propuesta_confirmada' || e.evento === 'tool_llamada')).toBe(false);
-    expect(cliente.llamadas).toHaveLength(0);
-  });
-
-  it('un recomendacion_id que esta sesión no emitió (o ausente) no se reconoce: aviso y evento, sin efectos', async () => {
-    const { sesion, trace, accion, cliente } = await sesionConLectura();
-    for (const extra of [{ recomendacion_id: 'rec_ajena' }, {}]) {
-      const sobres = await sesion.manejar(accion('aceptar', extra));
-      expect(sobres[0]).toMatchObject({ type: 'ui.toast', data: { nivel: 'aviso' } });
-    }
-    expect(trace.eventos.filter((e) => e.evento === 'recomendacion_desconocida')).toHaveLength(2);
-    expect(trace.eventos.some((e) => e.evento === 'recomendacion_aceptada_sin_resolver')).toBe(false);
-    expect(cliente.llamadas).toHaveLength(0);
-  });
-
-  it('la pantalla no puede mandar tool ni args en la acción: el mensaje se rechaza', async () => {
-    const { sesion, accion } = await sesionConLectura();
-    const sobres = await sesion.manejar(accion('aceptar', { recomendacion_id: 'rec_1', tool: 'preparar_transferencia_interna', args: {} }));
-    expect(sobres[0]).toMatchObject({ component: 'ErrorNotice', data: { codigo: 'MENSAJE_INVALIDO' } });
   });
 });

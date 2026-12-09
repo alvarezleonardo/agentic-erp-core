@@ -1,6 +1,6 @@
 # Memoria del especialista
 
-Ejemplo de `MemoriaEspecialista` y `AlmacenEspecialistasArchivo` del núcleo (ver [ADR-005](../adr/ADR-005-especialistas.md), decisiones 6 y 7). **Todavía ningún agente ni el `Orquestador` la usan**: es la pieza de memoria sobre la que se van a construir los especialistas. Código en [`examples/erp-sintetico/src/memoria-especialista.ts`](../../examples/erp-sintetico/src/memoria-especialista.ts); se corre con `npm run ejemplo:memoria` y una prueba (`examples/erp-sintetico/tests/memoria-especialista.test.ts`) verifica esta salida.
+Ejemplo de `MemoriaEspecialista` y `AlmacenEspecialistasArchivo` del núcleo (ver [ADR-005](../adr/ADR-005-especialistas.md), decisiones 6 y 7). Es la pieza de memoria de los especialistas: la usa el ejemplo de tesorería (ver [especialista.md](especialista.md)). Código en [`examples/erp-sintetico/src/memoria-especialista.ts`](../../examples/erp-sintetico/src/memoria-especialista.ts); se corre con `npm run ejemplo:memoria` y una prueba (`examples/erp-sintetico/tests/memoria-especialista.test.ts`) verifica esta salida.
 
 ## Qué guarda y qué no
 
