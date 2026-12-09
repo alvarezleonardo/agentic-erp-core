@@ -24,6 +24,8 @@ import {
   type EventoErp,
   type KpiMetrica,
   type Obj,
+  type RecomendacionServidor,
+  type SalidaRecomendaciones,
   type Propuesta,
   type RegistroIdempotencia,
   type SalidaDetalle,
@@ -33,7 +35,7 @@ import {
   type StepUp,
   type ValorMetrica,
 } from '@agentic-erp/mcp-contract';
-import { ANOMALIA_CAJA, HOY, LISTA_MINORISTA, redondear5, INICIO_DATOS, MONEDA, VENTANA_ACREDITACION_DIAS, estadoDeFactura, estadoDeFacturaProveedor, generarDatos, saldoDeCuenta, saldoDeFactura, saldoDeFacturaProveedor, type Articulo, type Cliente, type Cobranza, type CambioPrecio, type CuentaBancaria, type DatosErp, type ListaPrecios, type Factura, type FacturaProveedor, type MedioCobro, type MedioPago, type MovimientoBancario, type MovimientoCaja, type TipoMovimientoBancario, type TransferenciaInterna, type NotaCredito, type OrdenCompra, type PagoProveedor, type Proveedor } from './datos.js';
+import { ANOMALIA_CAJA, CUENTA_NACION, HOY, LISTA_MINORISTA, redondear5, INICIO_DATOS, MONEDA, VENTANA_ACREDITACION_DIAS, estadoDeFactura, estadoDeFacturaProveedor, generarDatos, saldoDeCuenta, saldoDeFactura, saldoDeFacturaProveedor, type Articulo, type Cliente, type Cobranza, type CambioPrecio, type CuentaBancaria, type DatosErp, type ListaPrecios, type Factura, type FacturaProveedor, type MedioCobro, type MedioPago, type MovimientoBancario, type MovimientoCaja, type TipoMovimientoBancario, type TransferenciaInterna, type NotaCredito, type OrdenCompra, type PagoProveedor, type Proveedor } from './datos.js';
 import { NOMBRES_DIA, diaDeSemana, diasEntre, esFecha, rango, sumarDias } from './fechas.js';
 import { ROLES_AUTORIZADORES, ROLES_POR_ESCRITURA } from './permisos.js';
 
@@ -125,6 +127,10 @@ const UMBRAL_STEP_UP_NOTA_CREDITO = 100_000; // 1000.00: notas de crédito desde
 const UMBRAL_STEP_UP_COBRANZA = 500_000; // 5000.00: cobranzas desde acá piden un supervisor
 const UMBRAL_STEP_UP_PAGO_PROVEEDOR = 100_000; // 1000.00: pagos desde acá piden un supervisor
 const UMBRAL_MOTIVO_PAGO_PROVEEDOR = 500_000; // 5000.00: pagos desde acá piden supervisor y motivo
+/** Saldo en pesos desde el cual, sin obligaciones en pesos, el servidor avisa que hay plata parada: ARS 5.000.000,00 en centavos. */
+const UMBRAL_PESOS_SIN_USO = 500_000_000;
+/** Ventana de vencimientos que mira la cobertura de la cuenta de pagos, en días. */
+const DIAS_COBERTURA_PAGOS = 7;
 const UMBRAL_STEP_UP_TRANSFERENCIA = 500_000; // 5000.00: transferencias internas desde acá piden un supervisor
 const UMBRAL_VARIACION_PRECIO_PCT = 15; // un cambio de precio de más de 15 % (hacia arriba o abajo) pide un supervisor
 const UMBRAL_CAMBIO_MASIVO = 5; // un cambio de más de 5 artículos pide un supervisor
@@ -1407,6 +1413,97 @@ export class ErpSintetico {
   private vencenEnDias(dias: number): number {
     const hasta = sumarDias(HOY, dias);
     return sumarCentavos(this.cuentasAbiertas().filter((f) => f.vencimiento >= HOY && f.vencimiento <= hasta).map((f) => saldoDeFacturaProveedor(f)));
+  }
+
+  /**
+   * Situaciones de tesorería que merecen un consejo, detectadas con reglas del servidor (ADR-005: detectar es cálculo). Cada una trae su
+   * evidencia con origen y fecha y, cuando hay algo para hacer, el destino de la acción: un `preparar_*` o una lectura del área. El destino
+   * lo arma el servidor con datos propios; el orquestador lo guarda por `recomendacion_id` y no llega ni a la pantalla ni al modelo.
+   * Un importe solo aparece si lo calcula el servidor (el faltante de la cuenta de pagos); nunca uno elegido a mano.
+   * Las situaciones: `pagos_sin_cobertura` (alta), `deposito_con_diferencia` (alta), `deposito_sin_acreditar` (media; baja dentro de la ventana
+   * de acreditación) y `pesos_sin_uso` (media, solo aconseja). El id lleva la fecha de la consulta: cada día emite ids nuevos.
+   */
+  sugerirRecomendacionesTesoreria(): SalidaRecomendaciones {
+    const consulta = this.reloj().toISOString().slice(0, 10).replaceAll('-', '');
+    const id = (situacion: string, referencia: string): string => `rec_${consulta}_${situacion}_${referencia}`;
+    const actualizadoEn = `${HOY}T08:00:00.000Z`;
+    const ev = (origen: string) => ({
+      moneda: (etiqueta: string, centavos: number, moneda: string): RecomendacionServidor['evidencia'][number] => ({ etiqueta, valor: { tipo: 'moneda', valor: dineroEn(centavos, moneda).monto, moneda }, fuente: { origen, actualizado_en: actualizadoEn } }),
+      cantidad: (etiqueta: string, n: number): RecomendacionServidor['evidencia'][number] => ({ etiqueta, valor: { tipo: 'cantidad', valor: String(n) }, fuente: { origen, actualizado_en: actualizadoEn } }),
+      fecha: (etiqueta: string, f: string): RecomendacionServidor['evidencia'][number] => ({ etiqueta, valor: { tipo: 'fecha', valor: f }, fuente: { origen, actualizado_en: actualizadoEn } }),
+    });
+    const out: RecomendacionServidor[] = [];
+
+    // Depósitos de caja que el banco acreditó con otro importe o todavía no acreditó.
+    const origenDepositos = ev('ERP sintético: conciliación de depósitos');
+    for (const x of this.cruzarDepositos()) {
+      const d = x.deposito;
+      const ver = { etiqueta: 'Ver la conciliación del depósito', tool: 'conciliar_depositos', args: { desde: d.fecha, hasta: d.fecha } };
+      if (x.estado === 'con_diferencia' && x.credito) {
+        out.push({
+          recomendacion_id: id('deposito_con_diferencia', d.id),
+          especialista: 'tesoreria',
+          prioridad: 'alta',
+          situacion: 'deposito_con_diferencia',
+          titulo: `El depósito del ${d.fecha} se acreditó con otro importe`,
+          evidencia: [origenDepositos.moneda('Importe que salió de la caja', d.importe, MONEDA), origenDepositos.moneda('Importe que acreditó el banco', x.credito.importe, MONEDA), origenDepositos.moneda('Diferencia', x.credito.importe - d.importe, MONEDA), origenDepositos.fecha('Fecha del depósito', d.fecha)],
+          accion: ver,
+        });
+      } else if (x.estado === 'pendiente') {
+        const dias = diasEntre(d.fecha, HOY) - 1;
+        const fuera = HOY > sumarDias(d.fecha, VENTANA_ACREDITACION_DIAS);
+        out.push({
+          recomendacion_id: id('deposito_sin_acreditar', d.id),
+          especialista: 'tesoreria',
+          prioridad: fuera ? 'media' : 'baja',
+          situacion: 'deposito_sin_acreditar',
+          titulo: `El depósito del ${d.fecha} todavía no se acreditó`,
+          evidencia: [origenDepositos.moneda('Importe que salió de la caja', d.importe, MONEDA), origenDepositos.fecha('Fecha del depósito', d.fecha), origenDepositos.cantidad('Días sin acreditar', dias), origenDepositos.cantidad('Plazo habitual de acreditación, en días', VENTANA_ACREDITACION_DIAS)],
+          accion: ver,
+        });
+      }
+    }
+
+    // La cuenta desde la que se paga a proveedores no cubre lo vencido más lo que vence en la semana.
+    const cuentaPagos = this.datos.cuentasBancarias.find((c) => c.id === CUENTA_NACION);
+    if (cuentaPagos && cuentaPagos.moneda === MONEDA) {
+      const origenPos = ev('ERP sintético: posición de tesorería');
+      const obligaciones = sumarCentavos(this.cuentasAbiertas().filter((f) => f.vencimiento <= sumarDias(HOY, DIAS_COBERTURA_PAGOS)).map((f) => saldoDeFacturaProveedor(f)));
+      const pendienteDebito = sumarCentavos(this.datos.pagosProveedor.filter((p) => p.estado_bancario === 'pendiente_debito').map((p) => p.importe));
+      const saldo = this.saldoCuenta(cuentaPagos) - pendienteDebito;
+      if (saldo < obligaciones) {
+        const faltante = obligaciones - saldo;
+        // La cuenta en USD con más saldo cubre el faltante, hasta lo que tiene. El importe lo calcula el servidor; la persona lo ve en la confirmación.
+        const origen = this.datos.cuentasBancarias.filter((c) => c.id !== cuentaPagos.id && c.moneda === MONEDA).map((c) => ({ c, saldo: this.saldoCuenta(c) })).sort((a, b) => b.saldo - a.saldo || a.c.id.localeCompare(b.c.id))[0];
+        const importe = origen ? Math.min(faltante, origen.saldo) : 0;
+        out.push({
+          recomendacion_id: id('pagos_sin_cobertura', cuentaPagos.id),
+          especialista: 'tesoreria',
+          prioridad: 'alta',
+          situacion: 'pagos_sin_cobertura',
+          titulo: `${cuentaPagos.nombre} no cubre lo vencido y lo de la semana`,
+          evidencia: [origenPos.moneda('Saldo de la cuenta de pagos, neto de débitos pendientes', saldo, MONEDA), origenPos.moneda(`Vencido y por vencer en los próximos ${DIAS_COBERTURA_PAGOS} días`, obligaciones, MONEDA), origenPos.moneda('Faltante', faltante, MONEDA)],
+          ...(origen && importe > 0 ? { accion: { etiqueta: 'Preparar la transferencia entre mis cuentas', tool: 'preparar_transferencia_interna', args: { cuenta_origen_id: origen.c.id, cuenta_destino_id: cuentaPagos.id, importe: dineroEn(importe, MONEDA).monto } } } : {}),
+        });
+      }
+    }
+
+    // Plata en pesos parada: saldo alto y ninguna obligación en pesos (las cuentas a pagar de este ERP son todas en USD).
+    const saldoArs = this.saldoBancos('ARS');
+    if (saldoArs >= UMBRAL_PESOS_SIN_USO) {
+      const origenPos = ev('ERP sintético: posición de tesorería');
+      out.push({
+        recomendacion_id: id('pesos_sin_uso', 'ars'),
+        especialista: 'tesoreria',
+        prioridad: 'media',
+        situacion: 'pesos_sin_uso',
+        titulo: 'Hay saldo en pesos sin obligaciones en pesos a la vista',
+        evidencia: [origenPos.moneda('Saldo en bancos en ARS', saldoArs, 'ARS'), origenPos.moneda(`Obligaciones en ARS de los próximos ${DIAS_COBERTURA_PAGOS} días`, 0, 'ARS'), origenPos.fecha('Fecha del saldo', HOY)],
+      });
+    }
+
+    const orden = { alta: 0, media: 1, baja: 2 } as const;
+    return { recomendaciones: out.sort((a, b) => orden[a.prioridad] - orden[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
   }
 
   posicionTesoreria(): SalidaMetricas {

@@ -1,3 +1,4 @@
+import { toolsIndicadores } from '@agentic-erp/indicadores';
 import { llamada, ScriptedProvider, ultimoResultadoDeLectura, type PasoGuion } from '@agentic-erp/llm';
 import { verificarConformidad } from '@agentic-erp/mcp-contract';
 import { describe, expect, it } from 'vitest';
@@ -20,7 +21,8 @@ describe('el servidor MCP del ejemplo cumple el contrato', () => {
   });
 
   it('cada agente tiene como máximo 15 tools, ninguna confirmar_*, y todas existen en el servidor', () => {
-    const nombres = toolsMcp().map((t) => t.nombre);
+    // Las tools de indicadores externos viven en otro servidor (@agentic-erp/indicadores), unido con ClienteCompuesto.
+    const nombres = [...toolsMcp(), ...toolsIndicadores()].map((t) => t.nombre);
     for (const a of REGISTRO_AGENTES.todos()) {
       expect(a.tools.length).toBeLessThanOrEqual(15);
       expect(a.tools.some((t) => t.startsWith('confirmar_'))).toBe(false);

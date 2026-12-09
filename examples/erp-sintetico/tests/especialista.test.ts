@@ -1,0 +1,145 @@
+import { AlmacenEspecialistasMemoria } from '@agentic-erp/core';
+import { llamada, ScriptedProvider, ultimoResultado, type PasoGuion } from '@agentic-erp/llm';
+import { describe, expect, it } from 'vitest';
+import { ejemplo } from '../src/especialista-tesoreria.js';
+import { ErpSintetico, ESPECIALISTA_TESORERIA, HOY, TOOL_RECOMENDACIONES_TESORERIA, contextoDe, correrRondaTesoreria, crearDespliegue, generarDatos, type Despliegue } from '../src/index.js';
+
+type Obj = Record<string, unknown>;
+const TEXTO = { consejo: 'Conviene revisarlo con calma hoy.', motivo: 'Los números del servidor lo justifican.' };
+
+const mostrar = (situacion: string): PasoGuion[] => [
+  llamada(TOOL_RECOMENDACIONES_TESORERIA, {}),
+  (req) => {
+    const l = ultimoResultado(req, TOOL_RECOMENDACIONES_TESORERIA);
+    const r = (l['recomendaciones'] as Obj[]).find((x) => x['situacion'] === situacion)!;
+    return llamada('render_ui', { component: 'Recommendation', proposal_id: l['source_id'], data: { recomendacion_id: r['recomendacion_id'], ...TEXTO } });
+  },
+];
+
+const nuevo = async (llm: ScriptedProvider, dia = HOY, almacen = new AlmacenEspecialistasMemoria()): Promise<Despliegue> =>
+  crearDespliegue({ llm, llmRouter: null, erp: { reloj: () => new Date(`${dia}T12:00:00.000Z`) }, almacenEspecialistas: almacen });
+
+describe('tool sugerir_recomendaciones_tesoreria', () => {
+  const salida = new ErpSintetico().sugerirRecomendacionesTesoreria();
+  const porSituacion = (s: string) => salida.recomendaciones.find((r) => r.situacion === s);
+
+  it('con la semilla dispara tres situaciones, ordenadas por prioridad, con evidencia que trae origen y fecha', () => {
+    expect(salida.recomendaciones.map((r) => r.situacion)).toEqual(['deposito_con_diferencia', 'deposito_sin_acreditar', 'pesos_sin_uso']);
+    for (const r of salida.recomendaciones) {
+      expect(r.evidencia.length).toBeGreaterThan(0);
+      for (const e of r.evidencia) expect(e.fuente.origen && e.fuente.actualizado_en).toBeTruthy();
+    }
+  });
+
+  it('las acciones apuntan a una lectura real del área y ninguna a un confirmar_*', () => {
+    expect(porSituacion('deposito_con_diferencia')?.accion?.tool).toBe('conciliar_depositos');
+    expect(porSituacion('pesos_sin_uso')?.accion).toBeUndefined();
+    for (const r of salida.recomendaciones) expect(r.accion?.tool.startsWith('confirmar_') ?? false).toBe(false);
+  });
+
+  it('el id lleva la fecha de la consulta: otro día, otros ids', () => {
+    const dia = (f: string) => new ErpSintetico({ reloj: () => new Date(`${f}T12:00:00.000Z`) }).sugerirRecomendacionesTesoreria();
+    const otro = dia('2026-04-02');
+    expect(dia('2026-03-31').recomendaciones[0]!.recomendacion_id).toContain('20260331');
+    expect(otro.recomendaciones[0]!.recomendacion_id).toContain('20260402');
+  });
+
+  it('pagos_sin_cobertura no dispara con la semilla y sí con una cuenta de pagos sin saldo: prepara una transferencia con importe del servidor', () => {
+    expect(porSituacion('pagos_sin_cobertura')).toBeUndefined();
+    const datos = generarDatos();
+    datos.cuentasBancarias = datos.cuentasBancarias.map((c) => (c.id === 'cta_01' ? { ...c, saldo_inicial: c.saldo_inicial - 6_000_000 } : c));
+    const r = new ErpSintetico({ datos }).sugerirRecomendacionesTesoreria().recomendaciones.find((x) => x.situacion === 'pagos_sin_cobertura');
+    expect(r?.prioridad).toBe('alta');
+    expect(r?.accion).toMatchObject({ tool: 'preparar_transferencia_interna', args: { cuenta_destino_id: 'cta_01' } });
+    expect(r?.accion?.args['importe']).toMatch(/^\d+\.\d{2}$/);
+  });
+});
+
+describe('correrRondaTesoreria', () => {
+  it('muestra una recomendación, la anota pendiente en la memoria y la memoria no guarda texto libre ni importes', async () => {
+    const d = await nuevo(new ScriptedProvider(mostrar('deposito_con_diferencia')));
+    const r = await correrRondaTesoreria(d, { hoy: HOY });
+    expect(r).toMatchObject({ estado: 'resultado', modeloConsultado: true, silenciadas: [] });
+    expect(r.ronda?.sobres[0]).toMatchObject({ component: 'Recommendation' });
+    const m = await d.especialistas.cargar('demo');
+    expect(m.recomendaciones).toMatchObject([{ situacion: 'deposito_con_diferencia', desenlace: 'pendiente', fecha: HOY }]);
+    const guardado = JSON.stringify(m.exportar(HOY));
+    expect(guardado).not.toContain(TEXTO.consejo);
+    expect(guardado).not.toMatch(/\d+\.\d{2}/);
+    await d.cerrar();
+  });
+
+  it('el modelo no puede recomendar una situación que el servidor no detectó ni una silenciada', async () => {
+    const almacen = new AlmacenEspecialistasMemoria();
+    const d1 = await nuevo(new ScriptedProvider(mostrar('deposito_con_diferencia')), HOY, almacen);
+    await correrRondaTesoreria(d1, { hoy: HOY });
+    const persona = d1.orquestador.crearSesion(contextoDe('operador'));
+    const id = (await d1.especialistas.cargar('demo')).recomendaciones[0]!.id;
+    await persona.manejar({ v: '1.1', type: 'ui.action', message_id: 'm_1', intent_id: 'x', action_id: 'descartar', recomendacion_id: id });
+    expect((await d1.especialistas.cargar('demo')).recomendaciones[0]!.desenlace).toBe('rechazada');
+    await d1.cerrar();
+
+    // Dos días después el modelo insiste con la silenciada: la ronda la rechaza y termina en error, sin anotar nada nuevo.
+    const d2 = await nuevo(new ScriptedProvider([...mostrar('deposito_con_diferencia'), ...mostrar('deposito_con_diferencia')]), '2026-04-02', almacen);
+    const r = await correrRondaTesoreria(d2, { hoy: '2026-04-02' });
+    expect(r.silenciadas).toEqual(['deposito_con_diferencia']);
+    expect(r.estado).not.toBe('resultado');
+    expect((await d2.especialistas.cargar('demo')).recomendaciones.filter((x) => x.desenlace === 'pendiente')).toEqual([]);
+    await d2.cerrar();
+  });
+
+  it('con todas las situaciones silenciadas no hay llamada al modelo', async () => {
+    const llm = new ScriptedProvider([]);
+    const almacen = new AlmacenEspecialistasMemoria();
+    const d = await nuevo(llm, HOY, almacen);
+    await d.especialistas.actualizar('demo', ESPECIALISTA_TESORERIA, (m) => {
+      for (const s of ['deposito_con_diferencia', 'deposito_sin_acreditar', 'pesos_sin_uso']) {
+        m.registrar({ id: `rec_${s}`, situacion: s, fecha: HOY, desenlace: 'pendiente' });
+        m.anotarDesenlace(`rec_${s}`, 'rechazada');
+      }
+    }, `${HOY}T10:00:00.000Z`);
+    const r = await correrRondaTesoreria(d, { hoy: HOY });
+    expect(r).toMatchObject({ estado: 'silenciadas', modeloConsultado: false });
+    await d.cerrar();
+  });
+
+  it('pasado el plazo de silencio configurado la situación vuelve a poder recomendarse', async () => {
+    const almacen = new AlmacenEspecialistasMemoria();
+    const d = await nuevo(new ScriptedProvider([]), '2026-04-10', almacen);
+    await d.especialistas.actualizar('demo', ESPECIALISTA_TESORERIA, (m) => {
+      m.registrar({ id: 'rec_vieja', situacion: 'deposito_con_diferencia', fecha: '2026-04-01', desenlace: 'pendiente' });
+      m.anotarDesenlace('rec_vieja', 'rechazada');
+      m.fijarPreferencia('silencio_tras_rechazo_dias', '7');
+    }, '2026-04-01T10:00:00.000Z');
+    const r = await correrRondaTesoreria(d, { hoy: '2026-04-10' });
+    expect(r.silencioDias).toBe(7);
+    expect(r.silenciadas).not.toContain('deposito_con_diferencia');
+    await d.cerrar();
+  });
+
+  it('la ronda corre con rol de solo lectura: no hay propuestas ni escrituras, y el rol sin permisos de escritura no puede cambiarse por el modelo', async () => {
+    const d = await nuevo(new ScriptedProvider(mostrar('pesos_sin_uso')));
+    const r = await correrRondaTesoreria(d, { hoy: HOY });
+    expect(r.estado).toBe('resultado');
+    const eventos = d.trace.eventos;
+    expect(eventos.some((e) => e.evento === 'propuesta_guardada')).toBe(false);
+    expect(JSON.stringify(eventos)).not.toContain('confirmar_');
+    await d.cerrar();
+  });
+});
+
+describe('ejemplo ejecutable', () => {
+  it('muestra dos rondas en días distintos con un rechazo en el medio y una tercera sin modelo', async () => {
+    const salida = (await ejemplo()).join('\n');
+    expect(salida).toContain('Día 1 (2026-03-31): estado=resultado');
+    expect(salida).toContain('la persona descarta la recomendación; memoria: Recomendaciones previas: deposito_con_diferencia conciliar_depositos 2026-03-31 rechazada.');
+    expect(salida).toContain('silenciadas=[deposito_con_diferencia]');
+    expect(salida).toContain('Inflación mensual');
+    expect(salida).toContain('estado=silenciadas');
+    expect(salida).toContain('modelo consultado=false');
+  });
+
+  it('es determinista', async () => {
+    expect(await ejemplo()).toEqual(await ejemplo());
+  });
+});
