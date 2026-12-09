@@ -9,6 +9,7 @@ import { formatearCuentaRegresiva, formatearDecimal, formatearDinero, formatearF
 import { mensajeAccion, nuevaClaveIdempotencia } from '@/lib/genui/mensajes';
 import { quienPuso } from '@/lib/genui/procedencia';
 import type { ConfirmationCardV1Data } from '@/generado/tipos';
+import { cn } from '@/lib/utils';
 import { Sello } from '@/components/app/Sello';
 import { Procedencia } from './Procedencia';
 import type { PropsBase, ResultadoConfirmacion } from './tipos';
@@ -119,16 +120,15 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
       aria-labelledby={tituloId}
       data-componente="ConfirmationCard"
       data-estado={fase}
-      className="papel talonario gu-entrada mx-auto w-full max-w-2xl rounded-md border border-tinta/40 p-5 sm:p-7"
+      className="papel gu-entrada mx-auto w-full max-w-2xl rounded-xl p-5 sm:p-8"
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-        <p className="font-semibold tracking-wider uppercase">Comprobante de propuesta</p>
-        <p className="datos text-tenue">
-          <span className="font-sans">N.º </span>
-          {data.proposal_id}
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-sm">
+        <p className="rounded-full bg-tinta px-3 py-1 text-xs font-bold tracking-wide text-superficie uppercase">Comprobante de propuesta</p>
+        <p className="text-tenue">
+          N.º <span className="id">{data.proposal_id}</span>
         </p>
       </header>
-      <h2 id={tituloId} className="font-display mt-3 text-2xl leading-tight font-semibold">
+      <h2 id={tituloId} className="mt-4 text-2xl leading-tight font-bold tracking-tight text-balance">
         {data.titulo}
       </h2>
 
@@ -137,7 +137,7 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
           {data.resumen.map((r, i) => (
             <div key={`${r.etiqueta}-${i}`} className="contents">
               <dt className="text-tenue">{r.etiqueta}</dt>
-              <dd className="datos">{formatearTextoDelServidor(r.valor)}</dd>
+              <dd className="datos font-medium">{formatearTextoDelServidor(r.valor)}</dd>
             </div>
           ))}
         </dl>
@@ -182,7 +182,7 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
       {data.advertencias && data.advertencias.length > 0 ? (
         <ul className="mt-4 space-y-1.5" aria-label="Advertencias">
           {data.advertencias.map((a, i) => (
-            <li key={i} className="border-l-2 border-rechazo py-0.5 pl-3 text-sm">
+            <li key={i} className="zona-rechazo px-3 py-1.5 text-sm">
               <span className="font-semibold text-rechazo">Atención: </span>
               {a}
             </li>
@@ -191,20 +191,20 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
       ) : null}
 
       {/* Linea de corte del comprobante: arriba lo que se propone, abajo lo que se firma. */}
-      <div role="separator" className="my-5 border-t-2 border-dotted border-tinta/50" />
+      <div role="separator" className="my-6 border-t-2 border-dotted border-borde" />
 
       {data.total ? (
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2" data-total>
+        <div className="zona-servidor flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3.5" data-total>
           <p className="text-base font-semibold">Total</p>
           <Procedencia quien={quienPuso('ConfirmationCard', 1, 'total')} palabra="calculado por el servidor">
-            <span className="gu-monto-revelado datos text-3xl font-semibold" data-monto>
+            <span className="gu-monto-revelado datos text-3xl font-bold tracking-tight sm:text-4xl" data-monto>
               {formatearDinero(data.total)}
             </span>
           </Procedencia>
         </div>
       ) : null}
 
-      <p className="datos mt-3 text-sm text-tenue">
+      <p className="mt-4 text-sm text-tenue">
         <time dateTime={data.expira_en}>
           {restante !== null && restante > 0 ? (
             <span role="timer" aria-live="off">
@@ -224,7 +224,7 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
       {fase === 'abierta' || fase === 'enviando' || fase === 'rechazada' ? (
         <>
           {stepUp ? (
-            <fieldset className="mt-5 space-y-3" disabled={fase === 'enviando'}>
+            <fieldset className="zona-persona mt-5 space-y-3 p-4" disabled={fase === 'enviando'}>
               <legend className="mb-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-base font-semibold">
                 {pideSupervisor(stepUp) ? 'Autorización del supervisor' : 'Motivo de la operación'}
                 <Procedencia quien="persona" />
@@ -262,7 +262,7 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
           ) : null}
 
           {fase === 'rechazada' && resultado?.tipo === 'rechazada' ? (
-            <p role="alert" className="mt-4 border-l-2 border-rechazo pl-3 text-sm" data-rechazo>
+            <p role="alert" className="mt-4 zona-rechazo px-3 py-2 text-sm" data-rechazo>
               <span className="font-semibold text-rechazo">El servidor rechazó la confirmación. </span>
               {resultado.mensaje} Revisá lo que cargaste y volvé a confirmar: la propuesta sigue abierta.
             </p>
@@ -270,7 +270,7 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
 
           <div className="mt-5 flex flex-wrap items-center gap-2">
             {accionConfirmar ? (
-              <Button variant="primary" disabled={!puedeConfirmar} aria-busy={fase === 'enviando'} aria-describedby={faltan.length > 0 ? `${id}-faltan` : undefined} onClick={() => void confirmar()}>
+              <Button variant="decision" className="min-h-11 px-6 text-base" disabled={!puedeConfirmar} aria-busy={fase === 'enviando'} aria-describedby={faltan.length > 0 ? `${id}-faltan` : undefined} onClick={() => void confirmar()}>
                 {fase === 'enviando' ? 'Confirmando…' : accionConfirmar.label}
               </Button>
             ) : null}
@@ -296,7 +296,7 @@ export function ConfirmationCard({ data, acciones, intentId, emitir, ocultos, re
         </>
       ) : (
         <>
-          <p role={fase === 'confirmada' ? 'status' : undefined} className="mt-5 border-l-2 border-tinta pl-3 text-base font-semibold" data-estado-final>
+          <p role={fase === 'confirmada' ? 'status' : undefined} className={cn('mt-5 text-base font-semibold', fase === 'confirmada' ? 'zona-persona px-4 py-3' : 'rounded-md border border-trazo bg-hundido px-4 py-3')} data-estado-final>
             {textoEstado}
           </p>
           {fase === 'confirmada' ? <Sello /> : null}

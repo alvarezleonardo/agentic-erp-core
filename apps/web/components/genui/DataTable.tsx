@@ -25,7 +25,7 @@ export function celda(valor: unknown, tipo: Columna['tipo']): ReactNode {
     case 'fecha':
       return formatearFecha(s);
     case 'estado':
-      return <span className="rounded-sm border border-tenue px-1.5 py-0.5 text-xs">{s}</span>;
+      return <span className="chip">{s}</span>;
     default:
       return s;
   }
@@ -43,13 +43,13 @@ export function DataTable({ data, acciones, intentId, emitir }: PropsBase<DataTa
       data-componente="DataTable"
     >
       {/* El scroll horizontal es de la tabla, no de la pagina; con teclado se alcanza por el tabindex. */}
-      <div className="overflow-x-auto" role="region" aria-labelledby={`${id}-t`} tabIndex={0}>
+      <div className="overflow-x-auto rounded-lg border border-trazo" role="region" aria-labelledby={`${id}-t`} tabIndex={0}>
         <table className="w-full min-w-max border-collapse text-left text-sm">
           <caption className="sr-only">{titulo}</caption>
           <thead>
-            <tr className="border-b border-tenue">
+            <tr className="border-b border-trazo bg-hundido">
               {data.columnas.map((c) => (
-                <th key={c.id} scope="col" className={cn('px-3 py-2 font-semibold whitespace-nowrap text-tenue', c.tipo && DERECHA.has(c.tipo) && 'text-right')}>
+                <th key={c.id} scope="col" className={cn('px-3 py-2.5 text-xs font-bold tracking-wide whitespace-nowrap text-tenue uppercase', c.tipo && DERECHA.has(c.tipo) && 'text-right')}>
                   {c.etiqueta}
                 </th>
               ))}
@@ -57,9 +57,9 @@ export function DataTable({ data, acciones, intentId, emitir }: PropsBase<DataTa
           </thead>
           <tbody>
             {filas.map((f, i) => (
-              <tr key={i} className="border-b border-trazo">
+              <tr key={i} className="border-b border-trazo last:border-b-0 hover:bg-hundido">
                 {data.columnas.map((c) => (
-                  <td key={c.id} className={cn('px-3 py-2', c.tipo && DERECHA.has(c.tipo) ? 'datos text-right' : c.tipo === 'fecha' ? 'datos' : '')}>
+                  <td key={c.id} className={cn('px-3 py-2.5', c.tipo && DERECHA.has(c.tipo) ? 'datos text-right' : c.tipo === 'fecha' ? 'datos' : '')}>
                     {celda(f[c.id], c.tipo)}
                   </td>
                 ))}
@@ -69,7 +69,7 @@ export function DataTable({ data, acciones, intentId, emitir }: PropsBase<DataTa
         </table>
       </div>
       {data.truncada ? (
-        <p role="note" className="mt-3 border-l-2 border-papel pl-3 text-sm" data-truncada>
+        <p role="note" className="mt-3 rounded-md border border-trazo bg-hundido px-3 py-2 text-sm" data-truncada>
           <span className="font-semibold">Resultado recortado. </span>
           Se muestran {filas.length} filas{data.total_filas !== undefined ? ` de ${formatearDecimal(data.total_filas)}` : ''}. Acotá el pedido (período, filtro) para ver el resto.
         </p>

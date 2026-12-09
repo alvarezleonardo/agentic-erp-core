@@ -28,20 +28,20 @@ export function Catalogo({ ejemplos }: { ejemplos: Ejemplo[] }) {
   );
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
       <header className="mb-8">
-        <h1 className="font-display text-3xl font-semibold">Componentes de GenUI</h1>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Componentes de GenUI</h1>
         <p className="mt-2 max-w-prose text-base text-tenue">
           Los diez componentes del contrato, dibujados por el mismo renderer que usa la aplicación. Nueve sobres salen de correr una frase del catálogo de guiones en el servidor, con los datos del ERP sintético. El décimo, Recommendation, sale de la ronda del especialista de tesorería, que el servidor corre solo con el modelo guionado y sin red, y así está rotulado. No hay datos escritos a mano.
         </p>
-        <p className="mt-3 max-w-prose border-l-2 border-papel pl-3 text-sm" role="note">
+        <p className="mt-4 max-w-prose rounded-lg border border-trazo bg-superficie px-4 py-3 text-sm shadow-tarjeta" role="note">
           <span className="font-semibold">En esta página las acciones no ejecutan nada.</span> Los botones solo muestran qué mensaje saldría hacia el servidor. El token de confirmación no llega a esta página.
         </p>
       </header>
-      <div className="space-y-12">
+      <div className="space-y-14">
         {ejemplos.map((e, i) => (
           <section key={`${e.fraseId}-${e.componente}`} aria-labelledby={`ej-${i}`} data-ejemplo={e.componente}>
-            <h2 id={`ej-${i}`} className="font-display text-xl font-semibold">
+            <h2 id={`ej-${i}`} className="id text-lg font-bold">
               {e.componente}
             </h2>
             {e.origen === 'ronda' ? (
@@ -49,13 +49,13 @@ export function Catalogo({ ejemplos }: { ejemplos: Ejemplo[] }) {
                 Ronda del especialista de tesorería, iniciada por el servidor con un rol de solo lectura y sin persona delante. Las cifras y su evidencia salen del ERP sintético y del valor fijo de la inflación; el consejo y el motivo los escribe el guion que hace de modelo en la demo.
               </p>
             ) : (
-              <p className="datos mt-1 mb-4 text-sm text-tenue">
+              <p className="mt-1 mb-4 text-sm text-tenue">
                 Frase: «{e.frase}» · rol {e.rol}
                 {e.pasos.length > 1 ? ` · luego: ${e.pasos.slice(1).join(', ')}` : ''}
               </p>
             )}
             <GenUiRenderer sobre={conOcultosDeMuestra(e.sobre)} onMensaje={alMensaje(i)} reloj={reloj} />
-            <p className="datos mt-2 text-xs text-tenue" aria-live="polite">
+            <p className="id mt-2 text-xs text-tenue" aria-live="polite">
               {simuladas[i] ? `Acción simulada: ${simuladas[i]}. No se envió nada.` : ''}
             </p>
           </section>

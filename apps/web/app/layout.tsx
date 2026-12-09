@@ -1,11 +1,5 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-// Tipografias empaquetadas (OFL): nada de fuentes por red en runtime.
-import '@fontsource/bricolage-grotesque/600.css';
-import '@fontsource/atkinson-hyperlegible-next/400.css';
-import '@fontsource/atkinson-hyperlegible-next/600.css';
-import '@fontsource/atkinson-hyperlegible-mono/400.css';
-import '@fontsource/atkinson-hyperlegible-mono/600.css';
 import './globals.css';
 
 // El nonce de la CSP cambia en cada pedido (ver proxy.ts), asi que las paginas se renderizan por pedido.
@@ -27,10 +21,10 @@ export const metadata: Metadata = {
   twitter: { card: 'summary_large_image', title: TITULO, description: DESCRIPCION_OG },
 };
 
-// Tema oscuro unico: la interfaz es una mesa oscura y el comprobante es la unica superficie clara.
+// Tema claro por defecto; el oscuro llega por prefers-color-scheme a traves de los tokens de globals.css. Tipografia: la del sistema (sin fuentes por red).
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es" className="dark">
+    <html lang="es">
       <body>{children}</body>
     </html>
   );

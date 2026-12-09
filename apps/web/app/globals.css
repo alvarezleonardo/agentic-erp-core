@@ -2,112 +2,115 @@
 @import 'tw-animate-css';
 
 /*
- * Identidad visual: una mesa de tesoreria sobre papel carbonico.
- * La interfaz es oscura; la ConfirmationCard es un comprobante de papel claro (clase `.papel`), la unica superficie
- * clara, porque es lo unico que una persona tiene que firmar.
+ * Identidad visual: una mesa de gestion clara con tres actores que siempre se ven igual.
+ * Es la misma identidad de la pagina de presentacion (sitio/): servidor en azul, modelo en ambar, persona en verde,
+ * sobre un fondo gris azulado y tinta navy. La procedencia (quien puso cada dato) se dice con color, con forma
+ * (cuadrado, circulo hueco con borde punteado, circulo) y siempre con una palabra.
  *
- * Contraste (WCAG 2.x, relacion de luminancia):
- *   papel/carbon 14,75   papel/carbon-2 13,34   tenue/carbon 6,45   tenue/carbon-2 5,83
- *   servidor/carbon 7,83 persona/carbon 10,27   modelo/carbon 7,90  ok/carbon 9,99   rechazo/carbon 6,58
- *   (sobre carbon-2: 7,08 / 9,28 / 7,14 / 9,03 / 5,95)
- *   tinta/papel 13,71
- * Parte del dia (sobre carbon-2, la hoja de libro): papel 13,34 (prioridad media y texto), rechazo 5,95 (prioridad alta), tenue 5,83
- * (prioridad baja, el porque y la linea de referencia), ok 9,03 ("Hecho"). Las reglas de margen son decorativas (>= 3:1 de todos modos).
- * Los colores de procedencia y estado NO llegan a AA sobre papel claro (1,4 a 2,3): dentro de `.papel` se
- * redefinen con su variante oscura (mas abajo, con su contraste sobre papel).
- * Los bordes `trazo` (1,5 sobre carbon) son decorativos; todo borde que delimita un control usa `tenue`.
+ * Tokens (todo color de la interfaz sale de aca; los componentes usan los nombres, nunca un hex):
+ *   fondo      lienzo de la aplicacion        superficie  tarjetas, paneles, barra superior
+ *   hundido    zonas hundidas dentro de una tarjeta (evidencia, campos, filas)
+ *   tinta      texto principal y accion principal      tenue  texto secundario
+ *   trazo      bordes suaves y divisores (decorativos) borde  borde de controles (>= 3:1)
+ *   servidor / modelo / persona   procedencia, con su relleno suave (-f) para chips y zonas
+ *   ok (= persona: algo que una persona confirmo) / rechazo, con su relleno suave
+ *
+ * Contraste (WCAG 2.x, relacion de luminancia), tema claro:
+ *   tinta/fondo 14,80  tinta/superficie 17,28  tenue/fondo 6,37  tenue/superficie 7,44  tenue/hundido 6,86
+ *   servidor/superficie 7,32 (sobre su relleno 6,18)  modelo/superficie 5,78 (sobre su relleno 4,96)
+ *   persona/superficie 6,56 (sobre su relleno 5,64)   rechazo/superficie 6,57 (sobre su relleno 5,75)
+ *   borde/superficie 3,60 (delimita controles: supera 3:1)
+ * Tema oscuro (prefers-color-scheme): tinta/superficie 14,62  tenue/superficie 7,90  servidor 7,54  modelo 8,52
+ *   persona 9,23  rechazo 7,73  borde/superficie 4,07; todos los rellenos suaves superan 7 con su texto.
  */
 @theme {
-  --color-carbon: #14131f;
-  --color-carbon-2: #1e1c30;
-  --color-trazo: #34315a;
-  --color-papel: #ece6d6;
-  --color-tinta: #1b1a2b;
-  --color-tenue: #9a95b8;
-  --color-servidor: #7fa8ff;
-  --color-persona: #f2b84b;
-  --color-modelo: #b79cf0;
-  --color-ok: #5fd4a0;
-  --color-rechazo: #ff6b5e;
+  --color-fondo: #e9eef3;
+  --color-superficie: #ffffff;
+  --color-hundido: #f3f6f9;
+  --color-tinta: #101b2c;
+  --color-tenue: #4a5668;
+  --color-trazo: #d5dde7;
+  --color-borde: #7b889a;
 
-  --font-display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
-  --font-sans: 'Atkinson Hyperlegible Next', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'Atkinson Hyperlegible Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --color-servidor: #1f4fb8;
+  --color-servidor-f: #e5ecfb;
+  --color-modelo: #a64b08;
+  --color-modelo-f: #fbebdc;
+  --color-persona: #1b6a47;
+  --color-persona-f: #e0f2e9;
+  --color-ok: #1b6a47;
+  --color-ok-f: #e0f2e9;
+  --color-rechazo: #b42318;
+  --color-rechazo-f: #fdeceb;
 
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
-  --radius-xl: 6px;
-}
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
-/* Variantes oscuras para la superficie de papel (contraste sobre #ece6d6). */
-.papel {
-  --color-servidor: #1d4aa8; /* 6,49 */
-  --color-persona: #7a4a00; /* 6,01 */
-  --color-modelo: #5a3ea6; /* 6,30 */
-  --color-ok: #0b6444; /* 5,77 */
-  --color-rechazo: #a3261b; /* 5,91 */
-  --color-tenue: #58546f; /* 5,79 */
-  background-color: var(--color-papel);
-  color: var(--color-tinta);
-}
+  /* Escala tipografica de apoyo: micro es el cuerpo de las pastillas y rotulos (el resto usa la escala de Tailwind). */
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1;
 
-/*
- * Borde de talonario: muescas semicirculares arriba y abajo del papel, solo CSS. Son dos franjas decorativas que
- * pintan el color de la mesa sobre el borde del comprobante; no tocan el contenido (quedan dentro del padding) ni
- * reciben clics.
- */
-.talonario {
-  position: relative;
-}
-.talonario::before,
-.talonario::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 5px;
-  pointer-events: none;
-  background-repeat: repeat-x;
-  background-size: 12px 5px;
-}
-.talonario::before {
-  top: 0;
-  background-image: radial-gradient(circle at 50% 0, var(--color-carbon) 0 2.5px, transparent 3px);
-}
-.talonario::after {
-  bottom: 0;
-  background-image: radial-gradient(circle at 50% 100%, var(--color-carbon) 0 2.5px, transparent 3px);
+  --radius-xs: 2px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  /* Elevacion: dos niveles. La tarjeta descansa; la pieza protagonista (recomendacion, confirmacion) se despega. */
+  --shadow-tarjeta: 0 1px 2px rgb(16 27 44 / 0.06), 0 0 0 1px rgb(16 27 44 / 0.02);
+  --shadow-elevada: 0 18px 40px -18px rgb(16 27 44 / 0.35), 0 4px 10px -4px rgb(16 27 44 / 0.12);
+  --shadow-cinta: 0 -8px 24px -16px rgb(16 27 44 / 0.25);
 }
 
-/* Trama de libro contable: un renglon tenue cada 30 px, solo en el panel de la mesa. Se mueve con el contenido. */
-.trama-libro {
-  background-image: repeating-linear-gradient(to bottom, transparent 0 29px, color-mix(in oklab, var(--color-trazo) 28%, transparent) 29px 30px);
-  background-attachment: local;
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fondo: #0b1220;
+    --color-superficie: #121c2e;
+    --color-hundido: #0d1625;
+    --color-tinta: #e8eef7;
+    --color-tenue: #a2b2c7;
+    --color-trazo: #24324a;
+    --color-borde: #6b7d97;
+
+    --color-servidor: #86abff;
+    --color-servidor-f: #17284d;
+    --color-modelo: #f2a766;
+    --color-modelo-f: #35230f;
+    --color-persona: #62d3a2;
+    --color-persona-f: #123329;
+    --color-ok: #62d3a2;
+    --color-ok-f: #123329;
+    --color-rechazo: #ff8f85;
+    --color-rechazo-f: #3b1a1a;
+
+    --shadow-tarjeta: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.02);
+    --shadow-elevada: 0 18px 40px -18px rgb(0 0 0 / 0.7), 0 4px 10px -4px rgb(0 0 0 / 0.5);
+    --shadow-cinta: 0 -8px 24px -16px rgb(0 0 0 / 0.6);
+  }
 }
 
-/* Alias semanticos que usan los componentes de base (shadcn). */
+/* Alias semanticos que usan los componentes de base. */
 :root {
-  --radius: 4px;
-  --background: var(--color-carbon);
-  --foreground: var(--color-papel);
-  --card: var(--color-carbon-2);
-  --card-foreground: var(--color-papel);
-  --popover: var(--color-carbon-2);
-  --popover-foreground: var(--color-papel);
-  --primary: var(--color-papel);
-  --primary-foreground: var(--color-tinta);
-  --secondary: var(--color-carbon-2);
-  --secondary-foreground: var(--color-papel);
-  --muted: var(--color-carbon-2);
+  --radius: 10px;
+  --background: var(--color-fondo);
+  --foreground: var(--color-tinta);
+  --card: var(--color-superficie);
+  --card-foreground: var(--color-tinta);
+  --popover: var(--color-superficie);
+  --popover-foreground: var(--color-tinta);
+  --primary: var(--color-tinta);
+  --primary-foreground: var(--color-superficie);
+  --secondary: var(--color-hundido);
+  --secondary-foreground: var(--color-tinta);
+  --muted: var(--color-hundido);
   --muted-foreground: var(--color-tenue);
-  --accent: var(--color-trazo);
-  --accent-foreground: var(--color-papel);
+  --accent: var(--color-hundido);
+  --accent-foreground: var(--color-tinta);
   --destructive: var(--color-rechazo);
   --border: var(--color-trazo);
-  --input: var(--color-tenue);
-  --ring: var(--color-papel);
-  color-scheme: dark;
+  --input: var(--color-borde);
+  --ring: var(--color-tinta);
+  color-scheme: light dark;
 }
 
 @theme inline {
@@ -142,29 +145,114 @@
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
   }
-  /* Foco visible en todo lo operable; sobre papel va en tinta. */
+  /* Foco visible en todo lo operable: anillo de dos tonos que se ve sobre cualquier superficie. */
   :focus-visible {
-    outline: 2px solid var(--color-papel);
+    outline: 3px solid var(--color-tinta);
     outline-offset: 2px;
+    border-radius: 6px;
   }
-  .papel :focus-visible {
-    outline-color: var(--color-tinta);
-  }
-  /* Numerales tabulares donde hay datos y montos. */
+  /* Cifras tabulares (montos, fechas, conteos) en la misma sans: alinean sin parecer una consola. */
   .datos {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' 1;
+  }
+  /* Monoespaciada solo para identificadores, nombres de herramientas y la traza de la cinta de auditoria. */
+  .id {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 0.92em;
+    letter-spacing: -0.01em;
+  }
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  /* Comprobante de la propuesta: la superficie que una persona firma. Se despega del resto con mas elevacion. */
+  .papel {
+    background-color: var(--color-superficie);
+    color: var(--color-tinta);
+    box-shadow: var(--shadow-elevada);
+    border: 1px solid var(--color-trazo);
+  }
+
+  /* Panel: la superficie base de la interfaz (tarjetas, filas, cuadros). Una sola definicion para todas. */
+  .panel {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-trazo);
+    background-color: var(--color-superficie);
+    box-shadow: var(--shadow-tarjeta);
+  }
+
+  /* Esqueleto de carga: una forma gris que imita el contenido que va a llegar. Pulso suave; quieto con movimiento reducido. */
+  .skeleton {
+    border-radius: var(--radius-sm);
+    background-color: var(--color-trazo);
+    animation: gu-pulso 1.4s ease-in-out infinite;
+  }
+
+  /* Chip de estado: pastilla discreta para metadatos (modo, rol, rol requerido). */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-trazo);
+    background-color: var(--color-hundido);
+    padding: 0.2rem 0.65rem;
+    font-size: 0.75rem;
+    line-height: 1.25;
+    font-weight: 600;
+    color: var(--color-tenue);
+    white-space: nowrap;
+  }
+
+  /*
+   * Zona de procedencia: un bloque cuyo borde izquierdo dice quien lo escribio, igual que en la pagina de presentacion.
+   *   servidor = filete solido azul     modelo = filete punteado ambar (es una propuesta)     persona = filete solido verde
+   */
+  .zona-servidor,
+  .zona-modelo,
+  .zona-persona,
+  .zona-rechazo {
+    border-left-width: 4px;
+    border-radius: 4px var(--radius-md) var(--radius-md) 4px;
+  }
+  .zona-servidor {
+    border-left-style: solid;
+    border-left-color: var(--color-servidor);
+    background-color: var(--color-servidor-f);
+  }
+  .zona-modelo {
+    border-left-style: dashed;
+    border-left-color: var(--color-modelo);
+    background-color: var(--color-modelo-f);
+  }
+  .zona-persona {
+    border-left-style: solid;
+    border-left-color: var(--color-persona);
+    background-color: var(--color-persona-f);
+  }
+  /* Error o rechazo: mismo molde, en rojo. Siempre acompanado de texto que lo dice. */
+  .zona-rechazo {
+    border-left-style: solid;
+    border-left-color: var(--color-rechazo);
+    background-color: var(--color-rechazo-f);
   }
 }
 
 /*
- * Movimiento: tres momentos, mas una entrada unica de la tesis en la mesa vacia (opacidad y unos pocos px); el resto queda quieto.
+ * Movimiento, con moderacion y solo cuando comunica algo:
  *   1. entrada del comprobante a la mesa  -> components/app/EntradaDeComprobante.tsx (BlurFade, Magic UI)
- *   2. revelado del monto (esta clase)    -> de izquierda a derecha, por pasos, como impreso. Regla fija: el monto NUNCA
- *      se anima con un contador ascendente: mostraria cifras que el servidor no calculo.
+ *   2. revelado del monto (esta clase)    -> de izquierda a derecha, por pasos. Regla fija: el monto NUNCA se anima con un
+ *      contador ascendente: mostraria cifras que el servidor no calculo.
  *   3. sello "Confirmado"                  -> components/app/Sello.tsx (motion)
- * Con prefers-reduced-motion no hay animacion y el contenido es el mismo.
+ * Mas: aparicion de las lineas de la traza y entrada unica de la tesis. Con prefers-reduced-motion no hay animacion
+ * y el contenido es el mismo.
  */
 @keyframes gu-impreso {
   from {
@@ -179,7 +267,12 @@
   animation: gu-impreso 640ms steps(12, end) 380ms backwards;
 }
 
-/* Aparicion escalonada de las lineas de la cinta de auditoria: no cambia el orden ni el contenido. */
+@keyframes gu-pulso {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 @keyframes gu-linea {
   from {
     opacity: 0;
@@ -197,11 +290,11 @@
 
 /* Foco que se mueve solo (al comprobante, al aviso): se ve siempre, no solo con teclado. */
 .foco-programatico:focus {
-  outline: 2px solid var(--color-papel);
+  outline: 3px solid var(--color-servidor);
   outline-offset: 4px;
+  border-radius: var(--radius-lg);
 }
 
-/* Entrada unica de la tesis (titular y muestra) al abrir la pagina. */
 @keyframes gu-tesis {
   from {
     opacity: 0;
@@ -216,10 +309,27 @@
   animation: gu-tesis 420ms ease-out backwards;
 }
 
+/* Mensajes nuevos de la conversacion: entran con un desplazamiento corto. */
+@keyframes gu-mensaje {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.gu-mensaje {
+  animation: gu-mensaje 220ms ease-out backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gu-monto-revelado,
   .gu-tesis,
-  .gu-linea {
+  .gu-linea,
+  .gu-mensaje,
+  .skeleton {
     animation: none !important;
   }
   *,

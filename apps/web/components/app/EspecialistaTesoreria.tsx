@@ -2,6 +2,7 @@
 
 import { useId } from 'react';
 import { Button } from '@/components/ui/button';
+import { Esqueleto } from '@/components/ui/esqueleto';
 import { GenUiRenderer } from '@/components/genui/GenUiRenderer';
 import { Procedencia } from '@/components/genui/Procedencia';
 import { ROL_ESPECIALISTA_INICIAL, type Controlador, type EstadoApp } from '@/lib/cliente/controlador';
@@ -32,8 +33,8 @@ function textoSinRecomendacion(v: VistaEspecialista): string {
 function Memoria({ v, ocupado, alBorrar }: { v: VistaEspecialista; ocupado: boolean; alBorrar: () => void }) {
   const { recuerdos, preferencias } = v.memoria;
   return (
-    <details data-memoria className="mt-4 border-t border-trazo pt-3">
-      <summary className="cursor-pointer text-sm font-semibold underline underline-offset-4">
+    <details data-memoria className="mt-4 rounded-lg border border-trazo bg-superficie p-3.5 shadow-tarjeta">
+      <summary className="flex min-h-11 cursor-pointer items-center transition-colors rounded-md text-sm font-semibold text-servidor hover:underline">
         Lo que recuerda el especialista <span className="datos font-normal text-tenue">({recuerdos.length})</span>
       </summary>
       <div className="mt-3 space-y-3">
@@ -48,8 +49,8 @@ function Memoria({ v, ocupado, alBorrar }: { v: VistaEspecialista; ocupado: bool
               <li key={`${r.situacion}-${i}`} data-recuerdo={r.situacion} data-desenlace={r.desenlace} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
                 <span className="font-semibold">{r.etiqueta}</span>
                 <span className="datos text-tenue">{r.fecha}</span>
-                <span className="datos">{DESENLACE[r.desenlace]}</span>
-                {r.tool ? <span className="datos text-xs text-tenue">{r.tool}</span> : null}
+                <span className="chip">{DESENLACE[r.desenlace]}</span>
+                {r.tool ? <span className="id text-xs text-tenue">{r.tool}</span> : null}
               </li>
             ))}
           </ul>
@@ -85,51 +86,56 @@ export function EspecialistaTesoreria({ estado, controlador }: { estado: EstadoA
   const hayRecomendacion = v.estado === 'recomendacion' && v.recomendacion;
   const aviso = estado.avisoEspecialista;
   return (
-    <section aria-labelledby={`${id}-titulo`} data-especialista data-estado-especialista={v.estado} className="@container rounded-lg border border-trazo bg-carbon-2 p-3 sm:p-4">
-      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-        <h2 id={`${id}-titulo`} className="font-display text-xl font-semibold">
+    <section aria-labelledby={`${id}-titulo`} data-especialista data-estado-especialista={v.estado} className="@container">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 id={`${id}-titulo`} className="text-xl font-bold tracking-tight">
           Especialista de tesorería
         </h2>
         <Procedencia quien="servidor" palabra="iniciada por el servidor, sin persona" />
       </header>
-      <p className="mt-2 text-sm" data-especialista-intro>
-        Revisó tesorería por su cuenta al abrir la sesión, con un rol de solo lectura y topes de gasto y de pasos. <span className="font-semibold">No ejecutó nada</span>: propone y decidís vos.{' '}
+      <p className="mt-2 mb-4 max-w-3xl text-sm text-tenue" data-especialista-intro>
+        Revisó tesorería por su cuenta al abrir la sesión, con un rol de solo lectura y topes de gasto y de pasos. <span className="font-semibold text-tinta">No ejecutó nada</span>: propone y decidís vos.{' '}
         {v.modelo === 'guionado' ? 'En esta demo el modelo es un guion: el consejo está escrito de antemano. Las cifras, su fuente y su fecha las calcula el servidor.' : 'El consejo lo redactó un modelo real (modo local). Las cifras, su fuente y su fecha las calcula el servidor.'}
       </p>
 
       {v.silenciadas.length > 0 ? (
-        <p className="mt-3 border-l-2 border-papel pl-3 text-sm" data-silenciadas>
+        <p className="mt-3 rounded-md border border-trazo bg-hundido px-3 py-2 text-sm" data-silenciadas>
           Silenciada por un rechazo reciente (menos de {v.silencioDias} días), no se repite: <span className="font-semibold">{v.silenciadas.map((s) => s.etiqueta).join(', ')}</span>.
         </p>
       ) : null}
 
       <div className="mt-3" aria-live="polite" aria-busy={v.estado === 'revisando' || undefined}>
         {v.estado === 'revisando' ? (
-          <p role="status" className="text-tenue" data-especialista-revisando>
-            El especialista está revisando tesorería…
-          </p>
+          <div className="panel space-y-3 p-5" data-especialista-revisando>
+            <p role="status" className="text-sm font-semibold text-tenue">
+              El especialista está revisando tesorería…
+            </p>
+            <Esqueleto className="h-5 w-3/4" />
+            <Esqueleto className="h-20 w-full" />
+            <Esqueleto className="h-28 w-full" />
+          </div>
         ) : null}
         {hayRecomendacion ? (
           <div data-recomendacion-del-especialista>
             <GenUiRenderer sobre={v.recomendacion!.sobre} onMensaje={(m) => controlador.accionarRecomendacion(m)} />
-            <fieldset className="mt-3" disabled={ocupado} data-rol-especialista>
-              <legend className="text-sm font-semibold">Aceptar o descartar como</legend>
-              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            <fieldset className="mt-3 rounded-lg border border-trazo bg-superficie px-4 py-3 shadow-tarjeta" disabled={ocupado} data-rol-especialista>
+              <legend className="px-1 text-sm font-semibold">Aceptar o descartar como</legend>
+              <div className="flex flex-wrap gap-x-2 gap-y-1">
                 {roles.map((r) => (
-                  <label key={r} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
-                    <input type="radio" name={`${id}-rol`} value={r} checked={r === rol} onChange={() => controlador.elegirRolEspecialista(r)} className="size-4 accent-current" />
-                    <span className="datos">{r}</span>
+                  <label key={r} className="flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-hundido">
+                    <input type="radio" name={`${id}-rol`} value={r} checked={r === rol} onChange={() => controlador.elegirRolEspecialista(r)} className="size-4 accent-persona" />
+                    <span className="font-semibold">{r}</span>
                   </label>
                 ))}
               </div>
-              <p className="text-sm text-tenue">El servidor verifica el permiso de ese rol; la pantalla manda solo el identificador de la recomendación.</p>
+              <p className="mt-1 text-sm text-tenue">El servidor verifica el permiso de ese rol; la pantalla manda solo el identificador de la recomendación.</p>
             </fieldset>
           </div>
         ) : v.estado !== 'revisando' ? (
           <p data-especialista-sin-recomendacion>{textoSinRecomendacion(v)}</p>
         ) : null}
         {aviso ? (
-          <p className="mt-3 border-l-2 border-rechazo pl-3 text-sm" data-aviso-especialista>
+          <p className="mt-3 zona-rechazo px-3 py-2 text-sm" data-aviso-especialista>
             {aviso}
           </p>
         ) : null}
@@ -139,7 +145,7 @@ export function EspecialistaTesoreria({ estado, controlador }: { estado: EstadoA
         <Button variant="secondary" disabled={ocupado || v.estado === 'revisando'} onClick={() => void controlador.revisarEspecialista()} data-revisar-de-nuevo>
           {estado.especialistaOcupado ? 'Revisando…' : 'Revisar de nuevo'}
         </Button>
-        <span className="datos text-xs text-tenue" data-rondas>
+        <span className="text-xs text-tenue" data-rondas>
           Revisiones en esta sesión: {v.rondas}
         </span>
       </div>

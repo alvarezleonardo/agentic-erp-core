@@ -55,9 +55,9 @@ export function KpiTiles({ data, acciones, intentId, emitir }: PropsBase<KpiTile
         {data.kpis.map((k) => {
           const { juicio, tendencia } = juzgar(k.tendencia, k.comparacion?.variacion_pct, k.sentido_favorable);
           return (
-            <li key={k.id} className="rounded-md border border-trazo bg-carbon p-3" data-kpi={k.id}>
+            <li key={k.id} className="rounded-lg border border-trazo bg-hundido p-4" data-kpi={k.id}>
               <p className="text-sm text-tenue">{k.etiqueta}</p>
-              <p className="datos mt-1 text-2xl font-semibold text-papel">{formatearValorKpi(k.valor)}</p>
+              <p className="datos mt-1 text-2xl font-bold tracking-tight whitespace-nowrap text-tinta">{formatearValorKpi(k.valor)}</p>
               {k.comparacion ? (
                 <p className={cn('mt-2 text-sm', juicio === 'favorable' && 'text-ok', juicio === 'desfavorable' && 'text-rechazo', juicio === 'neutral' && 'text-tenue')} data-juicio={juicio}>
                   <span className="datos font-semibold">{formatearVariacion(k.comparacion.variacion_pct)}</span>
