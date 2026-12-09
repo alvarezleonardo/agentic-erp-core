@@ -12,14 +12,14 @@ import { abrir, botonConfirmar, comprobante, tarjeta } from './ayudas';
  *   # deja <carpeta>/web.webm. Conversion a GIF con paleta propia (ancho 1000, 6 cuadros por segundo, 32 colores, sin dithering):
  *   ffmpeg -i <carpeta>/web.webm -vf "fps=6,scale=1000:-1:flags=lanczos,palettegen=max_colors=32:stats_mode=diff" -y <carpeta>/paleta.png
  *   ffmpeg -i <carpeta>/web.webm -i <carpeta>/paleta.png -lavfi "fps=6,scale=1000:-1:flags=lanczos [x]; [x][1:v] paletteuse=dither=none:diff_mode=rectangle" -y docs/demo/web.gif
- * El resultado dura unos 25 s y pesa unos 4,1 MB. Si pasa de unos 5 MB, bajar fps, max_colors o el ancho.
+ * Se graba en tema claro. El resultado dura unos 25 s y pesa unos 3 MB. Si pasa de unos 5 MB, bajar fps, max_colors o el ancho.
  */
 const CARPETA = process.env['E2E_GRABACION'];
 test.skip(!CARPETA, 'Definí E2E_GRABACION para grabar el GIF.');
 
 const ANCHO = 1200;
 const ALTO = 760;
-test.use({ viewport: { width: ANCHO, height: ALTO }, video: { mode: 'on', size: { width: ANCHO, height: ALTO } } });
+test.use({ viewport: { width: ANCHO, height: ALTO }, colorScheme: 'light', video: { mode: 'on', size: { width: ANCHO, height: ALTO } } });
 
 const pausa = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
