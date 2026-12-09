@@ -72,6 +72,10 @@ export interface MensajeUiAction {
   message_id: string;
   intent_id: string;
   proposal_id?: string;
+  /**
+   * Para Recommendation: la recomendación sobre la que se acciona. La pantalla devuelve solo este id; la acción se resuelve en el servidor.
+   */
+  recomendacion_id?: string;
   action_id: string;
   /**
    * Para Clarification: la opción elegida.
@@ -328,6 +332,64 @@ export interface KpiTilesValor {
 }
 
 /**
+ * Consejo de un especialista con su evidencia al lado. El texto (`consejo`, `motivo`) lo redacta el modelo y no puede llevar ningún dígito; toda cifra va en `evidencia`, que sale de una lectura del servidor con su origen y su fecha. La pantalla no recibe ni `tool` ni `args`: la acción se resuelve en el servidor por `recomendacion_id`. Se hidrata desde una lectura con la forma `{ recomendaciones: [...] }`.
+ */
+export interface RecommendationV1Data {
+  recomendacion_id: string;
+  especialista: string;
+  prioridad: "alta" | "media" | "baja";
+  /**
+   * Código de la situación que detectó el servidor con sus reglas.
+   */
+  situacion: string;
+  titulo: string;
+  /**
+   * @minItems 1
+   * @maxItems 8
+   */
+  evidencia: [
+    {
+      etiqueta: string;
+      valor: RecommendationValor;
+      fuente: {
+        origen: string;
+        actualizado_en: string;
+      };
+    },
+    ...{
+      etiqueta: string;
+      valor: RecommendationValor;
+      fuente: {
+        origen: string;
+        actualizado_en: string;
+      };
+    }[]
+  ];
+  /**
+   * Lo que se ofrece hacer, dicho para la persona. No lleva tool ni args: al aceptar, la pantalla devuelve solo el recomendacion_id.
+   */
+  accion?: {
+    etiqueta: string;
+  };
+  /**
+   * Texto del modelo. Ningún dígito: las cifras viajan en la evidencia.
+   */
+  consejo: string;
+  /**
+   * Texto del modelo. Por qué el consejo, sin ningún dígito.
+   */
+  motivo?: string;
+}
+export interface RecommendationValor {
+  tipo: "moneda" | "cantidad" | "porcentaje" | "fecha";
+  /**
+   * Decimal en string; una fecha va como YYYY-MM-DD.
+   */
+  valor: string;
+  moneda?: string;
+}
+
+/**
  * Aviso breve. Si lleva un importe, sale del servidor.
  */
 export interface StatusToastV1Data {
@@ -370,7 +432,7 @@ export interface TrendChartV1Data {
   ];
 }
 
-export type NombreComponente = 'Clarification' | 'ConfirmationCard' | 'DataTable' | 'DetailCard' | 'ErrorNotice' | 'FormCard' | 'KpiTiles' | 'StatusToast' | 'TrendChart';
+export type NombreComponente = 'Clarification' | 'ConfirmationCard' | 'DataTable' | 'DetailCard' | 'ErrorNotice' | 'FormCard' | 'KpiTiles' | 'Recommendation' | 'StatusToast' | 'TrendChart';
 
 /** Datos de cada componente segun su version. */
 export interface DatosDeComponente {
@@ -381,6 +443,7 @@ export interface DatosDeComponente {
   'ErrorNotice@1': ErrorNoticeV1Data;
   'FormCard@1': FormCardV1Data;
   'KpiTiles@1': KpiTilesV1Data;
+  'Recommendation@1': RecommendationV1Data;
   'StatusToast@1': StatusToastV1Data;
   'TrendChart@1': TrendChartV1Data;
 }

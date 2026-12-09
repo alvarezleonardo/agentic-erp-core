@@ -2,7 +2,7 @@ import type { Directiva, DirectivaClarify, DirectivaRender } from './directivas.
 import type { ContractValidator } from './ContractValidator.js';
 import { buscarPorId, HIDRATADORES_BASE, type AccionCatalogo, type Hidratador } from './hidratacion.js';
 import type { Fuente, ProposalStore } from './ProposalStore.js';
-import { clonar, contieneMonto, esObjeto, nuevoMessageId, type Obj } from './util.js';
+import { clonar, contieneDigito, contieneMonto, esObjeto, nuevoMessageId, type Obj } from './util.js';
 
 export type Sobre = Obj;
 export type { AccionCatalogo } from './hidratacion.js';
@@ -26,6 +26,7 @@ export const ACCIONES_BASE: Readonly<Record<string, readonly AccionCatalogo[]>> 
   DetailCard: [{ id: 'cerrar', label: 'Cerrar', kind: 'ghost' }],
   TrendChart: [{ id: 'cerrar', label: 'Cerrar', kind: 'ghost' }],
   ErrorNotice: [{ id: 'cerrar', label: 'Entendido', kind: 'ghost' }],
+  // Las acciones de una Recommendation las arma su hidratador (aceptar solo existe si la fuente trae `accion`); ninguna confirma nada.
 };
 
 /** Ciclo de vida por componente: lo de confirmación se queda hasta confirmar o cancelar; los avisos se van por tiempo. */
@@ -39,6 +40,8 @@ const LIFECYCLE: Readonly<Record<string, Obj>> = {
   TrendChart: { dismiss_on: ['new_intent'] },
   ErrorNotice: { dismiss_on: ['new_intent', 'timeout'], ttl_ms: 15_000 },
   StatusToast: { dismiss_on: ['timeout'], ttl_ms: 4_000 },
+  // Una recomendación no se va sola ni con la frase siguiente: queda hasta que la persona la descarta o actúa.
+  Recommendation: { dismiss_on: ['action_done'] },
 };
 
 export interface ContextoComposicion {
@@ -50,7 +53,7 @@ export interface ContextoComposicion {
 
 export interface Descarte {
   campo: string;
-  motivo: 'x-source' | 'proveniente_de_fuente' | 'campo_desconocido' | 'accion_fuera_de_catalogo' | 'speech_con_monto';
+  motivo: 'x-source' | 'proveniente_de_fuente' | 'campo_desconocido' | 'accion_fuera_de_catalogo' | 'speech_con_monto' | 'texto_con_digitos';
 }
 
 export type ResultadoComposicion =
@@ -63,7 +66,8 @@ export type ResultadoComposicion =
       acciones: AccionCatalogo[];
       opciones?: { id: string; etiqueta: string }[];
     }
-  | { ok: false; errores: string[] };
+  /** `descartes`: lo que se alcanzó a descartar antes de rechazar (el orquestador lo deja en la traza). */
+  | { ok: false; errores: string[]; descartes?: Descarte[] };
 
 const tieneXSource = (schema: unknown): boolean => {
   if (Array.isArray(schema)) return schema.some(tieneXSource);
@@ -226,7 +230,7 @@ export class Compositor {
         if (d.proposal_id) descartes.push({ campo: 'proposal_id', motivo: 'campo_desconocido' });
       }
       if (fuente.estado !== 'abierta') return { ok: false, errores: [`La propuesta ${fuente.id} ya no está vigente (${fuente.estado}); volvé a preparar la operación`] };
-      const h = hid.hidratar(fuente, { ahora: this.reloj });
+      const h = hid.hidratar(fuente, { ahora: this.reloj, ...(d.data ? { data: d.data } : {}) });
       if (h.error) return { ok: false, errores: [h.error] };
       hidratado = podar(h.fuente, info.schema) as Obj;
       accionesFuente = h.acciones;
@@ -238,9 +242,27 @@ export class Compositor {
     const data: Obj = { ...hidratado };
     for (const [k, v] of Object.entries(d.data ?? {})) {
       if (!(k in props)) descartes.push({ campo: k, motivo: 'campo_desconocido' });
-      else if (tieneXSource(props[k])) descartes.push({ campo: k, motivo: 'x-source' });
+      else if (tieneXSource(props[k])) {
+        // El campo con el que el modelo elige un registro de la fuente (recomendacion_id) no se anota si coincide con lo que hidrató el servidor.
+        if (!(k === hid?.campoSeleccion && JSON.stringify(v) === JSON.stringify(hidratado[k]))) descartes.push({ campo: k, motivo: 'x-source' });
+      }
       else if (k in hidratado) descartes.push({ campo: k, motivo: 'proveniente_de_fuente' });
       else data[k] = v;
+    }
+
+    // Recommendation: el texto del modelo no lleva NINGÚN dígito (más estricto que contieneMonto). Lo que lo tiene se descarta;
+    // sin consejo no se muestra una recomendación a medias: se rechaza y el modelo reintenta (el reintento de siempre).
+    if (nombre === 'Recommendation') {
+      for (const campo of ['consejo', 'motivo']) {
+        const v = data[campo];
+        if (typeof v === 'string' && contieneDigito(v)) {
+          descartes.push({ campo, motivo: 'texto_con_digitos' });
+          delete data[campo];
+        }
+      }
+      if (typeof data['consejo'] !== 'string' || !data['consejo'].trim()) {
+        return { ok: false, descartes, errores: ['Recommendation requiere `consejo` en data: una o dos oraciones sin ningún dígito (ni porcentajes ni números chicos). Las cifras las muestra la evidencia, que pone el servidor.'] };
+      }
     }
 
     // Texto libre del modelo en componentes sin fuente: nunca cifras.

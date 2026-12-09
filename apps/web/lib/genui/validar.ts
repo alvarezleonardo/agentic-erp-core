@@ -15,6 +15,7 @@ export interface DatosPorComponente {
   Clarification: T.ClarificationV1Data;
   ErrorNotice: T.ErrorNoticeV1Data;
   StatusToast: T.StatusToastV1Data;
+  Recommendation: T.RecommendationV1Data;
 }
 export type NombreComponente = keyof DatosPorComponente;
 

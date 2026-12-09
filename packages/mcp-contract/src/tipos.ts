@@ -234,3 +234,37 @@ export interface Anomalia {
   esperado: string;
   fecha?: string;
 }
+
+/** Un valor de la evidencia de una recomendación. Igual que `ValorMetrica` pero con `fecha` en vez de `minutos`. */
+export interface ValorEvidencia {
+  tipo: 'moneda' | 'cantidad' | 'porcentaje' | 'fecha';
+  /** Decimal en string (`"59618.50"`); una fecha va como `YYYY-MM-DD`. */
+  valor: string;
+  /** Obligatoria con `tipo: "moneda"`. */
+  moneda?: string;
+}
+
+export interface EvidenciaRecomendacion {
+  etiqueta: string;
+  valor: ValorEvidencia;
+  /** Cada cifra lleva su origen y su fecha. */
+  fuente: { origen: string; actualizado_en: string };
+}
+
+export interface RecomendacionServidor {
+  recomendacion_id: string;
+  especialista: string;
+  prioridad: 'alta' | 'media' | 'baja';
+  /** Código de la situación que detectó el servidor con sus reglas. */
+  situacion: string;
+  titulo: string;
+  /** De 1 a 8 valores, todos calculados o leídos por el servidor. */
+  evidencia: EvidenciaRecomendacion[];
+  /** Lo que se ofrece hacer, dicho para la persona. Qué tool corre y con qué argumentos lo guarda el servidor por `recomendacion_id`: no sale en esta forma. */
+  accion?: { etiqueta: string };
+}
+
+/** Lectura de recomendaciones: se muestra con el componente Recommendation (el modelo elige cuál y redacta consejo y motivo). */
+export interface SalidaRecomendaciones {
+  recomendaciones: RecomendacionServidor[];
+}

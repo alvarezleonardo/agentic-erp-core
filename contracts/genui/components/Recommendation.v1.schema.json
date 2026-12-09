@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentic-erp.dev/genui/components/Recommendation.v1.schema.json",
+  "title": "Recommendation v1",
+  "description": "Consejo de un especialista con su evidencia al lado. El texto (`consejo`, `motivo`) lo redacta el modelo y no puede llevar ningún dígito; toda cifra va en `evidencia`, que sale de una lectura del servidor con su origen y su fecha. La pantalla no recibe ni `tool` ni `args`: la acción se resuelve en el servidor por `recomendacion_id`. Se hidrata desde una lectura con la forma `{ recomendaciones: [...] }`.",
+  "type": "object",
+  "required": [
+    "recomendacion_id",
+    "especialista",
+    "prioridad",
+    "situacion",
+    "titulo",
+    "evidencia",
+    "consejo"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "recomendacion_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{1,64}$",
+      "x-source": "query"
+    },
+    "especialista": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60,
+      "x-source": "query"
+    },
+    "prioridad": {
+      "enum": [
+        "alta",
+        "media",
+        "baja"
+      ],
+      "x-source": "query"
+    },
+    "situacion": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{1,63}$",
+      "x-source": "query",
+      "description": "Código de la situación que detectó el servidor con sus reglas."
+    },
+    "titulo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "x-source": "query"
+    },
+    "evidencia": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "x-source": "query",
+      "items": {
+        "type": "object",
+        "required": [
+          "etiqueta",
+          "valor",
+          "fuente"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "etiqueta": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "valor": {
+            "$ref": "#/$defs/valor"
+          },
+          "fuente": {
+            "type": "object",
+            "required": [
+              "origen",
+              "actualizado_en"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "origen": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "actualizado_en": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        }
+      }
+    },
+    "accion": {
+      "type": "object",
+      "x-source": "query",
+      "required": [
+        "etiqueta"
+      ],
+      "additionalProperties": false,
+      "description": "Lo que se ofrece hacer, dicho para la persona. No lleva tool ni args: al aceptar, la pantalla devuelve solo el recomendacion_id.",
+      "properties": {
+        "etiqueta": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        }
+      }
+    },
+    "consejo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 280,
+      "pattern": "^[^\\p{Nd}]*$",
+      "description": "Texto del modelo. Ningún dígito: las cifras viajan en la evidencia."
+    },
+    "motivo": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "pattern": "^[^\\p{Nd}]*$",
+      "description": "Texto del modelo. Por qué el consejo, sin ningún dígito."
+    }
+  },
+  "$defs": {
+    "valor": {
+      "type": "object",
+      "required": [
+        "tipo",
+        "valor"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tipo": {
+          "enum": [
+            "moneda",
+            "cantidad",
+            "porcentaje",
+            "fecha"
+          ]
+        },
+        "valor": {
+          "type": "string",
+          "pattern": "^(-?[0-9]+(\\.[0-9]+)?|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+          "description": "Decimal en string; una fecha va como YYYY-MM-DD."
+        },
+        "moneda": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    }
+  }
+}

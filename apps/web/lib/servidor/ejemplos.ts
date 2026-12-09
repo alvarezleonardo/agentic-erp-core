@@ -1,4 +1,4 @@
-import { ContractValidator } from '@agentic-erp/core';
+import { Compositor, ContractValidator, ProposalStore } from '@agentic-erp/core';
 import { crearDespliegue, HOY } from '@ejemplo/erp-sintetico';
 import { buscarFrase, catalogo } from './catalogo';
 import { directorioContratos } from './contratos';
@@ -23,6 +23,11 @@ export interface Ejemplo {
   sobre: Obj;
   /** Reloj del ERP sintetico en ese momento: lo que la tarjeta necesita para contar su vencimiento. */
   ahoraDelServidor: string;
+  /**
+   * `corrida`: sale de correr una frase del catalogo por el orquestador. `fuente_de_prueba`: ningun agente produce todavia ese
+   * componente, asi que lo arma el Compositor real desde una lectura de prueba, y la pagina lo rotula como tal.
+   */
+  origen: 'corrida' | 'fuente_de_prueba';
 }
 
 interface Pedido {
@@ -53,6 +58,52 @@ export function sinOcultos(sobre: Obj): Obj {
     for (const ruta of camposOcultos(copia['component'], Number(copia['component_version']))) delete data[ruta];
   }
   return copia;
+}
+
+/** Lectura de prueba con la forma `SalidaRecomendaciones` (mcp-contract). Los valores son de prueba: no salen del ERP sintetico. */
+const ORIGEN_DE_PRUEBA = 'Fuente de prueba del catálogo (no es un dato del ERP)';
+const FUENTE_DE_PRUEBA = {
+  recomendaciones: [
+    {
+      recomendacion_id: 'rec_prueba_1',
+      especialista: 'tesoreria',
+      prioridad: 'alta',
+      situacion: 'saldo_bajo_con_vencimientos',
+      titulo: 'Saldo de caja justo para los pagos de la semana',
+      evidencia: [
+        { etiqueta: 'Saldo disponible', valor: { tipo: 'moneda', valor: '1200.00', moneda: 'USD' }, fuente: { origen: ORIGEN_DE_PRUEBA, actualizado_en: '2026-03-31T09:00:00.000Z' } },
+        { etiqueta: 'Pagos a proveedores de la semana', valor: { tipo: 'moneda', valor: '1850.00', moneda: 'USD' }, fuente: { origen: ORIGEN_DE_PRUEBA, actualizado_en: '2026-03-31T09:00:00.000Z' } },
+        { etiqueta: 'Primer vencimiento', valor: { tipo: 'fecha', valor: '2026-04-02' }, fuente: { origen: ORIGEN_DE_PRUEBA, actualizado_en: '2026-03-31T09:00:00.000Z' } },
+      ],
+      accion: { etiqueta: 'Preparar una transferencia interna desde la cuenta de reserva' },
+    },
+  ],
+};
+
+/**
+ * Ningun agente emite todavia Recommendation (ADR-005, paso 5): el ejemplo lo arma el Compositor real desde una lectura de prueba
+ * y un consejo y un motivo escritos aca como si los hubiera redactado el modelo. No pasa por el orquestador ni por el modelo guionado.
+ */
+function ejemploDeRecomendacion(ahoraDelServidor: string): Ejemplo {
+  const ahora = new Date(ahoraDelServidor);
+  const store = new ProposalStore(() => ahora.getTime());
+  const compositor = new Compositor('ses_catalogo', new ContractValidator(directorioContratos()), store, () => ahora);
+  const fuente = store.guardarLectura('consultar_recomendaciones', {}, FUENTE_DE_PRUEBA, 'int_catalogo', 'tesoreria');
+  const r = compositor.componer(
+    {
+      tipo: 'render_ui',
+      component: 'Recommendation',
+      proposal_id: fuente.id,
+      data: {
+        recomendacion_id: 'rec_prueba_1',
+        consejo: 'Conviene reforzar la caja antes del primer vencimiento para no pagar con el saldo justo.',
+        motivo: 'El saldo disponible no cubre los pagos previstos de la semana y el primero vence pronto.',
+      },
+    },
+    { intentId: 'int_catalogo', traceId: 'tr_catalogo', agente: 'tesoreria', componentesPermitidos: ['Recommendation'] },
+  );
+  if (!r.ok) throw new Error(`Catalogo de ejemplos: no se pudo armar la Recommendation de prueba: ${r.errores.join('; ')}`);
+  return { componente: 'Recommendation', fraseId: 'fuente-de-prueba', frase: '', rol: '', pasos: [], sobre: r.sobre, ahoraDelServidor, origen: 'fuente_de_prueba' };
 }
 
 async function correr(sw: SesionWeb, rol: string, mensaje: Obj): Promise<LineaNdjson[]> {
@@ -113,8 +164,9 @@ export async function generarEjemplosCompletos(): Promise<Ejemplo[]> {
       }
       const sobre = sobres.find((s) => s['component'] === p.componente);
       if (!sobre) throw new Error(`Catalogo de ejemplos: ${p.fraseId} no produjo un ${p.componente}`);
-      ejemplos.push({ componente: p.componente, fraseId: p.fraseId, frase: entrada.texto, rol: entrada.rol, pasos, sobre, ahoraDelServidor });
+      ejemplos.push({ componente: p.componente, fraseId: p.fraseId, frase: entrada.texto, rol: entrada.rol, pasos, sobre, ahoraDelServidor, origen: 'corrida' });
     }
+    ejemplos.push(ejemploDeRecomendacion(ahoraDelServidor));
     return ejemplos;
   } finally {
     await reg.cerrarTodo();

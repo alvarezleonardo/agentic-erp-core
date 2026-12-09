@@ -42,6 +42,12 @@ export function redactar<T>(valor: T): T {
 const PATRON_MONTO = /\$|\b\d+(?:[.,]\d+)?\s*(?:usd|us\$|d[oó]lar(?:es)?|pesos?|euros?|eur)\b|\b(?:usd|eur)\s*\d|\b\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?\b|\b\d+[.,]\d{2}\b|\b\d{5,}\b/i;
 export const contieneMonto = (texto: string): boolean => PATRON_MONTO.test(texto);
 
+/**
+ * Regla más estricta que `contieneMonto`, para el texto del modelo en una `Recommendation` (ADR-005): cualquier dígito decimal,
+ * de cualquier escritura (0-9, fullwidth, arábigo-índico...). Porcentajes y números chicos también se rechazan: toda cifra va en la evidencia.
+ */
+export const contieneDigito = (texto: string): boolean => /\p{Nd}/u.test(texto);
+
 // ---- ids ----
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 

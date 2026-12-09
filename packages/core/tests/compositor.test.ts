@@ -157,7 +157,7 @@ describe('ContractValidator', () => {
   const v = new ContractValidator();
 
   it('carga todos los componentes genéricos versionados y ninguno del dominio de ejemplo', () => {
-    expect(v.nombresComponentes()).toEqual(['Clarification', 'ConfirmationCard', 'DataTable', 'DetailCard', 'ErrorNotice', 'FormCard', 'KpiTiles', 'StatusToast', 'TrendChart']);
+    expect(v.nombresComponentes()).toEqual(['Clarification', 'ConfirmationCard', 'DataTable', 'DetailCard', 'ErrorNotice', 'FormCard', 'KpiTiles', 'Recommendation', 'StatusToast', 'TrendChart']);
     expect(v.versiones('DataTable')).toEqual([1]);
   });
 

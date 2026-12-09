@@ -23,7 +23,7 @@ La misma idea en la terminal: el modelo propone, pero no escribe ni pone montos;
 
 ## Demo web
 
-`apps/web` es la superficie de referencia de los nueve componentes de `contracts/genui`: una app Next.js que dibuja cualquier sobre validado y deja recorrer el flujo proponer/confirmar en un navegador. Para correrla en local:
+`apps/web` es la superficie de referencia de los diez componentes de `contracts/genui`: una app Next.js que dibuja cualquier sobre validado y deja recorrer el flujo proponer/confirmar en un navegador. Para correrla en local:
 
 ```bash
 npm install
@@ -37,7 +37,7 @@ Qué muestra:
 - Una cinta de auditoría con la traza del servidor de la sesión, con el JSON desplegable de cada evento.
 - Cuatro recorridos guiados: un egreso de caja que pide supervisor, una credencial incorrecta (el comprobante sigue abierto y el reintento funciona), un reintento idempotente (la misma confirmación enviada dos veces escribe una sola vez) y los indicadores del día.
 - Las garantías, verificadas en el servidor para cada sesión: el modelo no escribió nada, nunca recibió un token ni una credencial, la traza no contiene ninguno de los dos y cuántas escrituras se confirmaron.
-- Un catálogo de los nueve componentes en `/componentes`.
+- Un catálogo de los diez componentes en `/componentes`. Nueve salen de correr frases del catálogo; `Recommendation` la arma el `Compositor` real desde una fuente de prueba y está rotulada así, porque todavía ningún agente la emite.
 
 El modo demo usa el ERP sintético y un LLM guionado, así que no necesita red ni claves. Existe un modo con LLM real solo en local, con opt-in explícito (`AGENTIC_WEB_MODO_REAL=1` más las variables `LLM_*` de `.env.example`); en cualquier despliegue de Vercel queda deshabilitado, sin importar las variables.
 
@@ -214,6 +214,14 @@ La limpieza de fotos viejas o vencidas es del adaptador (ayuda `sinPropuestasVig
 
 Una superficie que declara el protocolo 1.1 puede mandar `user.input` con `comando: { tool, args }` en vez de texto (un botón, un atajo, o el degradado cuando no hay modelo). El `Orquestador` ejecuta esa tool por `Herramientas` sin pasar por el LLM, con los mismos permisos, el mismo contexto inyectado y la misma idempotencia. `confirmar_*` se rechaza siempre (solo lo hace el `Confirmador` ante la persona) y un `preparar_*` por comando pasa por el camino de siempre: `ProposalStore` y `ConfirmationCard` hidratada, sin ejecutar nada. El resultado de una lectura se muestra con el componente que registre el integrador para esa tool (`componentesPorTool`) o, si no hay, `DetailCard` para un objeto y `DataTable` para una lista.
 
+## Componente Recommendation
+
+`Recommendation` (v1) es el décimo componente del catálogo cerrado: el consejo de un especialista de área con su evidencia al lado (diseño en [ADR-005](docs/adr/ADR-005-especialistas.md)). Estado actual: el componente existe en el contrato, el núcleo y la pantalla web, pero todavía ningún agente lo emite ni hay una tool que produzca recomendaciones. Lo que ya está:
+
+- **Texto y números separados.** `consejo` y `motivo` son texto del modelo y no pueden llevar ningún dígito (más estricto que la heurística de importes, que deja pasar porcentajes y números chicos): el `Compositor` descarta el campo que tenga uno y el schema también lo rechaza. Si `consejo` queda vacío, la recomendación no se muestra a medias: se rechaza y el modelo tiene el reintento de siempre. Toda cifra va en `evidencia`, hidratada desde una lectura con la forma `{ recomendaciones: [...] }` (ver [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md)), cada valor con su origen y su fecha. El modelo solo elige cuál recomendación mostrar, con `recomendacion_id`; lo demás que escriba en campos del servidor se descarta.
+- **Lifecycle propio.** Queda hasta que la persona la descarta o actúa (`dismiss_on: ["action_done"]`); no se cierra por tiempo ni con la frase siguiente.
+- **Acciones cerradas, ninguna confirma.** `descartar` retira la tarjeta; `aceptar` solo existe si la recomendación ofrece una acción. La pantalla nunca recibe `tool` ni `args`: en el `ui.action` devuelve solo `recomendacion_id`. Resolver la acción por id en el servidor es un paso posterior, así que por ahora `aceptar` deja un evento en la traza (`recomendacion_aceptada_sin_resolver`) y muestra un aviso de que no se hizo nada.
+
 ## Step-up
 
 Una propuesta puede exigir más que el toque de la persona: `motivo` (texto obligatorio), `supervisor` (usuario y credencial de otra persona con rol superior) o `supervisor_y_motivo`. La `ConfirmationCard` declara qué pide (`step_up`), la credencial y el motivo viajan de la pantalla al servidor dentro de `confirmar_*` (`autorizacion`) y la credencial de confirmación no entra al modelo ni a las trazas. `@agentic-erp/mcp-contract` incluye una verificación de credenciales de referencia (scrypt) para el servidor. Ver [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md).
@@ -263,7 +271,7 @@ Lo que no sale: argumentos de tools, el texto de la persona (salvo que pases `in
 
 - Pruebas unitarias y de integración por paquete.
 - `tests/seguridad.test.ts`: el modelo nunca recibe token ni credencial de confirmación (ni el nombre del campo), los montos salen del servidor, el modelo no puede confirmar, y el token y la credencial de confirmación no quedan en las trazas.
-- `apps/web`: 171 pruebas unitarias y de componentes (renderer de GenUI, servidor de la demo, límites de sesión, cabeceras de seguridad), parte de `npm run check`.
+- `apps/web`: 177 pruebas unitarias y de componentes (renderer de GenUI, servidor de la demo, límites de sesión, cabeceras de seguridad), parte de `npm run check`.
 - `npm run e2e`: pruebas de navegador de la demo web con Playwright (recorridos, manejo de la credencial y del token, teclado y pantallas angostas, violaciones de CSP). Construyen y levantan la app, no son parte de `npm run check` y necesitan Chromium una vez: `npx playwright install chromium` desde `apps/web`.
 - Evals dorados: 73 frases con plan del router, tools usadas y componente esperado; corren offline y son parte de `npm run check`.
 

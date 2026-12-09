@@ -39,7 +39,7 @@ export function declaracionesFinales(componentes: readonly string[]): LlmToolDec
         properties: {
           component: { type: 'string', enum: [...componentes], description: 'Componente del catálogo.' },
           proposal_id: { type: 'string', description: 'proposal_id de un preparar_* o source_id de una lectura de la que se hidrata el componente.' },
-          data: { type: 'object', description: 'Solo campos no sensibles. Nunca montos, totales ni claves.' },
+          data: { type: 'object', description: 'Solo campos no sensibles. Nunca montos, totales ni claves. Para Recommendation: consejo y motivo (texto sin ningún dígito) y, opcional, recomendacion_id para elegir cuál mostrar.' },
           speech: { type: 'string', description: 'Una oración corta, sin importes.' },
           actions: {
             type: 'array',

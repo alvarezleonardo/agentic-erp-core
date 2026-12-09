@@ -47,6 +47,11 @@ export const PROCEDENCIA: Readonly<Record<string, ProcedenciaDeComponente>> = {
     fuentes: {"periodo":"query","fuente":"query","kpis":"query"},
     ocultos: [],
   },
+  'Recommendation@1': {
+    campos: {"recomendacion_id":"servidor","especialista":"servidor","prioridad":"servidor","situacion":"servidor","titulo":"servidor","evidencia":"servidor","evidencia[].etiqueta":"servidor","evidencia[].valor":"servidor","evidencia[].fuente":"servidor","evidencia[].fuente.origen":"servidor","evidencia[].fuente.actualizado_en":"servidor","accion":"servidor","accion.etiqueta":"servidor","consejo":"modelo","motivo":"modelo"},
+    fuentes: {"recomendacion_id":"query","especialista":"query","prioridad":"query","situacion":"query","titulo":"query","evidencia":"query","accion":"query"},
+    ocultos: [],
+  },
   'StatusToast@1': {
     campos: {"nivel":"modelo","titulo":"modelo","mensaje":"modelo","monto":"servidor"},
     fuentes: {"monto":"proposal"},

@@ -12,6 +12,7 @@ import { DetailCard } from './DetailCard';
 import { ErrorNotice } from './ErrorNotice';
 import { FormCard } from './FormCard';
 import { KpiTiles } from './KpiTiles';
+import { Recommendation } from './Recommendation';
 import { StatusToast } from './StatusToast';
 import { TrendChart } from './TrendChart';
 import type { Accion, Emitir, ResultadoConfirmacion } from './tipos';
@@ -103,6 +104,9 @@ export function GenUiRenderer({ sobre, onMensaje, reloj, resultado }: PropsGenUi
       break;
     case 'ErrorNotice':
       cuerpo = <ErrorNotice data={d as DatosPorComponente['ErrorNotice']} {...base} />;
+      break;
+    case 'Recommendation':
+      cuerpo = <Recommendation key={(d as DatosPorComponente['Recommendation']).recomendacion_id} data={d as DatosPorComponente['Recommendation']} {...base} />;
       break;
     case 'StatusToast':
       cuerpo = <StatusToast data={d as DatosPorComponente['StatusToast']} {...base} />;

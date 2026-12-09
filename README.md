@@ -25,7 +25,7 @@ The same idea in the terminal: the model proposes, but it neither writes nor set
 
 ## Web demo
 
-`apps/web` is the reference surface for the nine components in `contracts/genui`: a Next.js app that renders any validated envelope and lets you walk the propose/confirm flow in a browser. Run it locally:
+`apps/web` is the reference surface for the ten components in `contracts/genui`: a Next.js app that renders any validated envelope and lets you walk the propose/confirm flow in a browser. Run it locally:
 
 ```bash
 npm install
@@ -39,7 +39,7 @@ What it shows:
 - An audit tape with the server trace of the session, one expandable JSON per event.
 - Four guided walkthroughs: a cash withdrawal that needs a supervisor, a wrong credential (the receipt stays open and the retry works), an idempotent retry (the same confirmation sent twice writes once) and the day's KPIs.
 - The guarantees, verified on the server for each session: the model wrote nothing, it never received a token or a credential, the trace holds neither, and the number of confirmed writes.
-- A catalog of the nine components at `/componentes`.
+- A catalog of the ten components at `/componentes`. Nine come from running catalog phrases; `Recommendation` is built by the real `Compositor` from a test source and labeled as such, because no agent emits it yet.
 
 The demo mode uses the synthetic ERP and a scripted LLM, so it needs no network and no keys. A mode with a real LLM exists only locally, with an explicit opt-in (`AGENTIC_WEB_MODO_REAL=1` plus the `LLM_*` variables from `.env.example`); it is disabled on any Vercel deployment, whatever the variables say.
 
@@ -216,6 +216,14 @@ Cleaning old or expired snapshots is up to the adapter (`sinPropuestasVigentes` 
 
 A surface that declares protocol 1.1 can send `user.input` with `comando: { tool, args }` instead of text (a button, a shortcut, or the fallback when there is no model). The `Orquestador` runs that tool through `Herramientas` without going through the LLM, with the same permissions, the same injected context and the same idempotency. `confirmar_*` is always rejected (only the `Confirmador` does it, in front of the person) and a `preparar_*` by command goes through the usual path: `ProposalStore` and a hydrated `ConfirmationCard`, executing nothing. The result of a read is shown with the component the integrator registers for that tool (`componentesPorTool`) or, if there is none, `DetailCard` for an object and `DataTable` for a list.
 
+## Recommendation component
+
+`Recommendation` (v1) is the tenth component in the closed catalog: an area specialist's advice with its evidence next to it (design in [ADR-005](docs/adr/ADR-005-especialistas.md)). Current status: the component exists in the contract, the core and the web surface, but no agent emits it yet and no tool produces recommendations. What is in place:
+
+- **Text and numbers are separate.** `consejo` and `motivo` are the model's text and cannot contain any digit (stricter than the amount heuristic, which lets percentages and small numbers through): the `Compositor` discards a field that has one, and the schema rejects it too. If `consejo` is left empty, the recommendation is not shown half-built: it is rejected and the model gets the usual single retry. Every figure goes in `evidencia`, hydrated from a read of the form `{ recomendaciones: [...] }` (see [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md)), each value with its origin and its date. The model only picks which recommendation to show, by `recomendacion_id`; anything else it writes in server fields is discarded.
+- **Its own lifecycle.** It stays until the person dismisses it or acts on it (`dismiss_on: ["action_done"]`); it does not close on a timer or on the next phrase.
+- **Closed actions, none of them confirms.** `descartar` withdraws the card; `aceptar` only exists if the recommendation offers an action. The screen never receives `tool` or `args`: it returns only `recomendacion_id` in the `ui.action`. Resolving the action by id on the server is a later step, so for now `aceptar` leaves a trace event (`recomendacion_aceptada_sin_resolver`) and shows a notice that nothing was done.
+
 ## Step-up
 
 A proposal can demand more than the person's tap: `motivo` (a required text), `supervisor` (user and credential of another person with a higher role) or `supervisor_y_motivo`. The `ConfirmationCard` declares what it asks for (`step_up`), the credential and the reason travel from the screen to the server inside `confirmar_*` (`autorizacion`) and the confirmation credential does not enter the model or the traces. `@agentic-erp/mcp-contract` includes a reference credential check (scrypt) for the server. See [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md).
@@ -265,7 +273,7 @@ What does not leave: tool arguments, the person's text (unless you pass `incluir
 
 - Unit and integration tests per package.
 - `tests/seguridad.test.ts`: the model never receives the token or the confirmation credential (nor the field name), amounts come from the server, the model cannot confirm, and the token and the confirmation credential do not remain in the traces.
-- `apps/web`: 171 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
+- `apps/web`: 177 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
 - `npm run e2e`: browser tests of the web demo with Playwright (walkthroughs, credential and token handling, keyboard and narrow screens, CSP violations). They build and start the app, are not part of `npm run check`, and need Chromium once: `npx playwright install chromium` from `apps/web`.
 - Golden evals: 73 phrases with the router plan, tools used and expected component; they run offline and are part of `npm run check`.
 

@@ -15,5 +15,6 @@ export const DetailCard_v1: Validador;
 export const ErrorNotice_v1: Validador;
 export const FormCard_v1: Validador;
 export const KpiTiles_v1: Validador;
+export const Recommendation_v1: Validador;
 export const StatusToast_v1: Validador;
 export const TrendChart_v1: Validador;
