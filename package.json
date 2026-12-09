@@ -51,7 +51,8 @@
     "web:dev": "npm run dev -w @agentic-erp/web",
     "web:build": "npm run build -w @agentic-erp/web",
     "web:start": "npm run start -w @agentic-erp/web",
-    "e2e": "npm run e2e -w @agentic-erp/web"
+    "e2e": "npm run e2e -w @agentic-erp/web",
+    "ejemplo:indicadores": "tsx packages/indicadores/src/ejemplo.ts"
   },
   "devDependencies": {
     "@types/node": "22.19.1",

@@ -24,6 +24,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
   - La corrida automática queda en la traza con `iniciada_por: "servidor"` en cada evento, no cuenta como mensaje de la persona y no altera las garantías. Si cambia `examples/erp-sintetico`: `AccionRecomendada` y `accionesRecomendadasDelDia()`, sin tocar la salida de `alertas_del_dia`.
   - En pantallas angostas, la conversación suma el conteo real y "Ver el parte del día", y la pestaña Mesa avisa que llegó.
 
+- `packages/indicadores` (`@agentic-erp/indicadores`): servidor MCP de solo lectura con la tool `consultar_indicador` (`inflacion_mensual` e `inflacion_interanual`), que cumple el contrato (`contexto` requerido, prefijo `consultar_`) y devuelve la forma de métricas que hidrata `KpiTiles`, más serie, URL de la fuente, fecha de consulta y procedencia (`en_vivo`, `cache` o `valor_fijo`). Paso 4 de [ADR-005](docs/adr/ADR-005-especialistas.md).
+  - Por defecto no usa la red: responde con un valor fijo guardado (`src/valores-fijos.json`, capturado el 09/12/2026 de la API del Banco Central: octubre de 2026, 2,2 % mensual y 33,1 % interanual). La consulta en vivo a la API de Estadísticas Monetarias v4.0 se activa con `INDICADORES_EN_VIVO=1` o `enVivo: true`; con `fetch` inyectable, timeout, validación estricta de la respuesta y último valor bueno marcado como viejo si la fuente cae (sin valor guardado, error `FUENTE_NO_DISPONIBLE`).
+  - Devuelve solo números, fechas y valores de listas cerradas: ningún texto de la fuente llega a la salida. Interfaz `FuenteIndicador` como punto de extensión; el respaldo con el archivo del INDEC queda pendiente.
+  - `npm run ejemplo:indicadores`. Todavía no está en las tools de ningún agente.
+
 ### Cambiado
 
 - `apps/web`: los resúmenes de la `ConfirmationCard` y del `DetailCard` apilan etiqueta y valor en pantallas angostas (antes un valor largo quedaba cortado a 390 px).
