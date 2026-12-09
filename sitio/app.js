@@ -23,7 +23,7 @@
   });
   tarjeta.querySelector('[data-descartar]').addEventListener('click', function (e) {
     salida.textContent = texto(e.currentTarget);
-    salida.style.color = 'var(--tenue)';
+    salida.classList.add('tenue');
     botones.forEach(function (b) { b.disabled = true; });
   });
   botonConfirmar.addEventListener('click', function (e) {
