@@ -1,5 +1,7 @@
 'use client';
 
+import { useId, useState } from 'react';
+
 import { Button } from '@/components/ui/button';
 import { Procedencia } from '@/components/genui/Procedencia';
 import type { EstadoApp } from '@/lib/cliente/controlador';
@@ -12,44 +14,64 @@ export function textoModoReal(m: { disponible: boolean; activo: boolean } | unde
   return m.activo ? 'LLM real: activo en este equipo' : 'LLM real: disponible en este equipo, apagado en esta sesión';
 }
 
+/**
+ * Barra superior. En escritorio, una fila: marca, rol, estado de la demo (chips), enlaces y "Empezar de nuevo".
+ * En pantallas angostas queda en dos filas bajas: marca y "Empezar de nuevo"; rol y un "Menu" que despliega el estado de la demo y los enlaces.
+ */
 export function Cabecera({ estado, alReiniciar }: { estado: EstadoApp; alReiniciar: () => void }) {
+  const id = useId();
+  const [abierto, setAbierto] = useState(false);
   const sesion = estado.sesion;
   const usuario = sesion?.usuarios.find((u) => u.rol === estado.rol)?.usuario;
   const real = sesion?.modoReal.activo === true;
   return (
-    <header className="border-b border-trazo">
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-3 pt-1.5 sm:grid-cols-[1fr_auto_auto] sm:px-4 sm:pt-2">
-        <h1 className="font-display text-lg font-semibold sm:text-xl">agentic-erp-core</h1>
-        <nav aria-label="Enlaces" className="col-span-2 row-start-2 flex items-center gap-x-4 text-sm sm:col-span-1 sm:col-start-2 sm:row-start-1">
-          <a href="/componentes" className="underline underline-offset-4">
-            Componentes
-          </a>
-          <a href={URL_REPOSITORIO} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
-            Repositorio<span className="sr-only"> (se abre en otra pestaña)</span>
-          </a>
-        </nav>
-        <Button variant="secondary" className="col-start-2 row-start-1 min-h-8 px-3 py-0.5 sm:col-start-3 sm:min-h-9 sm:py-1" disabled={estado.fase === 'iniciando' || estado.ocupado} onClick={alReiniciar}>
-          Empezar de nuevo
-        </Button>
-      </div>
-      {/* Franja de estado: una sola linea en escritorio, en mono chico y con un separador discreto. */}
-      <div className="datos flex flex-wrap items-center gap-x-2 gap-y-0 px-3 pt-0.5 pb-1 text-[0.6875rem] leading-[14px] sm:px-4 sm:pt-1 sm:pb-1.5 sm:text-xs sm:leading-5 sm:[&>*+*]:before:mr-2 sm:[&>*+*]:before:text-trazo sm:[&>*+*]:before:content-['|']">
-        <p data-modo>{real ? 'Modo real: LLM conectado' : 'Modo demo: LLM guionado, sin red'}</p>
-        <p className="text-tenue" data-modo-real>
-          {textoModoReal(sesion?.modoReal)}
-        </p>
-        <p data-rol-actual>
+    <header className="border-b border-trazo bg-superficie">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 sm:gap-y-2 sm:px-5 sm:py-2.5 lg:flex-nowrap lg:gap-x-2">
+        <div className="order-1 flex min-w-0 flex-1 items-center gap-2.5 lg:flex-none">
+          <span aria-hidden="true" className="flex shrink-0 items-center gap-0.5">
+            <span className="size-2.5 rounded-xs bg-servidor" />
+            <span className="size-2.5 rounded-full border border-dashed border-modelo bg-modelo-f" />
+            <span className="size-2.5 rounded-full bg-persona" />
+          </span>
+          <h1 className="truncate text-lg font-bold tracking-tight">agentic-erp-core</h1>
+        </div>
+        <div aria-hidden="true" className="order-3 basis-full sm:hidden" />
+        <p data-rol-actual className="order-4 min-w-0 flex-1 sm:order-2 sm:flex-none">
           {estado.rol ? (
-            <Procedencia quien="persona" palabra="actuando como" className="py-0">
-              <span>
+            <Procedencia quien="persona" palabra="actuando como" className="flex-nowrap">
+              <span className="text-sm font-semibold">
                 {estado.rol}
-                {usuario ? ` (usuario ${usuario})` : ''}
+                {usuario ? <span className="max-2xl:hidden">{` (usuario ${usuario})`}</span> : null}
               </span>
             </Procedencia>
           ) : (
-            <span className="text-tenue">Sin rol todavía: lo define la frase que elijas</span>
+            <span className="chip max-w-full truncate">Sin rol todavía: lo define la frase que elijas</span>
           )}
         </p>
+        <Button variant="ghost" className="order-5 px-3 sm:hidden" aria-expanded={abierto} aria-controls={`${id}-menu`} onClick={() => setAbierto((a) => !a)}>
+          {abierto ? 'Cerrar menú' : 'Menú'}
+        </Button>
+        {/* Estado de la demo (chips) y enlaces: plegados en pantallas angostas, siempre a la vista desde 640 px. */}
+        <div id={`${id}-menu`} className={abierto ? 'order-6 flex w-full flex-wrap items-center gap-1.5 pb-1.5' : 'hidden sm:contents'}>
+          <p data-modo className="chip sm:order-3">
+            <span aria-hidden="true" className={real ? 'size-1.5 rounded-full bg-modelo' : 'size-1.5 rounded-full bg-servidor'} />
+            {real ? 'Modo real: LLM conectado' : 'Modo demo: LLM guionado, sin red'}
+          </p>
+          <p className="chip sm:order-4" data-modo-real>
+            {textoModoReal(sesion?.modoReal)}
+          </p>
+          <nav aria-label="Enlaces" className="flex items-center gap-1 text-sm font-semibold sm:order-5 sm:ml-auto">
+            <a href="/componentes" className="inline-flex min-h-11 items-center rounded-md px-2.5 text-tenue transition-colors hover:bg-hundido hover:text-tinta active:bg-trazo">
+              Componentes
+            </a>
+            <a href={URL_REPOSITORIO} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-md px-2.5 text-tenue transition-colors hover:bg-hundido hover:text-tinta active:bg-trazo">
+              Repositorio<span className="sr-only"> (se abre en otra pestaña)</span>
+            </a>
+          </nav>
+        </div>
+        <Button variant="secondary" className="order-2 px-3 sm:order-6" disabled={estado.fase === 'iniciando' || estado.ocupado} onClick={alReiniciar}>
+          Empezar de nuevo
+        </Button>
       </div>
     </header>
   );

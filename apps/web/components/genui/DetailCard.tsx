@@ -15,7 +15,7 @@ export function DetailCard({ data, acciones, intentId, emitir }: PropsBase<Detai
         {data.campos.map((c, i) => (
           <div key={`${c.etiqueta}-${i}`} className="contents">
             <dt className="text-tenue">{c.etiqueta}</dt>
-            <dd className="datos break-words text-papel">{formatearTextoDelServidor(c.valor)}</dd>
+            <dd className="datos break-words text-tinta">{formatearTextoDelServidor(c.valor)}</dd>
           </div>
         ))}
       </dl>

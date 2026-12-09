@@ -74,16 +74,16 @@ export function EntradaFrase({ catalogo, deshabilitada, alEnviar }: { catalogo: 
       }}
     >
       {abierta ? (
-        <div className="absolute right-0 bottom-full left-0 z-20 mb-1 rounded-lg border border-tenue bg-carbon-2">
+        <div className="absolute right-0 bottom-full left-0 z-20 mb-2 overflow-hidden rounded-lg border border-trazo bg-superficie shadow-elevada">
           {planas.length === 0 ? (
             <p className="p-3 text-sm text-tenue" role="status">
               Ninguna frase del catálogo coincide con lo que escribiste. Con Enter la mando igual y el servidor te dice si la entiende.
             </p>
           ) : (
-            <ul id={listaId} ref={lista} role="listbox" aria-label="Frases del catálogo" className="max-h-72 overflow-y-auto p-1">
+            <ul id={listaId} ref={lista} role="listbox" aria-label="Frases del catálogo" className="max-h-72 overflow-y-auto p-1.5">
               {grupos.map((g) => (
                 <li key={g.area} role="presentation">
-                  <p id={`${id}-g-${g.area}`} className="px-2 pt-2 pb-1 text-xs font-semibold tracking-wider text-tenue uppercase">
+                  <p id={`${id}-g-${g.area}`} className="px-2.5 pt-2.5 pb-1 text-xs font-semibold tracking-wide text-tenue uppercase">
                     {g.etiqueta}
                   </p>
                   <ul role="group" aria-labelledby={`${id}-g-${g.area}`}>
@@ -101,10 +101,10 @@ export function EntradaFrase({ catalogo, deshabilitada, alEnviar }: { catalogo: 
                           onMouseDown={(ev) => ev.preventDefault()}
                           onClick={() => mandar(e.texto)}
                           onMouseMove={() => setActiva(i)}
-                          className={cn('flex cursor-pointer flex-wrap items-baseline justify-between gap-x-3 rounded-md px-2 py-1.5 text-sm', i === activa ? 'bg-trazo' : 'hover:bg-trazo/60')}
+                          className={cn('flex cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-2.5 py-2 text-sm', i === activa ? 'bg-servidor-f text-tinta' : 'transition-colors hover:bg-hundido active:bg-trazo')}
                         >
                           <span>{e.texto}</span>
-                          <span className="datos text-xs text-tenue">
+                          <span className="chip text-micro">
                             {e.rol}
                             {e.stepUp ? ' · pide supervisor' : ''}
                           </span>
@@ -118,7 +118,7 @@ export function EntradaFrase({ catalogo, deshabilitada, alEnviar }: { catalogo: 
           )}
         </div>
       ) : null}
-      <Label htmlFor={`${id}-texto`} className="mb-1 block text-sm">
+      <Label htmlFor={`${id}-texto`} className="mb-1.5 block text-sm text-tenue">
         Escribí un pedido o elegí una frase del catálogo
       </Label>
       <div className="flex gap-2">
@@ -126,6 +126,7 @@ export function EntradaFrase({ catalogo, deshabilitada, alEnviar }: { catalogo: 
           ref={entrada}
           id={`${id}-texto`}
           role="combobox"
+          data-composer-texto
           aria-expanded={abierta}
           aria-controls={abierta && planas.length > 0 ? listaId : undefined}
           aria-autocomplete="list"
@@ -142,12 +143,12 @@ export function EntradaFrase({ catalogo, deshabilitada, alEnviar }: { catalogo: 
           onFocus={() => setAbierta(true)}
           onBlur={() => setAbierta(false)}
           onKeyDown={alTeclear}
-          className="min-h-10 min-w-0 flex-1 rounded-md border border-tenue bg-carbon px-3 py-2 text-base text-papel placeholder:text-tenue disabled:opacity-50"
+          className="min-h-11 min-w-0 flex-1 rounded-md border border-borde bg-superficie px-3.5 py-2 text-base text-tinta shadow-tarjeta transition-colors placeholder:text-tenue hover:border-tinta/60 disabled:cursor-not-allowed disabled:opacity-50"
         />
-        <Button variant="secondary" aria-expanded={abierta} aria-label="Ver catálogo de frases" aria-controls={listaId} onMouseDown={(e) => e.preventDefault()} onClick={() => (abierta ? setAbierta(false) : (setAbierta(true), entrada.current?.focus()))}>
+        <Button variant="secondary" className="min-h-11" aria-expanded={abierta} aria-label="Ver catálogo de frases" aria-controls={listaId} onMouseDown={(e) => e.preventDefault()} onClick={() => (abierta ? setAbierta(false) : (setAbierta(true), entrada.current?.focus()))}>
           Frases
         </Button>
-        <Button type="submit" variant="primary" disabled={deshabilitada || texto.trim() === ''}>
+        <Button type="submit" variant="primary" className="min-h-11 px-5" disabled={deshabilitada || texto.trim() === ''}>
           Enviar
         </Button>
       </div>

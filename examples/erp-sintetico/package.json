@@ -38,7 +38,8 @@
   "scripts": {
     "demo": "tsx src/demo.ts",
     "auditoria": "tsx src/auditoria.ts",
-    "especialista": "tsx src/especialista-tesoreria.ts"
+    "especialista": "tsx src/especialista-tesoreria.ts",
+    "plantilla": "tsx src/plantilla-ronda.ts"
   },
   "dependencies": {
     "@agentic-erp/core": "0.3.0",

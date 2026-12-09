@@ -60,14 +60,14 @@ export function Mesa({ estado, controlador, visible }: { estado: EstadoApp; cont
   const ahora = estado.garantias?.escriturasConfirmadas;
 
   return (
-    <div className="trama-libro min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-fondo p-3 sm:p-6">
       <h2 className="sr-only">Mesa</h2>
       <div ref={avisosRef} tabIndex={-1} role="region" aria-label="Avisos" aria-live="polite" data-avisos className="foco-programatico mb-3 space-y-3 empty:hidden">
         {estado.avisosMesa.map((a) => (
-          <div key={a.codigo} role="status" data-aviso={a.codigo} className="rounded-lg border border-papel bg-carbon-2 p-3 sm:p-4">
+          <div key={a.codigo} role="status" data-aviso={a.codigo} className="rounded-lg border border-trazo bg-superficie p-4 shadow-tarjeta">
             <p className="text-sm">
               <span className="font-semibold">Aviso</span>
-              <span className="datos ml-2 text-xs text-tenue">{a.codigo}</span>
+              <span className="id ml-2 text-xs text-tenue">{a.codigo}</span>
             </p>
             <p className="mt-1 text-base">{a.mensaje}</p>
             {antes !== undefined && ahora !== undefined ? (
@@ -93,12 +93,12 @@ export function Mesa({ estado, controlador, visible }: { estado: EstadoApp; cont
       ) : null}
 
       {estado.especialista ? (
-        <div className="mb-6">
+        <div className="mb-5">
           <EspecialistaTesoreria estado={estado} controlador={controlador} />
         </div>
       ) : null}
 
-      <div className="mb-6">
+      <div className="mb-5">
         <ParteDelDia parte={estado.parte} hechas={estado.accionesHechas} ocupado={estado.ocupado} accionEnCurso={estado.accionEnCurso} plegado={!vacia} alAccionar={(a, aviso) => void controlador.accionarDesdeParte(a, aviso.titulo)} alReintentar={() => void controlador.reintentarRevision()} />
       </div>
 

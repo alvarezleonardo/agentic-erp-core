@@ -9,37 +9,32 @@ const PALABRA: Record<Quien, string> = {
 };
 
 /**
- * Marca de procedencia de un dato. Nunca solo color: cada una lleva su palabra y su forma.
- *   servidor = sello de borde solido     (lo calculo o lo leyo el servidor)
- *   modelo   = borde punteado            (es una propuesta del modelo, no un hecho)
- *   persona  = linea de firma (subrayado) (lo escribio quien usa la pantalla)
- * Sobre papel claro los colores se redefinen solos (clase `.papel`, ver globals.css).
+ * Marca de procedencia de un dato: una pastilla con color, forma y palabra. Nunca solo color.
+ *   servidor = relleno azul, punto cuadrado        (lo calculo o lo leyo el servidor)
+ *   modelo   = borde punteado ambar, punto hueco   (es una propuesta del modelo, no un hecho)
+ *   persona  = relleno verde, punto redondo        (lo escribio quien usa la pantalla)
+ * Los colores salen de los tokens de globals.css, asi que cambian solos con el tema.
  */
 export function Procedencia({ quien, palabra, children, className }: { quien: Quien; palabra?: string; children?: ReactNode; className?: string }) {
   const marca = (
     <span
       data-marca
       className={cn(
-        'text-[0.6875rem] leading-none font-semibold tracking-wider uppercase',
-        quien === 'servidor' && 'text-servidor',
-        quien === 'modelo' && 'text-modelo',
-        quien === 'persona' && 'text-persona',
+        'inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-micro leading-none font-semibold',
+        quien === 'servidor' && 'border-servidor/40 bg-servidor-f text-servidor',
+        quien === 'modelo' && 'border-dashed border-modelo bg-modelo-f text-modelo',
+        quien === 'persona' && 'border-persona/40 bg-persona-f text-persona',
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn('inline-block size-1.5 shrink-0', quien === 'servidor' && 'rounded-xs bg-servidor', quien === 'modelo' && 'rounded-full border border-modelo', quien === 'persona' && 'rounded-full bg-persona')}
+      />
       {palabra ?? PALABRA[quien]}
     </span>
   );
   return (
-    <span
-      data-procedencia={quien}
-      className={cn(
-        'inline-flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-sm px-1.5 py-1',
-        quien === 'servidor' && 'border border-solid border-servidor',
-        quien === 'modelo' && 'border border-dashed border-modelo',
-        quien === 'persona' && 'border-b-2 border-solid border-persona px-0.5',
-        className,
-      )}
-    >
+    <span data-procedencia={quien} className={cn('inline-flex flex-wrap items-center gap-x-2.5 gap-y-1', className)}>
       {children ? <span>{children}</span> : null}
       {marca}
     </span>

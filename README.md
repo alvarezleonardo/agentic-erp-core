@@ -325,6 +325,16 @@ const r = await sesion.correrRonda('tesoreria', {
 
 Runnable example with the scripted model: `npm run ejemplo:ronda` ([`docs/ejemplos/ronda.md`](docs/ejemplos/ronda.md)). Code: [`packages/core/src/ronda.ts`](packages/core/src/ronda.ts) and `Sesion.correrRonda` in [`Orquestador.ts`](packages/core/src/Orquestador.ts).
 
+### Round templates
+
+When a round needs to hand the specialist something variable, it always uses the same prompt: a fixed `PlantillaRonda` with named variables (`{{memoria}}`), defined once with `definirPlantillaRonda`, immutable, with an `id` and an integer `version`, and no dependencies. Each variable declares a description, whether it is required (or an optional one with a default) and a maximum length. Definition fails if a marker is undeclared, a declared variable is unused or a name is malformed; `completar` fails with a typed `ErrorPlantillaRonda` (missing, undeclared, not a text, too long). Substitution is single-pass, and each value goes between `«` and `»` with those delimiters, brackets and control characters neutralized inside the value, so a value is data and cannot pass for the template's instructions. Variables are for qualitative context and memory; business figures still come from the server through tools.
+
+```ts
+await sesion.correrRonda('tesoreria', { plantilla: PLANTILLA_RONDA_TESORERIA, variables: { memoria: memoria.texto(), situaciones_permitidas: 'pesos_sin_uso', foco: 'los depósitos' }, topeUsd: 0.25, topePasos: 5 });
+```
+
+`plantilla`/`variables` and `consigna`/`contexto` are mutually exclusive. The trace carries `plantilla_id`, `plantilla_version` and the variable names, never their values. Runnable: `npm run ejemplo:plantilla`. Design in [ADR-005](docs/adr/ADR-005-especialistas.md), decision 15.
+
 ## Treasury specialist
 
 Status, stated literally: the treasury example has a specialist that advises with evidence and remembers outcomes. **It already shows in the web demo** (`npm run web:dev`), with the scripted model; with a real model only locally and with the demo's explicit opt-in. There is still no scheduler and no other specialists, and none of this was measured against a real model. You can also see it by running `npm run ejemplo:especialista` and in the tests. Details in [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md) (in Spanish) and [ADR-005](docs/adr/ADR-005-especialistas.md).
@@ -393,6 +403,7 @@ What does not leave: tool arguments, the person's text (unless you pass `incluir
 - Golden evals: 73 phrases with the router plan, tools used and expected component; they run offline and are part of `npm run check`.
 - Specialist round cases: 13 cases (separate from the 73 phrases) that run the treasury specialist with a scripted model; same command, same offline run.
 - `tests/seguridad.test.ts` also covers the specialist flow end to end (round, accept, confirm): the token, the confirmation credential, the reason and the recommendation's destination never reach the model.
+- Round templates: `packages/core/tests/plantillaRonda.test.ts`, plus the round, trace and security cases in `tests/rondas.test.ts` and `tests/seguridad.test.ts` (a hostile value reaches the model as delimited data and never reaches the trace).
 
 ## Eval results
 

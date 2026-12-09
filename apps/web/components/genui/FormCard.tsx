@@ -89,7 +89,7 @@ export function FormCard({ data, acciones, intentId, emitir }: PropsBase<FormCar
       {data.descripcion ? <p className="mb-3 text-sm text-tenue">{data.descripcion}</p> : null}
       <form noValidate onSubmit={(e) => void alEnviar(e)} aria-labelledby={`${id}-t`} className="space-y-4">
         {cantidadErrores > 0 ? (
-          <p role="alert" className="border-l-2 border-rechazo pl-3 text-sm">
+          <p role="alert" className="zona-rechazo px-3 py-2 text-sm">
             <span className="font-semibold text-rechazo">Falta corregir {cantidadErrores === 1 ? 'un campo' : `${cantidadErrores} campos`}. </span>
             Revisá los avisos debajo de cada uno.
           </p>
@@ -118,7 +118,7 @@ export function FormCard({ data, acciones, intentId, emitir }: PropsBase<FormCar
                   <div className="flex gap-4">
                     {(['si', 'no'] as const).map((op) => (
                       <label key={op} className="flex min-h-10 items-center gap-2">
-                        <input type="radio" name={c.id} value={op} checked={valores[c.id] === op} onChange={() => fijar(c.id, op)} className="size-4 accent-papel" />
+                        <input type="radio" name={c.id} value={op} checked={valores[c.id] === op} onChange={() => fijar(c.id, op)} className="size-4 accent-persona" />
                         {op === 'si' ? 'Sí' : 'No'}
                       </label>
                     ))}

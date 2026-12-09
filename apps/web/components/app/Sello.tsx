@@ -15,7 +15,7 @@ export function Sello() {
       initial={quieto ? false : { opacity: 0, scale: 1.7, rotate: -14 }}
       animate={{ opacity: 1, scale: 1, rotate: -5 }}
       transition={{ duration: quieto ? 0 : 0.26, ease: [0.2, 0.9, 0.3, 1] }}
-      className="datos mt-4 inline-block rounded-sm border-2 border-ok px-3 py-1 text-lg font-semibold tracking-widest text-ok uppercase"
+      className="mt-4 inline-block rounded-md border-2 border-ok bg-ok-f px-3.5 py-1 text-lg font-bold tracking-widest text-ok uppercase"
     >
       Confirmado
     </motion.span>
