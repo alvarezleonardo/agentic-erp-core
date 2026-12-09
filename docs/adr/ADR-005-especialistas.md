@@ -1,6 +1,6 @@
 # ADR-005: Especialistas por área que asesoran con evidencia, sin ejecutar
 
-- Estado: propuesto (todavía no implementado; el README se actualizará cuando se implemente, no ahora)
+- Estado: aceptado, implementado en parte. Hecho: memoria y almacén, rondas con marca de origen en el núcleo, servidor de indicadores (valor fijo y consulta real), componente `Recommendation`, y el especialista de tesorería en el núcleo y en `examples/erp-sintetico` con su ejemplo ejecutable, `docs/ejemplos/especialista.md` y los README. Falta: mostrarlo en `apps/web`, el respaldo con el archivo de IPC del INDEC y los casos de eval de rondas (segundo pull request).
 - Relacionada con: ADR-001, ADR-002, ADR-003
 
 ## Contexto
@@ -23,7 +23,7 @@ Se quiere dar un paso más: que cada área tenga un especialista que trabaje por
    No guarda texto libre, montos, motivos, usuarios ni tokens, igual que la memoria de sesión. No guarda `source_id`, porque `ProposalStore` limpia las fuentes a los 15 minutos (`TTL_LIMPIEZA_MS`). La persona puede verla y borrarla.
 7. **Qué significa "aprender" acá, y qué no.** El núcleo sigue sin aprender: no hay ajuste de modelo ni instrucciones que se reescriban solas. Lo que cambia entre días es explícito y acotado: reglas sobre la memoria (por ejemplo, no repetir una recomendación rechazada dentro de un plazo) y un resumen de esa memoria que entra al contexto del agente con el mismo saneamiento por expresión regular que ya usan los desenlaces. Esto reemplaza la afirmación actual del README ("no cambian el comportamiento entre sesiones"): habrá que reescribirla en los dos idiomas cuando se implemente.
 8. **Rondas autónomas.** Una entrada nueva y pública en `Sesion` corre un agente concreto sin pasar por el router (hoy `ejecutarPlan` es privado en `packages/core/src/Orquestador.ts`). Una ronda:
-   - queda marcada en el núcleo como iniciada por el servidor en cada evento de traza (hoy esa marca, `iniciada_por`, solo existe en la web, en `apps/web/lib/servidor/trazaEnVivo.ts`, y no es reentrante: guarda un único valor);
+   - queda marcada en el núcleo como iniciada por el servidor en cada evento de traza (la marca, `iniciada_por`, ya vive en el núcleo; `TrazaEnVivo` en la web ya no es su dueña);
    - no escribe en la memoria de sesión como si fuera un pedido de la persona y no cuenta como turno de la persona;
    - termina siempre en una directiva final (una recomendación, "sin novedades" o un error), como exige ADR-001;
    - se serializa con los turnos de la persona sobre la misma sesión (ver ADR-003, el caso de escrituras concurrentes).
@@ -56,8 +56,8 @@ Se quiere dar un paso más: que cada área tenga un especialista que trabaje por
 ### Costos aceptados
 
 - Aparece un décimo componente: hay que actualizar las pruebas y los textos que enumeran nueve (`README.md`, `README.es.md`, `CHANGELOG.md`, `apps/web/app/componentes/Catalogo.tsx`, `apps/web/tests/genui.test.tsx`).
-- La marca de origen de las corridas pasa al núcleo, y `TrazaEnVivo` tiene que dejar de ser dueña de ese estado.
-- El README deja de poder decir que nada cambia entre sesiones; hay que reescribir esa fila y sus párrafos en los dos idiomas.
+- La marca de origen de las corridas pasó al núcleo y `TrazaEnVivo` dejó de ser dueña de ese estado (hecho).
+- El README deja de poder decir que nada cambia entre sesiones; esa fila y sus párrafos se reescribieron en los dos idiomas (hecho): no se ajusta ningún modelo, lo que cambia son reglas explícitas sobre una memoria cerrada.
 - Un almacén más que operar, con su identidad, su versión y su limpieza.
 - Aviso legal de la fuente: el Banco Central permite reutilizar los datos citando la fuente, pide autorización previa para uso comercial y aclara que su contenido no es asesoramiento financiero. Quien despliegue esto en un producto tiene que revisarlo; el proyecto lo usa como demostración.
 
@@ -80,12 +80,12 @@ Se quiere dar un paso más: que cada área tenga un especialista que trabaje por
 
 Un pull request por paso, en este orden:
 
-1. Este ADR.
-2. Núcleo: memoria del especialista y su almacén.
-3. Núcleo: rondas (entrada en `Sesion`, marca de origen, tope por ronda).
-4. Indicadores: servidor MCP con valor fijo y consulta real opcional.
-5. Contrato y pantalla: componente `Recommendation`.
-6. Ejemplo: especialista de tesorería de punta a punta, evals nuevos y actualización de los README.
+1. Este ADR (hecho).
+2. Núcleo: memoria del especialista y su almacén (hecho).
+3. Núcleo: rondas (entrada en `Sesion`, marca de origen, tope por ronda) (hecho).
+4. Indicadores: servidor MCP con valor fijo y consulta real opcional (hecho; falta el respaldo del INDEC).
+5. Contrato y pantalla: componente `Recommendation` (hecho en el contrato y el núcleo).
+6. Ejemplo: especialista de tesorería de punta a punta, evals nuevos y actualización de los README. Hecho la primera mitad: núcleo (aceptar por id, evidencia de varias lecturas, ganchos), ejemplo y README. Falta la web y los evals de rondas.
 
 ## Cómo se va a verificar
 

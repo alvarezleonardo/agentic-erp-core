@@ -6,6 +6,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Agregado
 
+- Especialista de tesorería de punta a punta en el núcleo y en `examples/erp-sintetico` (ADR-005, primera mitad del paso 6; la web todavía no lo muestra).
+  - Núcleo: aceptar una `Recommendation` se resuelve por `recomendacion_id` en el servidor, con el permiso del rol de quien acepta y preparando la operación como un comando de esa persona; el destino (`preparar_*` o lectura, nunca `confirmar_*`) vive en un registro por tenant del `Orquestador` con vigencia propia (`RegistroRecomendaciones`, 24 horas por defecto). Ganchos `alRecomendacion` (emitida, aceptada, descartada), `situacionesPermitidas` en `correrRonda` y evidencia de otras lecturas de la misma corrida (`data.fuentes_adicionales`). Al modelo ya no le llegan la `tool` ni los `args` del destino.
+  - Contrato: `RecomendacionServidor.accion` lleva `tool` y `args`; `Recommendation` suma `fuentes_adicionales` (opcional, hasta 4 ids).
+  - Ejemplo: tool `sugerir_recomendaciones_tesoreria` con cuatro situaciones, `correrRondaTesoreria` (pre-chequeo por cálculo, filtro de la memoria, ronda de solo lectura) y `npm run ejemplo:especialista`, con su página en `docs/ejemplos/especialista.md`.
 - `apps/web`: superficie web de referencia (Next.js 16, build con webpack) para los componentes de `contracts/genui`.
   - Renderer genérico que valida cada sobre y dibuja los diez componentes, con la procedencia de cada dato marcada (servidor, propuesta del modelo, escrito por la persona). Catálogo en `/componentes`.
   - Servidor del modo demo (`/api/sesion`): una sesión por navegador con su ERP sintético, un LLM guionado y la traza en vivo; sin red ni claves. El modo con LLM real existe solo en local, con opt-in explícito, y queda deshabilitado en Vercel.

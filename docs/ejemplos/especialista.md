@@ -1,0 +1,57 @@
+# Especialista de tesorería
+
+Ejemplo de punta a punta de [ADR-005](../adr/ADR-005-especialistas.md): un especialista que asesora con evidencia, recuerda qué hizo la persona con sus consejos y no ejecuta nada. Código: [`examples/erp-sintetico/src/especialista-tesoreria.ts`](../../examples/erp-sintetico/src/especialista-tesoreria.ts) (el ejemplo) y [`especialista.ts`](../../examples/erp-sintetico/src/especialista.ts) (`correrRondaTesoreria` y `ServicioEspecialistas`). Se corre con `npm run ejemplo:especialista`, con el modelo guionado y sin red; una prueba (`examples/erp-sintetico/tests/especialista.test.ts`) verifica la salida. **La web todavía no lo muestra.**
+
+## Flujo
+
+1. El despliegue dispara la ronda (`correrRondaTesoreria`). Antes de gastar una llamada al modelo consulta al servidor las situaciones (`sugerir_recomendaciones_tesoreria`, cálculo determinista) y descarta las que la memoria marca como rechazadas hace menos del plazo de silencio (7, 14 o 30 días; 14 por defecto). Si no queda ninguna, no hay ronda con modelo.
+2. En la ronda, con un rol de solo lectura y topes de gasto y de pasos, el modelo lee las recomendaciones del ERP y el indicador de inflación, elige una de las situaciones permitidas y la muestra con `Recommendation`. El núcleo rechaza una situación que no esté permitida. `consejo` y `motivo` no llevan dígitos; la evidencia la arma el servidor, con valor, origen y fecha, y suma las lecturas que el modelo nombra en `data.fuentes_adicionales` (hasta 4 lecturas y 8 valores en total).
+3. La recomendación queda en la memoria como `pendiente` (gancho `alRecomendacion`, evento `emitida`) y su destino queda en el registro del `Orquestador`.
+4. La persona toca "Aceptar" o "Descartar". La pantalla manda solo `recomendacion_id`. Aceptar: el servidor busca el destino por id en el tenant de la persona, verifica el permiso del rol de ESA persona y prepara la operación como un comando suyo (sin la marca `iniciada_por: servidor`); queda una `ConfirmationCard` y la confirmación sigue yendo por el `Confirmador`. Descartar anota un rechazo.
+5. En la ronda siguiente la memoria tiene efecto: la situación rechazada recientemente no se vuelve a recomendar.
+
+## Situaciones
+
+Salen de `sugerir_recomendaciones_tesoreria` (`ErpSintetico.sugerirRecomendacionesTesoreria`). Cada una lleva código, prioridad, título, evidencia con origen y fecha y, si corresponde, una acción con la tool y los argumentos que arma el servidor.
+
+| Situación | Prioridad | Cuándo dispara | Acción |
+|---|---|---|---|
+| `deposito_con_diferencia` | alta | un depósito de caja que el banco acreditó con otro importe (con la semilla, el del 12/03/2026) | lectura `conciliar_depositos` |
+| `deposito_sin_acreditar` | media (baja dentro de la ventana de acreditación) | un depósito que no figura en el extracto (con la semilla, el del 26/03/2026) | lectura `conciliar_depositos` |
+| `pagos_sin_cobertura` | alta | el saldo de la cuenta de pagos, neto de débitos pendientes, no cubre lo vencido más lo que vence en 7 días | `preparar_transferencia_interna` desde la cuenta en USD con más saldo |
+| `pesos_sin_uso` | media | saldo en pesos de 5.000.000,00 o más sin obligaciones en pesos | ninguna: solo aconseja |
+
+Con la semilla disparan tres; `pagos_sin_cobertura` no (la cuenta de pagos tiene saldo de sobra) y se prueba con datos modificados. No se tocó la semilla. En `pagos_sin_cobertura` el importe de la transferencia es el faltante que calcula el servidor, acotado por el saldo de la cuenta de origen: no es un monto elegido a mano ni por el modelo, y la persona lo ve en la confirmación.
+
+## Salida del ejemplo
+
+```text
+Día 1 (2026-03-31): estado=resultado, situaciones=[deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], silenciadas=[], modelo consultado=true
+  recomendación: deposito_con_diferencia (alta) con acción «Ver la conciliación del depósito»
+  - Importe que salió de la caja: 470.24 USD (ERP sintético: conciliación de depósitos, 2026-03-31T08:00:00.000Z)
+  - Importe que acreditó el banco: 350.24 USD (ERP sintético: conciliación de depósitos, 2026-03-31T08:00:00.000Z)
+  - Diferencia: -120.00 USD (ERP sintético: conciliación de depósitos, 2026-03-31T08:00:00.000Z)
+  - Fecha del depósito: 2026-03-12 (ERP sintético: conciliación de depósitos, 2026-03-31T08:00:00.000Z)
+  memoria: Recomendaciones previas: deposito_con_diferencia conciliar_depositos 2026-03-31 pendiente.
+  la persona descarta la recomendación; memoria: Recomendaciones previas: deposito_con_diferencia conciliar_depositos 2026-03-31 rechazada.
+Día 2 (2026-04-02): estado=resultado, situaciones=[deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], silenciadas=[deposito_con_diferencia], modelo consultado=true
+  recomendación: pesos_sin_uso (media); consejo del modelo sin cifras: «Conviene darle un destino al saldo en pesos antes de que la inflación lo siga erosionando.»
+  - Saldo en bancos en ARS: 8992500.00 ARS (ERP sintético: posición de tesorería, 2026-03-31T08:00:00.000Z)
+  - Obligaciones en ARS de los próximos 7 días: 0.00 ARS (ERP sintético: posición de tesorería, 2026-03-31T08:00:00.000Z)
+  - Fecha del saldo: 2026-03-31 (ERP sintético: posición de tesorería, 2026-03-31T08:00:00.000Z)
+  - Inflación mensual (octubre de 2026): 2.2 % (Banco Central de la República Argentina, API de Estadísticas Monetarias v4.0, 2026-12-09T13:26:00.000Z)
+  memoria: Recomendaciones previas: deposito_con_diferencia conciliar_depositos 2026-03-31 rechazada; pesos_sin_uso 2026-04-02 pendiente.
+Día 3 (2026-04-03), con todo rechazado hace poco: estado=silenciadas, situaciones=[deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], silenciadas=[deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], modelo consultado=false
+```
+
+El reloj del ERP se fija por día, pero la fecha de los datos (`HOY`) es una constante, así que lo que cambia de un día a otro son los ids de las recomendaciones y las fechas de la memoria.
+
+## Qué garantiza
+
+- La ronda nunca produce `propuesta_guardada` ni llama a `confirmar_*`.
+- Una recomendación solo se puede aceptar una vez y no se acciona después de descartada; un id inventado, de otro tenant o vencido avisa y no llama al servidor.
+- Un destino `confirmar_*` sembrado a mano se descarta al emitir y, si igual llegara al registro, aceptar no lo ejecuta.
+- El destino (tool y args) no llega al modelo ni a la pantalla.
+- La memoria guarda identificadores, no texto libre ni montos.
+
+Pruebas: `packages/core/tests/recomendaciones.test.ts` y `examples/erp-sintetico/tests/especialista.test.ts`.

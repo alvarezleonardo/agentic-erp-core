@@ -6,12 +6,12 @@ Playbook: [`agentes/tesoreria/playbook.md`](../../examples/erp-sintetico/src/age
 
 ## Tools
 
-- Lectura: `listar_cuentas_bancarias` (saldo de cada cuenta en su moneda y los códigos `cuenta_id`), `listar_movimientos_bancarios` (extracto filtrado por cuenta, período y tipo), `conciliar_depositos` (cruza los egresos «Depósito bancario» de la caja con los créditos del banco) y `posicion_tesoreria` (caja, bancos, pagos pendientes de débito y vencimientos a proveedores de los próximos 7 días).
+- Lectura: `listar_cuentas_bancarias` (saldo de cada cuenta en su moneda y los códigos `cuenta_id`), `listar_movimientos_bancarios` (extracto filtrado por cuenta, período y tipo), `conciliar_depositos` (cruza los egresos «Depósito bancario» de la caja con los créditos del banco) y `posicion_tesoreria` (caja, bancos, pagos pendientes de débito y vencimientos a proveedores de los próximos 7 días). Para el especialista, `sugerir_recomendaciones_tesoreria` calcula las situaciones que vale la pena mirar, con evidencia y origen, y `consultar_indicador` (del servidor de indicadores) trae la inflación.
 - Escritura: `preparar_transferencia_interna`. Solo arma la propuesta; la confirma la persona desde la pantalla (`confirmar_transferencia_interna`, que el agente no tiene). Pueden prepararla los roles operador, supervisor y gerente.
 
 ## Componentes
 
-`DataTable`, `KpiTiles`, `DetailCard`, `ConfirmationCard`, `FormCard`, más los comunes (`Clarification`, `ErrorNotice`, `StatusToast`).
+`DataTable`, `KpiTiles`, `DetailCard`, `ConfirmationCard`, `FormCard`, `Recommendation` (solo en la ronda del especialista), más los comunes (`Clarification`, `ErrorNotice`, `StatusToast`).
 
 ## Datos
 
@@ -64,3 +64,7 @@ Una cuenta es en USD y la otra en ARS: el servidor rechaza la operación y el ag
 > transferí del Galicia al Nación
 
 Falta el importe, así que el agente lo pide con un formulario (`FormCard`) y no lo inventa.
+
+## Ronda del especialista
+
+Además de responder lo que la persona pide, el área tiene un especialista que corre una ronda por su cuenta (sin persona, solo lectura) y puede mostrar una `Recommendation` con evidencia de varias lecturas. La memoria evita repetir lo que la persona rechazó hace poco, y aceptar prepara la operación con el permiso de quien acepta, sin ejecutarla. Las situaciones, el flujo y la salida están en [`docs/ejemplos/especialista.md`](../ejemplos/especialista.md). La web todavía no muestra esta ronda.
