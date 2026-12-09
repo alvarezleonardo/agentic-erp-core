@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Etiqueta } from '@/components/ui/etiqueta';
 import { pasoActual, pasosCumplidos, type ContextoRecorrido } from '@/lib/cliente/recorridos';
 import type { Recorrido } from '@/lib/servidor/catalogo';
 import type { RespuestaCrearSesion } from '@/lib/servidor/tipos';
@@ -51,7 +52,7 @@ export function GuiaRecorrido({
           const ahora = i === actual;
           return (
             <li key={i} aria-current={ahora ? 'step' : undefined} data-paso={i + 1} data-estado={hecho ? 'hecho' : ahora ? 'ahora' : 'pendiente'} className={cn('rounded-md px-2.5 py-1.5', hecho ? 'bg-superficie/70' : ahora ? 'border border-tinta/30 bg-superficie shadow-tarjeta' : 'text-tenue')}>
-              <span className={cn('mr-2 inline-block rounded-full px-2 py-0.5 text-[0.6875rem] leading-none font-bold uppercase', hecho ? 'bg-ok-f text-ok' : ahora ? 'bg-tinta text-superficie' : 'bg-hundido text-tenue')}>{hecho ? 'Hecho' : ahora ? 'Ahora' : 'Después'}</span>
+              <Etiqueta tono={hecho ? 'ok' : ahora ? 'invertida' : 'neutra'} className="mr-2 uppercase">{hecho ? 'Hecho' : ahora ? 'Ahora' : 'Después'}</Etiqueta>
               {p.pista}
             </li>
           );

@@ -50,7 +50,7 @@ export function Pestanas({ activa, novedades, alCambiar }: { activa: IdPestana; 
             data-novedad={novedades[p.id] && !seleccionada}
             onClick={() => alCambiar(p.id)}
             onKeyDown={(e) => alTeclear(e, i)}
-            className={cn('min-h-12 cursor-pointer border-b-[3px] px-2 py-2 text-sm font-semibold transition-colors', seleccionada ? 'border-servidor text-tinta' : 'border-transparent text-tenue hover:text-tinta')}
+            className={cn('min-h-12 cursor-pointer border-b-4 px-2 py-2 text-sm font-semibold transition-colors', seleccionada ? 'border-servidor text-tinta' : 'border-transparent text-tenue hover:text-tinta')}
           >
             {p.texto}
             {novedades[p.id] && !seleccionada ? (

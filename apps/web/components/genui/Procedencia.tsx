@@ -20,7 +20,7 @@ export function Procedencia({ quien, palabra, children, className }: { quien: Qu
     <span
       data-marca
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[0.6875rem] leading-none font-semibold',
+        'inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-micro leading-none font-semibold',
         quien === 'servidor' && 'border-servidor/40 bg-servidor-f text-servidor',
         quien === 'modelo' && 'border-dashed border-modelo bg-modelo-f text-modelo',
         quien === 'persona' && 'border-persona/40 bg-persona-f text-persona',
@@ -28,7 +28,7 @@ export function Procedencia({ quien, palabra, children, className }: { quien: Qu
     >
       <span
         aria-hidden="true"
-        className={cn('inline-block size-1.5 shrink-0', quien === 'servidor' && 'rounded-[1px] bg-servidor', quien === 'modelo' && 'rounded-full border border-modelo', quien === 'persona' && 'rounded-full bg-persona')}
+        className={cn('inline-block size-1.5 shrink-0', quien === 'servidor' && 'rounded-xs bg-servidor', quien === 'modelo' && 'rounded-full border border-modelo', quien === 'persona' && 'rounded-full bg-persona')}
       />
       {palabra ?? PALABRA[quien]}
     </span>

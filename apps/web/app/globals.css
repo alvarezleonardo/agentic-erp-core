@@ -46,6 +46,11 @@
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
 
+  /* Escala tipografica de apoyo: micro es el cuerpo de las pastillas y rotulos (el resto usa la escala de Tailwind). */
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 1;
+
+  --radius-xs: 2px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -54,6 +59,7 @@
   /* Elevacion: dos niveles. La tarjeta descansa; la pieza protagonista (recomendacion, confirmacion) se despega. */
   --shadow-tarjeta: 0 1px 2px rgb(16 27 44 / 0.06), 0 0 0 1px rgb(16 27 44 / 0.02);
   --shadow-elevada: 0 18px 40px -18px rgb(16 27 44 / 0.35), 0 4px 10px -4px rgb(16 27 44 / 0.12);
+  --shadow-cinta: 0 -8px 24px -16px rgb(16 27 44 / 0.25);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -79,6 +85,7 @@
 
     --shadow-tarjeta: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.02);
     --shadow-elevada: 0 18px 40px -18px rgb(0 0 0 / 0.7), 0 4px 10px -4px rgb(0 0 0 / 0.5);
+    --shadow-cinta: 0 -8px 24px -16px rgb(0 0 0 / 0.6);
   }
 }
 
@@ -173,6 +180,21 @@
     border: 1px solid var(--color-trazo);
   }
 
+  /* Panel: la superficie base de la interfaz (tarjetas, filas, cuadros). Una sola definicion para todas. */
+  .panel {
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--color-trazo);
+    background-color: var(--color-superficie);
+    box-shadow: var(--shadow-tarjeta);
+  }
+
+  /* Esqueleto de carga: una forma gris que imita el contenido que va a llegar. Pulso suave; quieto con movimiento reducido. */
+  .skeleton {
+    border-radius: var(--radius-sm);
+    background-color: var(--color-trazo);
+    animation: gu-pulso 1.4s ease-in-out infinite;
+  }
+
   /* Chip de estado: pastilla discreta para metadatos (modo, rol, rol requerido). */
   .chip {
     display: inline-flex;
@@ -245,6 +267,12 @@
   animation: gu-impreso 640ms steps(12, end) 380ms backwards;
 }
 
+@keyframes gu-pulso {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 @keyframes gu-linea {
   from {
     opacity: 0;
@@ -300,7 +328,8 @@
   .gu-monto-revelado,
   .gu-tesis,
   .gu-linea,
-  .gu-mensaje {
+  .gu-mensaje,
+  .skeleton {
     animation: none !important;
   }
   *,

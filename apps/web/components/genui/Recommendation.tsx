@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { formatearDecimal, formatearDinero, formatearFecha, formatearFechaHora, formatearPorcentaje } from '@/lib/genui/formato';
 import { quienPuso } from '@/lib/genui/procedencia';
 import type { RecommendationV1Data } from '@/generado/tipos';
-import { cn } from '@/lib/utils';
+import { Etiqueta } from '@/components/ui/etiqueta';
 import { Acciones } from './Acciones';
 import { Procedencia } from './Procedencia';
 import { Tarjeta } from './Tarjeta';
@@ -26,9 +26,9 @@ export function formatearValorEvidencia(v: Valor): string {
 
 /** La prioridad se dice con palabra, con forma de borde y con color, no solo con color. */
 const PRIORIDAD = {
-  alta: { palabra: 'Prioridad alta', clase: 'border-solid border-rechazo/50 bg-rechazo-f text-rechazo' },
-  media: { palabra: 'Prioridad media', clase: 'border-dashed border-tinta/50 bg-hundido text-tinta' },
-  baja: { palabra: 'Prioridad baja', clase: 'border-dotted border-borde bg-hundido text-tenue' },
+  alta: { palabra: 'Prioridad alta', tono: 'rechazo', estilo: 'solido' },
+  media: { palabra: 'Prioridad media', tono: 'tinta', estilo: 'punteado' },
+  baja: { palabra: 'Prioridad baja', tono: 'neutra', estilo: 'puntos' },
 } as const;
 
 export function Recommendation({ data, acciones, intentId, emitir }: PropsBase<DatosRecommendation>) {
@@ -38,7 +38,7 @@ export function Recommendation({ data, acciones, intentId, emitir }: PropsBase<D
     <Tarjeta
       titulo={data.titulo}
       tituloId={`${id}-t`}
-      marca={<span className={cn('rounded-full border px-2.5 py-1 text-[0.6875rem] leading-none font-bold', prioridad.clase)}>{prioridad.palabra}</span>}
+      marca={<Etiqueta tono={prioridad.tono} estilo={prioridad.estilo}>{prioridad.palabra}</Etiqueta>}
       className="@container rounded-xl p-4 shadow-elevada sm:p-6"
       data-componente="Recommendation"
       data-recomendacion={data.recomendacion_id}

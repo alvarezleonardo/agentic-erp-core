@@ -2,6 +2,7 @@
 
 import { useId } from 'react';
 import { Button } from '@/components/ui/button';
+import { Esqueleto } from '@/components/ui/esqueleto';
 import { GenUiRenderer } from '@/components/genui/GenUiRenderer';
 import { Procedencia } from '@/components/genui/Procedencia';
 import { ROL_ESPECIALISTA_INICIAL, type Controlador, type EstadoApp } from '@/lib/cliente/controlador';
@@ -33,7 +34,7 @@ function Memoria({ v, ocupado, alBorrar }: { v: VistaEspecialista; ocupado: bool
   const { recuerdos, preferencias } = v.memoria;
   return (
     <details data-memoria className="mt-4 rounded-lg border border-trazo bg-superficie p-3.5 shadow-tarjeta">
-      <summary className="cursor-pointer rounded-md text-sm font-semibold text-servidor hover:underline">
+      <summary className="flex min-h-11 cursor-pointer items-center transition-colors rounded-md text-sm font-semibold text-servidor hover:underline">
         Lo que recuerda el especialista <span className="datos font-normal text-tenue">({recuerdos.length})</span>
       </summary>
       <div className="mt-3 space-y-3">
@@ -105,9 +106,14 @@ export function EspecialistaTesoreria({ estado, controlador }: { estado: EstadoA
 
       <div className="mt-3" aria-live="polite" aria-busy={v.estado === 'revisando' || undefined}>
         {v.estado === 'revisando' ? (
-          <p role="status" className="text-tenue" data-especialista-revisando>
-            El especialista está revisando tesorería…
-          </p>
+          <div className="panel space-y-3 p-5" data-especialista-revisando>
+            <p role="status" className="text-sm font-semibold text-tenue">
+              El especialista está revisando tesorería…
+            </p>
+            <Esqueleto className="h-5 w-3/4" />
+            <Esqueleto className="h-20 w-full" />
+            <Esqueleto className="h-28 w-full" />
+          </div>
         ) : null}
         {hayRecomendacion ? (
           <div data-recomendacion-del-especialista>

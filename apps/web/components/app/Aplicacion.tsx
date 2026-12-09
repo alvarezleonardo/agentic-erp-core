@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
+import { Esqueleto } from '@/components/ui/esqueleto';
 import { Controlador } from '@/lib/cliente/controlador';
 import type { ContextoRecorrido } from '@/lib/cliente/recorridos';
 import { useMedia } from '@/lib/cliente/useMedia';
@@ -72,10 +73,31 @@ export function Aplicacion() {
     <div className="flex h-dvh flex-col overflow-hidden">
       <Cabecera estado={estado} alReiniciar={reiniciar} />
       {cargando ? (
-        <main className="p-6" aria-busy="true">
-          <p role="status" className="text-tenue">
+        <main className="min-h-0 flex-1 bg-fondo lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]" aria-busy="true">
+          <p role="status" className="sr-only">
             Abriendo la sesión de demo…
           </p>
+          {/* Esqueleto con la forma de la pantalla: recorridos y mensajes a la izquierda, recomendacion y parte a la derecha. */}
+          <div className="space-y-3 border-trazo bg-superficie p-3 sm:p-5 lg:border-r">
+            <Esqueleto className="h-5 w-40" />
+            <div className="panel space-y-px overflow-hidden p-0">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="space-y-2 border-b border-trazo p-3.5 last:border-b-0">
+                  <Esqueleto className="h-4 w-2/3" />
+                  <Esqueleto className="h-3.5 w-full" />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="hidden space-y-4 p-6 lg:block">
+            <Esqueleto className="h-7 w-64" />
+            <div className="panel space-y-3 p-6">
+              <Esqueleto className="h-5 w-3/4" />
+              <Esqueleto className="h-20 w-full" />
+              <Esqueleto className="h-32 w-full" />
+            </div>
+            <Esqueleto className="h-14 w-full" />
+          </div>
         </main>
       ) : (
         <>

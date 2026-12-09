@@ -23,7 +23,7 @@ export function ComprobanteDeMuestra() {
           </p>
         </div>
         <p className="mt-2">
-          <span className="inline-block rounded-full bg-tinta px-2.5 py-1 text-[0.6875rem] leading-none font-bold tracking-wide text-superficie">MUESTRA</span>
+          <span className="inline-block rounded-full bg-tinta px-2.5 py-1 text-micro leading-none font-bold tracking-wide text-superficie">MUESTRA</span>
         </p>
         <p className="mt-2 text-lg leading-tight font-bold tracking-tight">Egreso de caja: ··········</p>
         <div role="separator" className="my-3 border-t-2 border-dotted border-borde" />
@@ -66,7 +66,7 @@ export function Tesis({ compacta = false, resumenParte, alVerParte }: { compacta
         <Titular className={cn('font-bold tracking-tight text-balance text-tinta', compacta ? 'text-xl leading-tight' : 'text-2xl leading-tight sm:text-3xl')}>El modelo propone. La persona decide.</Titular>
         {compacta ? null : (
           <details className="group" data-muestra-desplegable>
-            <summary className="cursor-pointer rounded-md px-1 py-1 text-sm font-semibold text-servidor hover:underline">
+            <summary className="flex min-h-11 cursor-pointer items-center transition-colors rounded-md px-1 py-1 text-sm font-semibold text-servidor hover:underline">
               <span className="group-open:hidden">Ver el comprobante de muestra</span>
               <span className="hidden group-open:inline">Ocultar el comprobante de muestra</span>
             </summary>

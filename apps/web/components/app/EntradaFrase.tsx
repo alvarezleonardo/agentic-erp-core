@@ -101,10 +101,10 @@ export function EntradaFrase({ catalogo, deshabilitada, alEnviar }: { catalogo: 
                           onMouseDown={(ev) => ev.preventDefault()}
                           onClick={() => mandar(e.texto)}
                           onMouseMove={() => setActiva(i)}
-                          className={cn('flex cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-2.5 py-2 text-sm', i === activa ? 'bg-servidor-f text-tinta' : 'hover:bg-hundido')}
+                          className={cn('flex cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-2.5 py-2 text-sm', i === activa ? 'bg-servidor-f text-tinta' : 'transition-colors hover:bg-hundido active:bg-trazo')}
                         >
                           <span>{e.texto}</span>
-                          <span className="chip text-[0.6875rem]">
+                          <span className="chip text-micro">
                             {e.rol}
                             {e.stepUp ? ' · pide supervisor' : ''}
                           </span>
@@ -126,6 +126,7 @@ export function EntradaFrase({ catalogo, deshabilitada, alEnviar }: { catalogo: 
           ref={entrada}
           id={`${id}-texto`}
           role="combobox"
+          data-composer-texto
           aria-expanded={abierta}
           aria-controls={abierta && planas.length > 0 ? listaId : undefined}
           aria-autocomplete="list"

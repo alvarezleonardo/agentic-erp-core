@@ -2,6 +2,8 @@
 
 import { useId } from 'react';
 import { Button } from '@/components/ui/button';
+import { Esqueleto } from '@/components/ui/esqueleto';
+import { Etiqueta } from '@/components/ui/etiqueta';
 import { Procedencia } from '@/components/genui/Procedencia';
 import type { EstadoParte } from '@/lib/cliente/controlador';
 import type { AccionAviso, AvisoParte, PrioridadAviso } from '@/lib/servidor/tipos';
@@ -18,7 +20,7 @@ const PRIORIDADES: readonly { id: PrioridadAviso; etiqueta: string }[] = [
  * No se usan servidor/persona/modelo: esos colores significan procedencia.
  *   alta  -> rechazo sobre su relleno: 5,75   media -> tinta sobre hundido: 15 o mas   baja -> tenue sobre hundido: 6,86
  */
-const COLOR_REGLA: Record<PrioridadAviso, string> = { alta: 'border-rechazo/60 bg-rechazo-f text-rechazo', media: 'border-tinta/40 bg-hundido text-tinta', baja: 'border-borde bg-hundido text-tenue' };
+const TONO: Record<PrioridadAviso, 'rechazo' | 'tinta' | 'neutra'> = { alta: 'rechazo', media: 'tinta', baja: 'neutra' };
 
 /** Cuantos avisos hay, en cuantas areas y cuantas acciones del parte ya se confirmaron: todo derivado de lo que mando el servidor. */
 export function contarParte(avisos: readonly AvisoParte[], hechas: readonly string[] = []): { avisos: number; areas: number; hechos: number } {
@@ -84,10 +86,10 @@ function Asiento({ aviso, indice, hechas, ocupado, accionEnCurso, alAccionar }: 
       aria-busy={enCurso || undefined}
       className={cn('gu-linea', RETRASO[indice % RETRASO.length], 'grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-trazo py-3.5 first:border-t-0 @lg:grid-cols-[4.75rem_minmax(0,1fr)_minmax(10rem,14rem)]', hecho && 'opacity-90')}
     >
-      <p data-margen className={cn('row-span-2 h-fit w-fit rounded-full border px-2.5 py-1 text-[0.6875rem] leading-none font-bold @lg:row-span-1', COLOR_REGLA[aviso.prioridad])}>
+      <Etiqueta data-margen tono={TONO[aviso.prioridad]} className="row-span-2 h-fit w-fit @lg:row-span-1">
         {etiqueta}
         <span className="sr-only"> prioridad</span>
-      </p>
+      </Etiqueta>
       <div className="min-w-0">
         <h4 className="font-semibold text-balance text-tinta">{aviso.titulo}</h4>
         <p className="mt-0.5 text-sm text-tenue">{aviso.porQue}</p>
@@ -116,7 +118,7 @@ export function ParteDelDia({ parte, hechas, ocupado, accionEnCurso, plegado, al
   return (
     <section aria-labelledby={`${id}-titulo`} data-parte data-estado-parte={parte.estado} className="@container rounded-lg border border-trazo bg-superficie shadow-tarjeta">
       <details open={!plegado} key={plegado ? 'plegado' : 'abierto'} className="group">
-        <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-3.5 sm:px-5">
+        <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-3.5 transition-colors hover:bg-hundido sm:px-5">
           <h2 id={`${id}-titulo`} className="text-lg font-bold tracking-tight">
             Parte del día
           </h2>
@@ -133,9 +135,20 @@ export function ParteDelDia({ parte, hechas, ocupado, accionEnCurso, plegado, al
 
         <div className="border-t border-trazo px-4 pb-4 sm:px-5">
           {parte.estado === 'cargando' ? (
-            <p role="status" className="py-3 text-tenue" data-parte-cargando>
-              Revisando las áreas…
-            </p>
+            <div className="space-y-3 py-3" data-parte-cargando>
+              <p role="status" className="sr-only">
+                Revisando las áreas…
+              </p>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex items-start gap-3">
+                  <Esqueleto className="h-6 w-16 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <Esqueleto className="h-4 w-2/3" />
+                    <Esqueleto className="h-3.5 w-full" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : null}
 
           {parte.estado === 'error' ? (
@@ -160,9 +173,12 @@ export function ParteDelDia({ parte, hechas, ocupado, accionEnCurso, plegado, al
               <p className="-mt-2 mb-3 text-sm text-tenue">Reglas fijas del servidor: no interviene ningún modelo. Cada recomendación termina en el comprobante de siempre, que confirma una persona.</p>
 
               {listo.avisos.length === 0 ? (
-                <p className="py-2" data-parte-vacio>
-                  Sin novedades: la revisión no encontró nada para atender.
-                </p>
+                <div className="flex flex-wrap items-center gap-3 py-2" data-parte-vacio>
+                  <p>Sin novedades: la revisión no encontró nada para atender.</p>
+                  <Button variant="secondary" onClick={alReintentar}>
+                    Volver a revisar
+                  </Button>
+                </div>
               ) : (
                 PRIORIDADES.map((p) => {
                   const avisos = listo.avisos.filter((a) => a.prioridad === p.id);

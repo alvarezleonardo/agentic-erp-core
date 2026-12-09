@@ -150,7 +150,7 @@ export function Conversacion({ estado, controlador, contextoRecorrido, tesisComp
         ) : null}
         {/* Con un recorrido en marcha la lista se pliega: la guia y la conversacion necesitan el lugar. */}
         <details open={!activo} className="group" data-lista-recorridos>
-          <summary className="flex cursor-pointer items-center justify-between gap-3 rounded-md py-1">
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 -mx-1 rounded-md px-1 transition-colors hover:bg-hundido">
             <h2 className="text-base font-bold tracking-tight" id="t-recorridos">
               Recorridos guiados
             </h2>
@@ -164,7 +164,7 @@ export function Conversacion({ estado, controlador, contextoRecorrido, tesisComp
                 <li key={r.id}>
                   <button
                     type="button"
-                    className={cn('group/fila flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-hundido disabled:cursor-not-allowed disabled:opacity-50', elegido && 'bg-servidor-f hover:bg-servidor-f')}
+                    className={cn('group/fila flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-hundido active:bg-trazo disabled:cursor-not-allowed disabled:opacity-50', elegido && 'bg-servidor-f hover:bg-servidor-f')}
                     aria-current={elegido ? 'true' : undefined}
                     disabled={estado.ocupado}
                     onClick={() => void controlador.iniciarRecorrido(r)}
@@ -173,7 +173,7 @@ export function Conversacion({ estado, controlador, contextoRecorrido, tesisComp
                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <span className="text-sm font-semibold text-tinta">{r.titulo}</span>
-                        <span className="chip text-[0.6875rem]">rol: {r.rol}</span>
+                        <span className="chip text-micro">rol: {r.rol}</span>
                       </span>
                       <span className="text-sm font-normal text-tenue">{r.demuestra}</span>
                     </span>
@@ -206,8 +206,11 @@ export function Conversacion({ estado, controlador, contextoRecorrido, tesisComp
           </p>
         ) : null}
         {estado.turnos.length === 0 ? (
-          <div className="flex h-full min-h-32 items-center justify-center rounded-lg border border-dashed border-borde p-4 text-center">
+          <div className="flex h-full min-h-32 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-borde p-4 text-center">
             <p className="max-w-xs text-sm text-tenue">Todavía no hay mensajes. Elegí un recorrido guiado arriba, o una frase del catálogo abajo.</p>
+            <Button variant="secondary" onClick={() => document.querySelector<HTMLInputElement>('[data-composer-texto]')?.focus()}>
+              Escribir un pedido
+            </Button>
           </div>
         ) : (
           <ol className="space-y-6" aria-label="Turnos de la conversación">

@@ -119,7 +119,7 @@ export function TrendChart({ data, acciones, intentId, emitir }: PropsBase<Trend
       </ul>
       {/* Equivalente accesible del grafico: los mismos datos, en una tabla. */}
       <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-semibold text-servidor hover:underline">Ver los datos en tabla</summary>
+        <summary className="flex min-h-11 cursor-pointer items-center transition-colors text-sm font-semibold text-servidor hover:underline">Ver los datos en tabla</summary>
         <div className="mt-2 max-h-72 overflow-auto" role="region" aria-label="Datos del gráfico" tabIndex={0}>
           <table className="w-full min-w-max border-collapse text-left text-sm">
             <caption className="sr-only">{titulo}: valores por punto{unidad ? `, en ${unidad}` : ''}</caption>

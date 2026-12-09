@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Etiqueta } from '@/components/ui/etiqueta';
 import type { EstadoApp } from '@/lib/cliente/controlador';
 import { cn } from '@/lib/utils';
 
@@ -22,7 +23,7 @@ function Garantias({ estado }: { estado: EstadoApp }) {
       <ul className="space-y-2">
         {g.garantias.map((x) => (
           <li key={x.id} data-garantia={x.id} data-ok={x.ok} className={cn('rounded-md border px-3 py-2 text-sm', x.ok ? 'border-ok/30 bg-ok-f' : 'border-rechazo/40 bg-rechazo-f')}>
-            <span className={cn('mr-2 inline-block rounded-full border px-2 py-0.5 align-baseline text-[0.6875rem] leading-none font-bold uppercase', x.ok ? 'border-ok/40 bg-superficie text-ok' : 'border-rechazo/50 bg-superficie text-rechazo')}>{x.ok ? 'Se cumple' : 'No se cumple'}</span>
+            <Etiqueta tono={x.ok ? 'ok' : 'rechazo'} className="mr-2 bg-superficie align-baseline uppercase">{x.ok ? 'Se cumple' : 'No se cumple'}</Etiqueta>
             {x.texto}
           </li>
         ))}
@@ -72,7 +73,7 @@ export function CintaAuditoria({ estado, modo }: { estado: EstadoApp; modo: 'cin
   const resumenGarantias = garantias ? `${garantias.garantias.filter((g) => g.ok).length} de ${garantias.garantias.length} garantías se cumplen` : 'Garantías sin verificar todavía';
 
   return (
-    <section aria-label="Cinta de auditoría" data-cinta data-abierta={expandida} className={cn('flex min-h-0 flex-col bg-superficie', modo === 'cinta' ? 'border-t border-trazo shadow-[0_-8px_24px_-16px_rgb(16_27_44/0.25)]' : 'flex-1', modo === 'cinta' && expandida && 'h-[38vh]')}>
+    <section aria-label="Cinta de auditoría" data-cinta data-abierta={expandida} className={cn('flex min-h-0 flex-col bg-superficie', modo === 'cinta' ? 'border-t border-trazo shadow-cinta' : 'flex-1', modo === 'cinta' && expandida && 'h-[38vh]')}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-5">
         {modo === 'cinta' ? (
           <Button variant="secondary" className="min-h-9 px-3.5 py-1" aria-expanded={abierta} aria-controls={`${id}-cuerpo`} onClick={() => setAbierta((a) => !a)}>
