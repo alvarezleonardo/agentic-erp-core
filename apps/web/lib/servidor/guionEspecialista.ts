@@ -30,7 +30,7 @@ const TEXTO_GENERICO = { consejo: 'Conviene revisar esta situación de tesorerí
 /** Las situaciones que la ronda dejo permitir, leidas del contexto que el despliegue le pasa al agente. `undefined` si no se pueden leer. */
 function permitidasDe(mensajes: readonly { role: string; text?: string }[]): string[] | undefined {
   for (const m of mensajes) {
-    const f = m.role === 'user' && typeof m.text === 'string' ? /Situaciones que se pueden recomendar hoy: ([a-z0-9_, ]+)\./.exec(m.text) : null;
+    const f = m.role === 'user' && typeof m.text === 'string' ? /Situaciones que se pueden recomendar hoy: «?([a-z0-9_, ]+)»?\./.exec(m.text) : null;
     if (f?.[1]) return f[1].split(',').map((x) => x.trim());
   }
   return undefined;

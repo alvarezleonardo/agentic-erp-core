@@ -323,6 +323,16 @@ const r = await sesion.correrRonda('tesoreria', {
 
 Ejemplo ejecutable con el modelo guionado: `npm run ejemplo:ronda` ([`docs/ejemplos/ronda.md`](docs/ejemplos/ronda.md)). Código: [`packages/core/src/ronda.ts`](packages/core/src/ronda.ts) y `Sesion.correrRonda` en [`Orquestador.ts`](packages/core/src/Orquestador.ts).
 
+### Plantillas de ronda
+
+Cuando una ronda necesita pasarle algo variable al especialista, usa siempre el mismo prompt: una `PlantillaRonda` fija con variables con nombre (`{{memoria}}`), definida una vez con `definirPlantillaRonda`, inmutable, con un `id` y una `version` entera, y sin dependencias. Cada variable declara su descripción, si es obligatoria (o una opcional con valor por defecto) y su largo máximo. Definirla falla si un marcador no está declarado, una variable declarada no se usa o un nombre está mal formado; `completar` falla con un `ErrorPlantillaRonda` tipado (falta, no declarada, no es texto, muy larga). La sustitución es de una sola pasada y cada valor va entre `«` y `»`, con esos delimitadores, los corchetes y los caracteres de control neutralizados dentro del valor: un valor es dato y no puede pasar por instrucciones de la plantilla. Las variables son para contexto cualitativo y memoria; las cifras de negocio siguen llegando del servidor por herramientas.
+
+```ts
+await sesion.correrRonda('tesoreria', { plantilla: PLANTILLA_RONDA_TESORERIA, variables: { memoria: memoria.texto(), situaciones_permitidas: 'pesos_sin_uso', foco: 'los depósitos' }, topeUsd: 0.25, topePasos: 5 });
+```
+
+`plantilla`/`variables` y `consigna`/`contexto` son excluyentes. La traza lleva `plantilla_id`, `plantilla_version` y los nombres de las variables, nunca sus valores. Ejecutable: `npm run ejemplo:plantilla`. Diseño en [ADR-005](docs/adr/ADR-005-especialistas.md), decisión 15.
+
 ## Especialista de tesorería
 
 Estado, dicho literalmente: el ejemplo de tesorería tiene un especialista que asesora con evidencia y recuerda desenlaces. **Ya se ve en la demo web** (`npm run web:dev`), con el modelo guionado; con un modelo real solo en local y con el opt-in explícito de la demo. Sigue sin haber planificador ni más especialistas, y nada de esto se midió contra un modelo real. También se ve corriendo `npm run ejemplo:especialista` y en las pruebas. Detalle en [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md) y [ADR-005](docs/adr/ADR-005-especialistas.md).
@@ -391,6 +401,7 @@ Lo que no sale: argumentos de tools, el texto de la persona (salvo que pases `in
 - Evals dorados: 73 frases con plan del router, tools usadas y componente esperado; corren offline y son parte de `npm run check`.
 - Casos de rondas del especialista: 13 casos (aparte de las 73 frases) que corren al especialista de tesorería con un modelo guionado; mismo comando, misma corrida offline.
 - `tests/seguridad.test.ts` también cubre el flujo del especialista de punta a punta (ronda, aceptar, confirmar): el token, la credencial de confirmación, el motivo y el destino de la recomendación no llegan al modelo.
+- Plantillas de ronda: `packages/core/tests/plantillaRonda.test.ts`, más los casos de ronda, traza y seguridad en `tests/rondas.test.ts` y `tests/seguridad.test.ts` (un valor hostil llega al modelo como dato delimitado y nunca a la traza).
 
 ## Resultados de evals
 
