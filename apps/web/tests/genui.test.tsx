@@ -42,9 +42,10 @@ const RELOJ_ABIERTA = () => Date.parse('2026-03-31T12:00:30.000Z');
 const RELOJ_VENCIDA = () => Date.parse('2026-03-31T12:11:00.000Z');
 
 describe('cada componente dibuja un sobre real del catalogo', () => {
-  it('hay un ejemplo de cada uno de los 10 componentes; solo Recommendation se arma con una fuente de prueba', () => {
+  it('hay un ejemplo de cada uno de los 10 componentes; solo Recommendation sale de la ronda del especialista', () => {
     expect(new Set(ejemplos.map((e) => e.componente)).size).toBe(10);
-    expect(ejemplos.filter((e) => e.origen === 'fuente_de_prueba').map((e) => e.componente)).toEqual(['Recommendation']);
+    expect(ejemplos.filter((e) => e.origen === 'ronda').map((e) => e.componente)).toEqual(['Recommendation']);
+    expect(ejemplos.filter((e) => e.origen === 'corrida')).toHaveLength(10);
   });
 
   it('KpiTiles: valores formateados y la variacion se juzga por sentido_favorable, con palabras', () => {
@@ -431,28 +432,32 @@ describe('ConfirmationCard', () => {
 describe('Recommendation', () => {
   const tarjeta = (): Obj => de('Recommendation');
 
-  it('muestra el consejo con su evidencia al lado: cada valor con su origen y su fecha, y cada texto con su procedencia', () => {
+  it('muestra el consejo con su evidencia al lado: cada valor con su origen y su fecha (incluida la inflación), y cada texto con su procedencia', () => {
     const { container } = montar(tarjeta());
     expect(container.querySelector('[data-componente="Recommendation"]')).not.toBeNull();
-    expect(screen.getByRole('heading', { name: 'Saldo de caja justo para los pagos de la semana' })).toBeInTheDocument();
-    expect(container.querySelector('[data-bloque="consejo"]')).toHaveTextContent('Conviene reforzar la caja');
-    expect(container.querySelector('[data-bloque="consejo"] [data-motivo]')).toHaveTextContent('no cubre los pagos previstos');
+    expect(screen.getByRole('heading', { name: /El depósito del 2026-03-12 se acreditó con otro importe/ })).toBeInTheDocument();
+    expect(container.querySelector('[data-bloque="consejo"]')).toHaveTextContent('Conviene revisar con el banco');
+    expect(container.querySelector('[data-bloque="consejo"] [data-motivo]')).toHaveTextContent('no cierran para ese día');
     expect(container.querySelector('[data-bloque="consejo"] [data-procedencia="modelo"]')).toHaveTextContent('redactado por el modelo');
     expect(container.querySelector('[data-bloque="evidencia"] [data-procedencia="servidor"]')).toHaveTextContent('cifras del servidor');
     const filas = container.querySelectorAll('[data-bloque="evidencia"] [data-evidencia]');
-    expect(filas).toHaveLength(3);
-    expect(filas[0]).toHaveTextContent('Saldo disponible');
-    expect(filas[0]).toHaveTextContent('USD 1.200,00');
-    expect(filas[2]).toHaveTextContent('02/04/2026');
+    expect(filas).toHaveLength(5);
+    expect(filas[0]).toHaveTextContent('Importe que salió de la caja');
+    expect(filas[0]).toHaveTextContent('USD 470,24');
+    expect(filas[3]).toHaveTextContent('12/03/2026');
+    expect(filas[4]).toHaveTextContent('Inflación mensual (octubre de 2026)');
+    expect(filas[4]).toHaveTextContent('2,2%');
+    expect(filas[4]).toHaveTextContent('Banco Central de la República Argentina');
     for (const f of filas) expect(f.querySelector('[data-fuente]')).toHaveTextContent(/Fuente: .+ · actualizado \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/);
     expect(container.querySelector('[data-prioridad="alta"]')).toHaveTextContent('Prioridad alta');
   });
 
-  it('dice qué se ofrece y que aceptar todavía no ejecuta nada; en el sobre no hay tool ni args', () => {
+  it('dice qué se ofrece y que el especialista no ejecutó nada; en el sobre no hay tool ni args', () => {
     const s = tarjeta();
     montar(s);
-    expect(screen.getByText(/Preparar una transferencia interna/)).toBeInTheDocument();
-    expect(screen.getByText(/Aceptar todavía no ejecuta nada/)).toBeInTheDocument();
+    expect(screen.getByText(/Ver la conciliación del depósito/)).toBeInTheDocument();
+    expect(screen.getByText(/El especialista no ejecutó nada/)).toBeInTheDocument();
+    expect(screen.queryByText(/todavía no ejecuta nada/)).toBeNull();
     expect(JSON.stringify(s)).not.toMatch(/"(tool|args)"/);
     expect(((s['actions'] as Obj[]) ?? []).some((a) => a['confirms'])).toBe(false);
   });
@@ -488,12 +493,13 @@ describe('Recommendation', () => {
 });
 
 describe('catalogo /componentes', () => {
-  it('dibuja los diez componentes y rotula el ejemplo armado con una fuente de prueba', () => {
+  it('dibuja los diez componentes y rotula el que sale de la ronda del especialista', () => {
     const { container } = render(<Catalogo ejemplos={ejemplos.map((e) => ({ ...e, sobre: JSON.parse(JSON.stringify(e.sobre)) as Obj }))} />);
     expect(screen.getByText(/Los diez componentes del contrato/)).toBeInTheDocument();
-    const rotulos = container.querySelectorAll('[data-origen="fuente_de_prueba"]');
+    const rotulos = container.querySelectorAll('[data-origen="ronda"]');
     expect(rotulos).toHaveLength(1);
-    expect(rotulos[0]).toHaveTextContent('ningún agente emite este componente todavía');
-    expect(container.querySelector('[data-ejemplo="Recommendation"] [data-origen="fuente_de_prueba"]')).not.toBeNull();
+    expect(rotulos[0]).toHaveTextContent('Ronda del especialista de tesorería, iniciada por el servidor');
+    expect(container.querySelector('[data-ejemplo="Recommendation"] [data-origen="ronda"]')).not.toBeNull();
+    expect(container.querySelector('[data-origen="fuente_de_prueba"]')).toBeNull();
   });
 });

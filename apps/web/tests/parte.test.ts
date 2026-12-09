@@ -73,7 +73,9 @@ describe('revision automatica al abrir la sesion', () => {
     expect(parte.traza.some((e) => e.evento === 'llm_respuesta' || e.evento === 'llm_llamada')).toBe(false);
     // Es la misma traza que se audita: los eventos estan en la del servidor.
     const sw = registro().obtener(s.sesionId)!;
-    expect(sw.traza.eventos.filter((e) => e['iniciada_por'] === INICIADA_POR_SERVIDOR)).toHaveLength(parte.traza.length);
+    // (Ademas de la revision, la ronda del especialista tambien corre iniciada por el servidor: se cuentan solo los eventos de la revision.)
+    const delParte = new Set(parte.traza.map((e) => e.trace_id));
+    expect(sw.traza.eventos.filter((e) => e['iniciada_por'] === INICIADA_POR_SERVIDOR && delParte.has(String(e.trace_id)))).toHaveLength(parte.traza.length);
     // Una corrida de la persona no lleva el campo.
     const l = await lineas(await enviar(s.sesionId, 'operador', { v: '1.0', type: 'user.input', message_id: 'm_x1', text: 'sacá 800 de la caja para pagarle a un flete' }));
     for (const x of l) if (x.tipo === 'traza') expect(x.evento['iniciada_por']).toBeUndefined();
