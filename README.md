@@ -6,6 +6,8 @@
 
 An open source core for putting AI agents on top of a business management system without taking the decision away from the person. TypeScript, MIT license.
 
+**[Project site](https://alvarezleonardo.github.io/agentic-erp-core/en/)**: what it is and why it matters, in two minutes.
+
 [![CI](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
