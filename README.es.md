@@ -64,7 +64,7 @@ Un agente que lee tu ERP es fácil. Uno en el que podés confiar para que prepar
 | Router híbrido | Reglas en español primero; si no alcanzan, el modelo clasifica por llamada a función; si nada clasifica, se le pregunta a la persona. |
 | Nunca queda en el aire | Toda corrida termina en `render_ui`, `clarify` o `report_error`, incluso si el modelo cae o se agota el presupuesto. |
 
-Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). La elicitation de MCP para el motivo de un step-up (experimental; el cliente la activa con `alPedirDatos` en `ClienteMcp`) está en [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md).
+Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). La elicitation de MCP para el motivo de un step-up (experimental; el cliente la activa con `alPedirDatos` en `ClienteMcp`) está en [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). El plan de especialistas que asesoran con evidencia y recuerdan entre días está en [ADR-005](docs/adr/ADR-005-especialistas.md); por ahora solo están construidas su memoria y su almacén.
 
 El patrón explicado de punta a punta, con diagrama y código real: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md) (también en inglés: [Propose/confirm pattern](docs/propose-confirm-pattern.md)). Cómo se combina con LangGraph: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md) (en inglés: [LangGraph and propose/confirm](docs/langgraph-comparison.md)).
 
@@ -77,10 +77,10 @@ Ubicado en el ciclo que describen [IBM](https://www.ibm.com/mx-es/think/topics/a
 | Percibir | `Router` (reglas en español y, si no alcanzan, clasificación por el modelo), `Permisos` por rol, contexto de sesión que inyecta `Herramientas` |
 | Razonar y planificar | El `AgentRunner` de cada agente de dominio (bucle acotado de 6 pasos), con el plan de dominios que arma el `Router` |
 | Actuar | Lecturas y tools `preparar_*` del agente; el `Compositor` arma la pantalla y la persona confirma. Solo el `Confirmador` llama a `confirmar_*` |
-| Aprender o adaptarse | No hay. `MemoriaIntencion` y `MemoriaSesion` guardan ids, foco, las últimas 5 intenciones y el desenlace de las últimas 5 propuestas (confirmada, cancelada, vencida, rechazada o abandonada; solo tool e id, sin montos ni motivos) para retomar el hilo; no cambian el comportamiento entre sesiones |
+| Aprender o adaptarse | En los agentes, hoy no hay. `MemoriaIntencion` y `MemoriaSesion` guardan ids, foco, las últimas 5 intenciones y el desenlace de las últimas 5 propuestas (confirmada, cancelada, vencida, rechazada o abandonada; solo tool e id, sin montos ni motivos) para retomar el hilo; no cambian el comportamiento entre sesiones. El núcleo trae además `MemoriaEspecialista` y su almacén (ver [Memoria del especialista](#memoria-del-especialista)), que todavía ningún agente usa |
 | Orquestar | `Orquestador`: corre los agentes del plan en orden fijo; las trazas (`Trace`) dejan cada paso auditable |
 
-El núcleo no aprende ni se adapta solo, y es una decisión: en un ERP pesan más la previsibilidad y la auditoría que la autonomía. IBM define la IA agéntica como un sistema que logra un objetivo "bajo poca supervisión"; acá la supervisión es obligatoria en toda escritura.
+El núcleo no aprende ni se adapta solo (no ajusta el modelo ni reescribe instrucciones), y es una decisión: en un ERP pesan más la previsibilidad y la auditoría que la autonomía. IBM define la IA agéntica como un sistema que logra un objetivo "bajo poca supervisión"; acá la supervisión es obligatoria en toda escritura.
 
 ## Arquitectura
 
@@ -211,6 +211,30 @@ await retomada?.manejar(accionConfirmar); // confirma con el token que mandó la
 ```
 
 La limpieza de fotos viejas o vencidas es del adaptador (ayuda `sinPropuestasVigentes`).
+
+## Memoria del especialista
+
+El núcleo incluye `MemoriaEspecialista`, la memoria persistente que va a necesitar un especialista por área ([ADR-005](docs/adr/ADR-005-especialistas.md), decisiones 6 y 7), y el puerto `AlmacenEspecialistas` que la guarda por `(tenant, especialista)`. **Ningún agente la usa todavía**: no está conectada al `Orquestador` ni a ningún agente de dominio, así que hoy nada recuerda entre días; es la pieza base para los próximos pasos del ADR.
+
+- Guarda las últimas 50 recomendaciones emitidas (`MAX_RECOMENDACIONES_RECORDADAS`): id, código de situación, tool sugerida, fecha y desenlace (`pendiente`, `aceptada`, `rechazada`, `ignorada` o `vencida`), más preferencias tomadas de un conjunto cerrado de claves y valores que declara quien arma la memoria.
+- Todo valor es un identificador sin espacios ni signos (la misma idea que la memoria de sesión): nada de texto libre, montos, motivos, usuarios ni tokens, y no guarda `source_id`. Al restaurar una foto manipulada se descarta lo que no encaja.
+- Aprender acá es explícito y acotado: reglas sobre la memoria (por ejemplo `rechazadaReciente(situacion, hoy, dias)`, donde la fecha de hoy es un parámetro) y un resumen saneado en `texto()`. No se ajusta ningún modelo.
+- `AlmacenEspecialistasMemoria` (copias) y `AlmacenEspecialistasArchivo` (un JSON por clave, escritura atómica, modo 0600, ids validados) son referencias para un solo nodo. Al cargar se rechaza una versión desconocida o una foto cuya identidad no coincide con la clave pedida; un archivo corrupto lanza error.
+
+```ts
+const memoria = new MemoriaEspecialista('empresa1', 'tesoreria', { detalle: ['breve', 'completo'] });
+memoria.registrar({ id: 'rec_0001', situacion: 'caja_baja', tool: 'preparar_transferencia_interna', fecha: '2026-12-01', desenlace: 'pendiente' });
+memoria.anotarDesenlace('rec_0001', 'rechazada');
+
+const almacen = new AlmacenEspecialistasArchivo('./especialistas');
+await almacen.guardar('empresa1', 'tesoreria', memoria.exportar());
+
+// más tarde: restaurar y consultar la regla (las fechas llegan por parámetro, no del reloj)
+const otra = MemoriaEspecialista.restaurar(await almacen.cargar('empresa1', 'tesoreria'), { detalle: ['breve', 'completo'] });
+otra.rechazadaReciente('caja_baja', '2026-12-09', 14); // true
+```
+
+Ejecutable: `npm run ejemplo:memoria` (código en [`examples/erp-sintetico/src/memoria-especialista.ts`](examples/erp-sintetico/src/memoria-especialista.ts), notas en [`docs/ejemplos/memoria-especialista.md`](docs/ejemplos/memoria-especialista.md)).
 
 ## Modo directo
 
