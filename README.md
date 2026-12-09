@@ -116,6 +116,7 @@ packages/
   llm/           interface, ScriptedProvider, spend budget, example adapter (environment variables)
   mcp-contract/  types, JSON Schema, conformance check, server kit (token, idempotency, credential) and CONTRACT.md
   mcp-client/    MCP client (stdio, HTTP, in memory) and composite client
+  indicadores/   read-only MCP server with external indicators (inflation from the Argentine central bank); by default it answers with a fixed value and does not use the network. No agent uses it yet
 contracts/genui/ versioned generic components (JSON Schema)
 apps/web/        reference web surface (Next.js): GenUI renderer, demo server, audit tape, e2e tests
 examples/erp-sintetico/  deterministic ERP (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and price lists, daily operations) + router rules
@@ -137,6 +138,7 @@ npm run check        # typecheck + tests + evals
 npm run demo         # cash withdrawal with a supervisor credential, offline
 npm run eval         # 73 phrases with ScriptedProvider, no network or keys
 npm run ejemplo:servidor   # the synthetic ERP as an MCP server over stdio
+npm run ejemplo:indicadores  # queries inflation over MCP with the fixed value, no network
 npm run web:dev      # the web demo at http://localhost:3000
 npm run web:build    # production build of the web demo
 npm run e2e          # browser tests of the web demo (needs Chromium, see below)

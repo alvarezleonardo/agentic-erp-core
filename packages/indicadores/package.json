@@ -1,0 +1,43 @@
+{
+  "name": "@agentic-erp/indicadores",
+  "version": "0.3.0",
+  "type": "module",
+  "description": "Servidor MCP de solo lectura con indicadores externos (inflación del Banco Central). Por defecto responde con un valor fijo y no usa la red.",
+  "license": "MIT",
+  "author": {
+    "name": "Leonardo Alvarez",
+    "url": "https://github.com/alvarezleonardo"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alvarezleonardo/agentic-erp-core.git",
+    "directory": "packages/indicadores"
+  },
+  "homepage": "https://github.com/alvarezleonardo/agentic-erp-core/tree/main/packages/indicadores#readme",
+  "bugs": {
+    "url": "https://github.com/alvarezleonardo/agentic-erp-core/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "indicadores",
+    "inflacion",
+    "typescript"
+  ],
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "ejemplo": "tsx src/ejemplo.ts"
+  },
+  "dependencies": {
+    "@agentic-erp/mcp-client": "0.3.0",
+    "@agentic-erp/mcp-contract": "0.3.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "ajv": "8.20.0"
+  }
+}

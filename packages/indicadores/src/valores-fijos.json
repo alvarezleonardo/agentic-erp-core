@@ -1,0 +1,8 @@
+{
+  "capturado_en": "2026-12-09T13:26:00.000Z",
+  "fuente": "API de Estadísticas Monetarias v4.0 del Banco Central de la República Argentina",
+  "indicadores": {
+    "inflacion_mensual": { "serie_id": 27, "fecha": "2026-10-31", "valor": "2.2" },
+    "inflacion_interanual": { "serie_id": 28, "fecha": "2026-10-31", "valor": "33.1" }
+  }
+}
