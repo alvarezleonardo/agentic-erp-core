@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentic-erp-core: AI agents on top of your ERP, and a person makes the call</title>
+<meta name="description" content="Open source TypeScript core for putting AI specialists on an ERP without letting the model touch money or confirm anything. The model proposes, the person decides.">
+<meta name="theme-color" content="#e7ecf1">
+<link rel="canonical" href="https://alvarezleonardo.github.io/agentic-erp-core/en/">
+<link rel="alternate" hreflang="es" href="https://alvarezleonardo.github.io/agentic-erp-core/">
+<link rel="alternate" hreflang="en" href="https://alvarezleonardo.github.io/agentic-erp-core/en/">
+<link rel="alternate" hreflang="x-default" href="https://alvarezleonardo.github.io/agentic-erp-core/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="agentic-erp-core">
+<meta property="og:title" content="agentic-erp-core: the model proposes, the person decides">
+<meta property="og:description" content="AI specialists on an ERP that work on their own in read-only rounds, remember what you accepted and what you rejected, and advise with evidence the server provides.">
+<meta property="og:url" content="https://alvarezleonardo.github.io/agentic-erp-core/en/">
+<meta property="og:image" content="https://alvarezleonardo.github.io/agentic-erp-core/img/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="agentic-erp-core: the model proposes, the person decides">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="es_AR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="agentic-erp-core: the model proposes, the person decides">
+<meta name="twitter:description" content="Open source core for putting AI agents on an ERP without taking the decision away from the person.">
+<meta name="twitter:image" content="https://alvarezleonardo.github.io/agentic-erp-core/img/social.png">
+<link rel="icon" href="../img/icono.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../estilo.css">
+<script src="../app.js" defer></script>
+</head>
+<body>
+<a class="salto" href="#contenido">Skip to content</a>
+<div class="caja">
+  <div class="barra">
+    <a class="marca" href="#contenido">agentic-erp-core</a>
+    <nav aria-label="Main">
+      <a href="#equipo">Specialists</a>
+      <a href="#principios">Principles</a>
+      <a href="#pruebas">Tests</a>
+      <a href="#probalo">Try it</a>
+      <a href="https://github.com/alvarezleonardo/agentic-erp-core">GitHub</a>
+      <a class="idioma" href="../" hreflang="es" lang="es" title="Leer esta página en español">ES</a>
+    </nav>
+  </div>
+</div>
+
+<main id="contenido">
+  <div class="caja">
+    <div class="hero">
+      <div>
+        <p class="etiqueta">First thing in the morning</p>
+        <h1>Before you open the system, the treasury specialist has already reviewed the cash.</h1>
+        <p class="bajada">It found a deposit the bank credited for less than what left the till. It suggests a next step with the figures in plain sight, says where each one comes from and <strong>executes nothing</strong>. Accept, dismiss or ignore: you decide.</p>
+        <div class="acciones">
+          <a class="btn" href="https://github.com/alvarezleonardo/agentic-erp-core">Open the repo and leave a star</a>
+          <a class="btn suave" href="#demo">See the demo</a>
+        </div>
+        <p class="etiqueta" style="margin-top:1.5rem">Open source, MIT license, TypeScript, version 0.3.0</p>
+      </div>
+
+      <div class="escena">
+        <span class="rotulo">Example from the web demo, synthetic data</span>
+        <article class="tarjeta" data-tarjeta aria-labelledby="t1">
+          <header>
+            <h2 id="t1">Treasury specialist</h2>
+            <span class="prio">High priority</span>
+          </header>
+          <p class="datos" style="margin:0 0 1rem;font-size:.85rem;color:var(--tenue)">situation: deposito_con_diferencia</p>
+          <div class="consejo">
+            <p>It is worth checking with the bank why the deposit does not match.</p>
+            <p class="por">The till and the statement do not add up for that day.</p>
+            <span class="quien m">model text, no figures</span>
+          </div>
+          <ul class="evidencia">
+            <li><span class="et">Amount that left the till</span><span class="vr">470.24 USD</span><span class="fu">Synthetic ERP, deposit reconciliation</span></li>
+            <li><span class="et">Amount the bank credited</span><span class="vr">350.24 USD</span><span class="fu">Synthetic ERP, deposit reconciliation</span></li>
+            <li><span class="et">Difference</span><span class="vr">-120.00 USD</span><span class="fu">Synthetic ERP, deposit reconciliation</span></li>
+          </ul>
+          <span class="quien s" style="margin:-0.4rem 0 1rem">figures set by the server</span>
+          <p class="nota">Offered: view the deposit reconciliation. The specialist executed nothing.</p>
+          <div class="botones">
+            <button type="button" class="btn persona chico" data-decision data-texto="In the demo, accepting opens the deposit reconciliation, which is a read. If it were a write, the person would confirm it on a receipt.">Accept</button>
+            <button type="button" class="btn suave chico" data-decision data-texto="Recorded as rejected. In later rounds this situation is silenced for a period (14 days by default) and the specialist looks for something else.">Dismiss</button>
+          </div>
+          <p class="resultado" data-resultado aria-live="polite"></p>
+        </article>
+        <ul class="leyenda" aria-label="Who writes each part">
+          <li class="m"><i></i> written by the model</li>
+          <li><i></i> computed and labeled by the server</li>
+          <li class="p"><i></i> decided by the person</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <section class="banda" id="equipo">
+    <div class="caja">
+      <p class="etiqueta">What changes</p>
+      <h2>A query answers. A specialist holds a post.</h2>
+      <p class="lead">Asking a model something is a query: it is forgotten when you close the window. A specialist is different, with a role, memory and limits, and it works even when nobody writes to it.</p>
+      <div class="dos">
+        <div class="panel sin">
+          <h3>A query</h3>
+          <ul>
+            <li>Waits for someone to ask.</li>
+            <li>Does not remember what you did with its answer.</li>
+            <li>Can state any figure and sounds just as sure.</li>
+            <li>Permissions are those of whoever uses it, or none.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>A specialist per area</h3>
+          <ul>
+            <li><strong>Role:</strong> a read-only round triggered by the deployment, with spend and step caps. Today there is one: treasury.</li>
+            <li><strong>Memory:</strong> it keeps what it recommended and whether you accepted or rejected it. A recently rejected situation does not come back (7, 14 or 30 days of silence, 14 by default).</li>
+            <li><strong>Evidence:</strong> every value arrives with origin and date, set by the server. It can also use data from outside the ERP, such as the monthly inflation from the central bank.</li>
+            <li><strong>Limits:</strong> it has no write tools. If you accept, the server prepares the operation with the role of whoever accepted, and the person confirms it.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="escena" style="margin-top:3rem;max-width:34rem">
+        <span class="rotulo">Two days later, with memory</span>
+        <article class="tarjeta" aria-labelledby="t2" style="box-shadow:0.4rem 0.4rem 0 var(--tinta)">
+          <header>
+            <h2 id="t2">Treasury specialist</h2>
+            <span class="prio">Medium priority</span>
+          </header>
+          <p class="datos" style="margin:0 0 1rem;font-size:.85rem;color:var(--tenue)">situation: pesos_sin_uso. The previous one, dismissed, stayed silenced.</p>
+          <div class="consejo">
+            <p>It is worth giving the peso balance a purpose before inflation keeps eroding it.</p>
+            <p class="por">There are no peso obligations in sight and the balance has been sitting idle.</p>
+            <span class="quien m">model text, no figures</span>
+          </div>
+          <ul class="evidencia">
+            <li><span class="et">Bank balance in ARS</span><span class="vr">8,992,500.00 ARS</span><span class="fu">Synthetic ERP, treasury position</span></li>
+            <li><span class="et">ARS obligations in the next 7 days</span><span class="vr">0.00 ARS</span><span class="fu">Synthetic ERP, treasury position</span></li>
+            <li><span class="et">Monthly inflation (October 2026)</span><span class="vr">2.2 %</span><span class="fu">Banco Central de la República Argentina, Monetary Statistics API v4.0. Fixed demo value, used as a demonstration.</span></li>
+          </ul>
+          <span class="quien s" style="margin:-0.4rem 0 0">figures set by the server</span>
+        </article>
+        <p style="font-size:.92rem;color:var(--tenue)">Same card, another day: the specialist already knows the person dismissed the deposit and does not insist.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="principios">
+    <div class="caja">
+      <p class="etiqueta">The principles</p>
+      <h2>What the model cannot do lives in the code, not in the prompt.</h2>
+      <p class="lead">An ERP holds money, stock and obligations. A model can be wrong, invent a figure or be fooled by a piece of text. So every rule is enforced on the server and checked by tests.</p>
+      <div class="principios">
+        <div class="principio m">
+          <h3>The model proposes, the person decides</h3>
+          <p>The model only calls <code>preparar_*</code> tools. Writing to the ERP is done by <code>confirmar_*</code>, which comes from the screen and never from the model.</p>
+        </div>
+        <div class="principio">
+          <h3>The server sets the amounts</h3>
+          <p>The model does not choose amounts. The server computes them and the component is filled in from there.</p>
+        </div>
+        <div class="principio p">
+          <h3>Secrets never reach the model</h3>
+          <p>The confirmation token and the supervisor credential travel from the screen to the server. Neither the value nor the field name goes through the model.</p>
+        </div>
+        <div class="principio m">
+          <h3>No numbers in the model text</h3>
+          <p>In a recommendation, <code>consejo</code> and <code>motivo</code> cannot contain digits: the contract rejects them. Figures come only from the evidence.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="banda" id="armado">
+    <div class="caja">
+      <p class="etiqueta">How it is built</p>
+      <h2>One orchestrator, small agents, a closed catalog.</h2>
+      <p class="lead">It is not a swarm. One orchestrator routes with rules plus a model, each area agent sees at most 15 tools, and every run ends in a validated screen, a question or an explained error.</p>
+      <ol class="flujo">
+        <li class="p"><strong>Person</strong>types, accepts or confirms</li>
+        <li><strong>Orchestrator</strong>rules and model router; a single entry point</li>
+        <li class="m"><strong>Area agent</strong>sales, stock, purchases, cash, treasury and more</li>
+        <li class="s"><strong>ERP MCP server</strong>source of truth: computes and stores</li>
+        <li class="s"><strong>Composer</strong>validates and builds what the person sees</li>
+      </ol>
+      <div class="dos">
+        <div class="panel">
+          <h3>A closed catalog of ten components</h3>
+          <p>The model does not invent screens: it picks from components with a versioned contract. Figures are filled in from the server.</p>
+          <ul class="catalogo" aria-label="Components">
+            <li>ConfirmationCard</li><li>Recommendation</li><li>DataTable</li><li>DetailCard</li><li>KpiTiles</li><li>TrendChart</li><li>FormCard</li><li>Clarification</li><li>StatusToast</li><li>ErrorNotice</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Audit traces</h3>
+          <p>Every intent leaves a JSONL trace: router, agent, tools, proposals and confirmation, with secrets redacted. The specialist's rounds are marked as started by the server and contain no writes.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pruebas">
+    <div class="caja">
+      <p class="etiqueta">What is tested</p>
+      <h2>The guarantees are verified, not promised.</h2>
+      <div class="cifras">
+        <div class="cifra"><b>73</b><span>phrases in the eval set, with the router plan, the tools used and the expected component</span></div>
+        <div class="cifra"><b>13</b><span>specialist round cases, separate from the 73 phrases</span></div>
+        <div class="cifra"><b>210</b><span>unit and component tests for the web demo</span></div>
+      </div>
+      <p>The security tests check that the model never receives the token or the credential, that amounts come from the server and that the model cannot confirm. Everything runs with no network and no keys, with a scripted model. The web demo also has browser tests with Playwright, which are not part of <code>npm run check</code>.</p>
+      <p class="honesto"><strong>What is not measured yet:</strong> there are no published results against real models. The runner and its thresholds exist, but the run with a real model is still pending. There is also no round scheduler yet, and no specialists for the other nine areas.</p>
+    </div>
+  </section>
+
+  <section class="banda demo" id="demo">
+    <div class="caja">
+      <p class="etiqueta">The demo</p>
+      <h2>From a sentence to the confirmed receipt.</h2>
+      <figure class="demo">
+        <img src="../demo/web.gif" width="1200" height="760" loading="lazy" alt="Web demo: a cash withdrawal that needs a supervisor, from the sentence to the confirmed stamp and the guarantees">
+        <figcaption>A cash withdrawal that needs a supervisor: the receipt shows the total marked as computed by the server, the supervisor types their credential and the audit tape shows the guarantees checked for that session. It runs on the synthetic ERP with a scripted model, no network or keys. The web demo also shows the treasury specialist and what it remembers.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="probalo">
+    <div class="caja">
+      <p class="etiqueta">Try it</p>
+      <h2>Two commands and a browser tab.</h2>
+      <p class="lead">You need Node 22 or higher. No keys and no network required.</p>
+<pre class="cmd"><span class="c"># from the repository root</span>
+npm install
+npm run web:dev</pre>
+      <p>Then open <code>http://localhost:3000</code>. For the terminal, <code>npm run demo</code> runs the full cash withdrawal and <code>npm run ejemplo:especialista</code> prints the specialist's three rounds.</p>
+    </div>
+  </section>
+
+  <section class="banda cierre">
+    <div class="caja">
+      <p class="etiqueta">If reading this helped</p>
+      <h2>Look at the code and the design decisions.</h2>
+      <p class="lead">Every important decision has its record: why one orchestrator and not a swarm, how sessions are stored, what a specialist does and what it does not. They are written in Spanish, with context, alternatives and consequences. If the approach looks useful to you, a star on GitHub helps others find it.</p>
+      <div class="acciones">
+        <a class="btn" href="https://github.com/alvarezleonardo/agentic-erp-core">Open the repo and leave a star</a>
+        <a class="btn suave" href="https://github.com/alvarezleonardo/agentic-erp-core/tree/main/docs/adr">Read the ADRs (in Spanish)</a>
+        <a class="btn suave" href="https://github.com/alvarezleonardo/agentic-erp-core/blob/main/docs/ejemplos/especialista.md">The specialist, step by step (in Spanish)</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="caja">
+    <p>Inflation: Banco Central de la República Argentina, Monetary Statistics API. This page and the demo use a fixed value, as a demonstration.</p>
+    <p>All example data is synthetic. agentic-erp-core is MIT licensed. Author: <a href="https://github.com/alvarezleonardo">alvarezleonardo</a> on GitHub.</p>
+  </div>
+</footer>
+</body>
+</html>
