@@ -2,7 +2,8 @@ import { AlmacenEspecialistasMemoria } from '@agentic-erp/core';
 import { llamada, ScriptedProvider, ultimoResultado, type PasoGuion } from '@agentic-erp/llm';
 import { describe, expect, it } from 'vitest';
 import { ejemplo } from '../src/especialista-tesoreria.js';
-import { ErpSintetico, ESPECIALISTA_TESORERIA, HOY, TOOL_RECOMENDACIONES_TESORERIA, contextoDe, correrRondaTesoreria, crearDespliegue, generarDatos, type Despliegue } from '../src/index.js';
+import { ejemplo as ejemploPlantilla } from '../src/plantilla-ronda.js';
+import { ErpSintetico, ESPECIALISTA_TESORERIA, FOCO_POR_DEFECTO_TESORERIA, HOY, PLANTILLA_RONDA_TESORERIA, TOOL_RECOMENDACIONES_TESORERIA, contextoDe, correrRondaTesoreria, crearDespliegue, generarDatos, type Despliegue } from '../src/index.js';
 
 type Obj = Record<string, unknown>;
 const TEXTO = { consejo: 'Conviene revisarlo con calma hoy.', motivo: 'Los números del servidor lo justifican.' };
@@ -158,5 +159,38 @@ describe('ejemplo ejecutable', () => {
 
   it('es determinista', async () => {
     expect(await ejemplo()).toEqual(await ejemplo());
+  });
+});
+
+describe('plantilla de la ronda de tesorería', () => {
+  it('sin foco, el modelo ve la memoria y las situaciones permitidas como antes, más el foco por defecto; con foco, ve el foco', async () => {
+    const llm = new ScriptedProvider([...mostrar('pagos_sin_cobertura'), ...mostrar('pagos_sin_cobertura')]);
+    const d = await nuevo(llm);
+    try {
+      await correrRondaTesoreria(d, { hoy: HOY });
+      expect(llm.entradasSerializadas()).toContain('Sin recomendaciones previas.');
+      expect(llm.entradasSerializadas()).toContain('Situaciones que se pueden recomendar hoy: «pagos_sin_cobertura, deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso»');
+      expect(llm.entradasSerializadas()).toContain(`Foco de la ronda: «${FOCO_POR_DEFECTO_TESORERIA}»`);
+      const antes = llm.llamadas.length;
+      await correrRondaTesoreria(d, { hoy: HOY, foco: 'los depósitos del cierre' });
+      expect(JSON.stringify(llm.llamadas.slice(antes))).toContain('Foco de la ronda: «los depósitos del cierre»');
+    } finally {
+      await d.cerrar();
+    }
+  });
+
+  it('la plantilla declara id, versión y sus tres variables', () => {
+    expect(PLANTILLA_RONDA_TESORERIA.id).toBe('ronda_tesoreria');
+    expect(PLANTILLA_RONDA_TESORERIA.version).toBe(1);
+    expect(PLANTILLA_RONDA_TESORERIA.variables.map((v) => [v.nombre, v.obligatoria])).toEqual([['memoria', true], ['situaciones_permitidas', true], ['foco', false]]);
+  });
+
+  it('el ejemplo ejecutable muestra el texto con y sin foco y el error de la variable faltante', () => {
+    const salida = ejemploPlantilla().join('\n');
+    expect(salida).toContain('Plantilla ronda_tesoreria versión 1');
+    expect(salida).toContain('Foco de la ronda: «sin foco particular»');
+    expect(salida).toContain('Foco de la ronda: «mirá primero los depósitos del cierre de mes»');
+    expect(salida).toContain('VARIABLE_FALTANTE');
+    expect(salida).not.toContain('{{memoria}}»'); // el valor hostil no se re-expandió
   });
 });
