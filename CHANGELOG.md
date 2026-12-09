@@ -67,6 +67,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 - Puerto `AlmacenEspecialistas` (`guardar`, `cargar`, `borrar` con clave `(tenant, especialista)`) con `AlmacenEspecialistasMemoria` y `AlmacenEspecialistasArchivo` (`dir/<tenant>/<especialista>.json`, escritura atómica, permisos 0600, ids validados contra path traversal). Al cargar rechaza una versión desconocida y una foto de otra identidad; un archivo corrupto lanza error. No reutiliza `AlmacenSesiones`.
 - `npm run ejemplo:memoria` y `docs/ejemplos/memoria-especialista.md`.
 
+### Corregido
+
+- `apps/web`: el aviso que deja Aceptar o Descartar en el panel del especialista (por ejemplo, falta de permiso) ya no se borra con la relectura que sigue a la acción; antes aparecía un instante y desaparecía. La prueba e2e que lo cubre era intermitente por eso y ahora busca el aviso dentro del panel.
+
 ### Cambiado
 
 - La ronda de tesorería arma su contexto con una plantilla: el texto que ve el modelo suma los delimitadores `«` `»` en cada valor, la frase «Foco de la ronda» y un aviso de que lo delimitado es dato. `apps/web/lib/servidor/guionEspecialista.ts` (el modelo guionado de la demo) acepta esos delimitadores al leer las situaciones permitidas; no cambia nada más en `apps/web`.

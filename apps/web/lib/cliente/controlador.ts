@@ -201,14 +201,14 @@ export class Controlador {
     }
   }
 
-  private async pedirEspecialista(metodo: 'GET' | 'POST' | 'DELETE', ruta: string): Promise<boolean> {
+  private async pedirEspecialista(metodo: 'GET' | 'POST' | 'DELETE', ruta: string, conservarAviso = false): Promise<boolean> {
     const sesion = this.estado.sesion;
     if (!sesion) return false;
     try {
       const res = await this.deps.fetch(`/api/sesion/${encodeURIComponent(sesion.sesionId)}/especialista${ruta}`, { method: metodo, ...(metodo === 'GET' ? { cache: 'no-store' as const } : {}) });
       if (res.status === 410) throw new SesionReiniciada();
       if (!res.ok) throw new Error((await errorDe(res)).mensaje);
-      this.poner({ ...this.conEspecialista(((await res.json()) as RespuestaEspecialista).especialista), avisoEspecialista: undefined });
+      this.poner({ ...this.conEspecialista(((await res.json()) as RespuestaEspecialista).especialista), ...(conservarAviso ? {} : { avisoEspecialista: undefined }) });
       return true;
     } catch (e) {
       if (e instanceof SesionReiniciada) {
@@ -222,8 +222,9 @@ export class Controlador {
   }
 
   /** Vuelve a leer del servidor el estado del especialista, sin correr nada. */
-  async consultarEspecialista(): Promise<void> {
-    await this.pedirEspecialista('GET', '');
+  /** `conservarAviso`: la relectura que sigue a Aceptar o Descartar no borra el aviso que dejo esa accion (por ejemplo, falta de permiso). */
+  async consultarEspecialista(conservarAviso = false): Promise<void> {
+    await this.pedirEspecialista('GET', '', conservarAviso);
   }
 
   /** "Revisar de nuevo": el servidor vuelve a correr la ronda con la memoria de la sesion. No es un mensaje de la persona. */
@@ -263,7 +264,7 @@ export class Controlador {
     const accion = String(m['action_id']);
     const texto = accion === 'aceptar' ? 'Aceptar la recomendación del especialista de tesorería' : accion === 'descartar' ? 'Descartar la recomendación del especialista de tesorería' : `Apreté «${accion}» en la recomendación del especialista`;
     await this.correrTurno({ tipo: 'accion', texto, rol: this.estado.rolEspecialista ?? ROL_ESPECIALISTA_INICIAL, mensaje, origen: { tipo: 'entrada' }, desdeEspecialista: true });
-    if (this.estado.fase === 'lista') await this.consultarEspecialista();
+    if (this.estado.fase === 'lista') await this.consultarEspecialista(true);
   }
 
   /** "Reintentar la revision": el servidor vuelve a correr `alertas_del_dia`. La aplicacion sigue usable mientras tanto. */
