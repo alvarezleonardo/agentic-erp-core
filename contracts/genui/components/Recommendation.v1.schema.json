@@ -106,6 +106,15 @@
         }
       }
     },
+    "fuentes_adicionales": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,64}$"
+      },
+      "description": "Entrada del modelo, no se muestra: `source_id` de otras lecturas de la misma corrida con forma de métricas. El servidor suma a la evidencia, con su origen y su fecha, los valores de esas lecturas (hasta completar 8). El Compositor consume este campo: no viaja en el mensaje a la pantalla."
+    },
     "consejo": {
       "type": "string",
       "minLength": 1,

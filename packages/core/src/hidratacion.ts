@@ -1,4 +1,4 @@
-import { stepUpDe, type StepUp } from '@agentic-erp/mcp-contract';
+import { esConfirmar, stepUpDe, type StepUp } from '@agentic-erp/mcp-contract';
 import type { Fuente } from './ProposalStore.js';
 import { esObjeto, type Obj } from './util.js';
 
@@ -18,6 +18,17 @@ export interface ContextoHidratacion {
   ahora: () => Date;
   /** Lo que el modelo mandó en `data` (dato no confiable). Solo sirve para ELEGIR entre registros de la fuente, nunca para completar campos. */
   data?: Obj;
+  /**
+   * Busca una lectura por `source_id` entre las de la MISMA corrida (misma intención): devuelve `undefined` si el id no existe o es de otra
+   * corrida. Lo arma el Compositor; así un hidratador puede combinar varias lecturas sin salir de la corrida.
+   */
+  fuenteDeLaCorrida?: (id: string) => Fuente | undefined;
+}
+
+/** Un dato de `data` que el hidratador no usó (el Compositor lo deja en `descartes` y el runner en la traza). */
+export interface DescarteHidratacion {
+  campo: string;
+  motivo: 'fuente_adicional_invalida' | 'evidencia_completa';
 }
 
 export interface Hidratado {
@@ -25,6 +36,8 @@ export interface Hidratado {
   fuente: Obj;
   acciones?: AccionCatalogo[];
   error?: string;
+  /** Lo que el modelo pidió y el hidratador no pudo usar. */
+  descartes?: DescarteHidratacion[];
 }
 
 /**
@@ -103,6 +116,50 @@ const TrendChart: Hidratador = {
 const ACEPTAR_RECOMENDACION: AccionCatalogo = { id: 'aceptar', label: 'Aceptar', kind: 'primary' };
 const DESCARTAR_RECOMENDACION: AccionCatalogo = { id: 'descartar', label: 'Descartar', kind: 'ghost' };
 
+/** Máximo de valores de evidencia que admite el schema de `Recommendation`. */
+export const MAX_EVIDENCIA = 8;
+/** Cuántas lecturas adicionales puede nombrar el modelo y cuántos valores aporta cada una. */
+export const MAX_FUENTES_ADICIONALES = 4;
+export const MAX_EVIDENCIA_POR_FUENTE_ADICIONAL = 3;
+
+const ID_FUENTE = /^[A-Za-z0-9_-]{1,64}$/;
+const VALOR_EVIDENCIA = /^(-?[0-9]+(\.[0-9]+)?|[0-9]{4}-[0-9]{2}-[0-9]{2})$/;
+const FECHA_HORA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const TIPOS_EVIDENCIA = new Set(['moneda', 'cantidad', 'porcentaje']);
+const recortarTexto = (s: string, max: number): string => (s.length <= max ? s : `${s.slice(0, max - 1)}…`);
+
+/**
+ * Valores de evidencia que se pueden armar con una lectura de la corrida que tiene forma de métricas (`kpis` y `fuente` con
+ * `origen` y `actualizado_en`). Todo sale de la lectura: el modelo solo la nombró. Devuelve `undefined` si la lectura no tiene esa forma.
+ * Un KPI que no calza con el schema de la evidencia (por ejemplo `minutos`) se saltea; el resto se conserva.
+ */
+export function evidenciaDeMetricas(f: Fuente): Obj[] | undefined {
+  const s = f.salida;
+  if (f.kind !== 'tool' || !Array.isArray(s['kpis']) || !esObjeto(s['fuente'])) return undefined;
+  const origen = s['fuente']['origen'];
+  const actualizado = s['fuente']['actualizado_en'];
+  if (typeof origen !== 'string' || !origen.trim() || typeof actualizado !== 'string' || !FECHA_HORA.test(actualizado) || !Number.isFinite(Date.parse(actualizado))) return undefined;
+  const periodo = esObjeto(s['periodo']) && typeof s['periodo']['etiqueta'] === 'string' ? s['periodo']['etiqueta'] : undefined;
+  // Un dato que la fuente marca como viejo (último valor bueno guardado) se rotula así: no se presenta como actual.
+  const marca = s['viejo'] === true ? ' (dato viejo)' : '';
+  const items: Obj[] = [];
+  for (const k of s['kpis']) {
+    if (!esObjeto(k) || !esObjeto(k['valor']) || typeof k['etiqueta'] !== 'string' || !k['etiqueta'].trim()) continue;
+    const v = k['valor'];
+    const tipo = v['tipo'];
+    if (typeof tipo !== 'string' || !TIPOS_EVIDENCIA.has(tipo) || typeof v['valor'] !== 'string' || !VALOR_EVIDENCIA.test(v['valor'])) continue;
+    if (tipo === 'moneda' && !(typeof v['moneda'] === 'string' && /^[A-Z]{3}$/.test(v['moneda']))) continue;
+    const sufijo = `${periodo ? ` (${periodo})` : ''}${marca}`;
+    const etiqueta = sufijo && k['etiqueta'].length + sufijo.length <= 60 ? `${k['etiqueta']}${sufijo}` : recortarTexto(`${k['etiqueta']}${marca}`, 60);
+    items.push({ etiqueta, valor: { tipo, valor: v['valor'], ...(tipo === 'moneda' ? { moneda: v['moneda'] } : {}) }, fuente: { origen: recortarTexto(origen.trim(), 120), actualizado_en: actualizado } });
+    if (items.length >= MAX_EVIDENCIA_POR_FUENTE_ADICIONAL) break;
+  }
+  return items.length ? items : undefined;
+}
+
+/** Texto seguro para dejar en la traza: un id de lectura con su forma, o una marca si el modelo mandó cualquier otra cosa. */
+const idParaTraza = (v: unknown): string => (typeof v === 'string' && ID_FUENTE.test(v) ? v : '(invalido)');
+
 const Recommendation: Hidratador = {
   esperada: 'una lectura de recomendaciones ({ recomendaciones: [...] })',
   acepta: (f) => f.kind === 'tool' && Array.isArray(f.salida['recomendaciones']) && f.salida['recomendaciones'].some(esObjeto),
@@ -114,10 +171,47 @@ const Recommendation: Hidratador = {
     const elegida = (typeof pedida === 'string' ? lista.find((r) => r['recomendacion_id'] === pedida) : undefined) ?? lista[0];
     if (!elegida) return { fuente: {}, error: `La fuente ${f.id} no trae ninguna recomendación` };
     const fuente = copiar(elegida, ['recomendacion_id', 'especialista', 'prioridad', 'situacion', 'titulo', 'evidencia']);
-    // La pantalla no recibe tool ni args: de la acción solo viaja lo que se le dice a la persona.
-    const etiqueta = esObjeto(elegida['accion']) ? elegida['accion']['etiqueta'] : undefined;
-    if (typeof etiqueta === 'string') fuente['accion'] = { etiqueta };
-    return { fuente, acciones: typeof etiqueta === 'string' ? [{ ...ACEPTAR_RECOMENDACION }, { ...DESCARTAR_RECOMENDACION }] : [{ ...DESCARTAR_RECOMENDACION }] };
+    const descartes: DescarteHidratacion[] = [];
+    // Evidencia de otras lecturas de la corrida: el modelo nombra el `source_id`; los valores, el origen y la fecha salen de la lectura.
+    const nombradas = ctx.data?.['fuentes_adicionales'];
+    if (nombradas !== undefined) {
+      const base = Array.isArray(fuente['evidencia']) ? (fuente['evidencia'] as unknown[]) : [];
+      const evidencia: unknown[] = [...base];
+      const vistos = new Set<string>([f.id]);
+      const ids = Array.isArray(nombradas) ? nombradas : [nombradas];
+      for (const [i, id] of ids.entries()) {
+        const campo = `fuentes_adicionales.${idParaTraza(id)}`;
+        if (typeof id !== 'string' || !ID_FUENTE.test(id) || vistos.has(id)) {
+          descartes.push({ campo, motivo: 'fuente_adicional_invalida' });
+          continue;
+        }
+        vistos.add(id);
+        if (i >= MAX_FUENTES_ADICIONALES) {
+          descartes.push({ campo, motivo: 'evidencia_completa' });
+          continue;
+        }
+        const otra = ctx.fuenteDeLaCorrida?.(id);
+        const items = otra ? evidenciaDeMetricas(otra) : undefined;
+        if (!items) {
+          descartes.push({ campo, motivo: 'fuente_adicional_invalida' });
+          continue;
+        }
+        const lugar = MAX_EVIDENCIA - evidencia.length;
+        if (lugar <= 0) {
+          descartes.push({ campo, motivo: 'evidencia_completa' });
+          continue;
+        }
+        evidencia.push(...items.slice(0, lugar));
+        if (items.length > lugar) descartes.push({ campo, motivo: 'evidencia_completa' });
+      }
+      fuente['evidencia'] = evidencia;
+    }
+    // La pantalla no recibe tool ni args: de la acción solo viaja lo que se le dice a la persona. Un destino confirmar_* nunca se ofrece.
+    const accion = esObjeto(elegida['accion']) ? elegida['accion'] : undefined;
+    const etiqueta = accion?.['etiqueta'];
+    const ofrece = typeof etiqueta === 'string' && !(typeof accion?.['tool'] === 'string' && esConfirmar(accion['tool']));
+    if (ofrece) fuente['accion'] = { etiqueta };
+    return { fuente, acciones: ofrece ? [{ ...ACEPTAR_RECOMENDACION }, { ...DESCARTAR_RECOMENDACION }] : [{ ...DESCARTAR_RECOMENDACION }], ...(descartes.length ? { descartes } : {}) };
   },
 };
 

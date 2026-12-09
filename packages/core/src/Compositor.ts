@@ -1,6 +1,6 @@
 import type { Directiva, DirectivaClarify, DirectivaRender } from './directivas.js';
 import type { ContractValidator } from './ContractValidator.js';
-import { buscarPorId, HIDRATADORES_BASE, type AccionCatalogo, type Hidratador } from './hidratacion.js';
+import { buscarPorId, HIDRATADORES_BASE, type AccionCatalogo, type DescarteHidratacion, type Hidratador } from './hidratacion.js';
 import type { Fuente, ProposalStore } from './ProposalStore.js';
 import { clonar, contieneDigito, contieneMonto, esObjeto, nuevoMessageId, type Obj } from './util.js';
 
@@ -53,7 +53,7 @@ export interface ContextoComposicion {
 
 export interface Descarte {
   campo: string;
-  motivo: 'x-source' | 'proveniente_de_fuente' | 'campo_desconocido' | 'accion_fuera_de_catalogo' | 'speech_con_monto' | 'texto_con_digitos';
+  motivo: 'x-source' | 'proveniente_de_fuente' | 'campo_desconocido' | 'accion_fuera_de_catalogo' | 'speech_con_monto' | 'texto_con_digitos' | DescarteHidratacion['motivo'];
 }
 
 export type ResultadoComposicion =
@@ -230,8 +230,14 @@ export class Compositor {
         if (d.proposal_id) descartes.push({ campo: 'proposal_id', motivo: 'campo_desconocido' });
       }
       if (fuente.estado !== 'abierta') return { ok: false, errores: [`La propuesta ${fuente.id} ya no está vigente (${fuente.estado}); volvé a preparar la operación`] };
-      const h = hid.hidratar(fuente, { ahora: this.reloj, ...(d.data ? { data: d.data } : {}) });
+      // Solo lecturas de la misma intención: una `Recommendation` puede apoyarse en ellas, no en las de otra corrida ni en una propuesta.
+      const fuenteDeLaCorrida = (id: string): Fuente | undefined => {
+        const otra = this.store.get(id);
+        return otra && otra.intentId === ctx.intentId && otra.kind === 'tool' && otra.estado === 'abierta' ? otra : undefined;
+      };
+      const h = hid.hidratar(fuente, { ahora: this.reloj, fuenteDeLaCorrida, ...(d.data ? { data: d.data } : {}) });
       if (h.error) return { ok: false, errores: [h.error] };
+      for (const x of h.descartes ?? []) descartes.push({ campo: x.campo, motivo: x.motivo });
       hidratado = podar(h.fuente, info.schema) as Obj;
       accionesFuente = h.acciones;
     } else if (d.proposal_id) {
@@ -253,6 +259,8 @@ export class Compositor {
     // Recommendation: el texto del modelo no lleva NINGÚN dígito (más estricto que contieneMonto). Lo que lo tiene se descarta;
     // sin consejo no se muestra una recomendación a medias: se rechaza y el modelo reintenta (el reintento de siempre).
     if (nombre === 'Recommendation') {
+      // Las lecturas que nombró el modelo ya las usó el hidratador (y descartó las que no servían): el pedido no viaja a la pantalla.
+      delete data['fuentes_adicionales'];
       for (const campo of ['consejo', 'motivo']) {
         const v = data[campo];
         if (typeof v === 'string' && contieneDigito(v)) {
