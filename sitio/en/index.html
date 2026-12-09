@@ -26,6 +26,7 @@
 <meta name="twitter:description" content="Open source core for putting AI agents on an ERP without taking the decision away from the person.">
 <meta name="twitter:image" content="https://alvarezleonardo.github.io/agentic-erp-core/img/social.png">
 <link rel="icon" href="../img/icono.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add("js")</script>
 <link rel="stylesheet" href="../estilo.css">
 <script src="../app.js" defer></script>
 </head>
@@ -51,7 +52,7 @@
       <div>
         <p class="etiqueta">First thing in the morning</p>
         <h1>Before you open the system, the treasury specialist has already reviewed the cash.</h1>
-        <p class="bajada">It found a deposit the bank credited for less than what left the till. It suggests a next step with the figures in plain sight, says where each one comes from and <strong>executes nothing</strong>. Accept, dismiss or ignore: you decide.</p>
+        <p class="bajada">It found that the payments account does not cover what falls due this week. It suggests a next step with the figures in plain sight, says where each one comes from and <strong>executes nothing</strong>. If you accept, the server prepares the transfer between your own accounts for the shortfall, and only when you confirm is anything written to the ERP.</p>
         <div class="acciones">
           <a class="btn" href="https://github.com/alvarezleonardo/agentic-erp-core">Open the repo and leave a star</a>
           <a class="btn suave" href="#demo">See the demo</a>
@@ -60,31 +61,60 @@
       </div>
 
       <div class="escena">
-        <span class="rotulo">Example from the web demo, synthetic data</span>
+        <span class="rotulo">Step 1: the specialist proposes. Example from the web demo, synthetic data</span>
         <article class="tarjeta" data-tarjeta aria-labelledby="t1">
           <header>
-            <h2 id="t1">Treasury specialist</h2>
+            <h2 id="t1">Banco Nación CC 1234 does not cover what is overdue and due this week</h2>
             <span class="prio">High priority</span>
           </header>
-          <p class="datos" style="margin:0 0 1rem;font-size:.85rem;color:var(--tenue)">situation: deposito_con_diferencia</p>
+          <p class="datos meta">Treasury specialist. situation: pagos_sin_cobertura</p>
           <div class="consejo">
-            <p>It is worth checking with the bank why the deposit does not match.</p>
-            <p class="por">The till and the statement do not add up for that day.</p>
+            <p>It is worth topping up the payments account before the upcoming due dates.</p>
+            <p class="por">The balance, net of pending debits, does not cover what falls due in the coming days.</p>
             <span class="quien m">model text, no figures</span>
           </div>
           <ul class="evidencia">
-            <li><span class="et">Amount that left the till</span><span class="vr">470.24 USD</span><span class="fu">Synthetic ERP, deposit reconciliation</span></li>
-            <li><span class="et">Amount the bank credited</span><span class="vr">350.24 USD</span><span class="fu">Synthetic ERP, deposit reconciliation</span></li>
-            <li><span class="et">Difference</span><span class="vr">-120.00 USD</span><span class="fu">Synthetic ERP, deposit reconciliation</span></li>
+            <li><span class="et">Payments account balance, net of pending debits</span><span class="vr">7,456.31 USD</span><span class="fu">Synthetic ERP, treasury position</span></li>
+            <li><span class="et">Overdue and due in the next 7 days</span><span class="vr">8,770.50 USD</span><span class="fu">Synthetic ERP, treasury position</span></li>
+            <li><span class="et">Shortfall</span><span class="vr">1,314.19 USD</span><span class="fu">Synthetic ERP, treasury position</span></li>
+            <li><span class="et">Monthly inflation (October 2026)</span><span class="vr">2.2%</span><span class="fu">Banco Central de la República Argentina, Monetary Statistics API v4.0. Fixed demo value, used as a demonstration.</span></li>
           </ul>
-          <span class="quien s" style="margin:-0.4rem 0 1rem">figures set by the server</span>
-          <p class="nota">Offered: view the deposit reconciliation. The specialist executed nothing.</p>
-          <div class="botones">
-            <button type="button" class="btn persona chico" data-decision data-texto="In the demo, accepting opens the deposit reconciliation, which is a read. If it were a write, the person would confirm it on a receipt.">Accept</button>
-            <button type="button" class="btn suave chico" data-decision data-texto="Recorded as rejected. In later rounds this situation is silenced for a period (14 days by default) and the specialist looks for something else.">Dismiss</button>
+          <span class="quien s quien-ev">figures set by the server</span>
+          <p class="nota">Offered: prepare the transfer between my accounts. The specialist executed nothing.</p>
+          <div class="botones solo-js">
+            <button type="button" class="btn persona chico" data-aceptar data-texto="Accepted. The server prepared the transfer for the shortfall it computed. Nothing has been written yet: the person still has to confirm.">Accept</button>
+            <button type="button" class="btn suave chico" data-descartar data-texto="Recorded as rejected. In later rounds this situation is silenced for a period (14 days by default) and the specialist moves on to something else.">Dismiss</button>
           </div>
           <p class="resultado" data-resultado aria-live="polite"></p>
         </article>
+
+        <div data-paso2>
+          <span class="rotulo p">Step 2: the person confirms</span>
+          <article class="tarjeta conf" data-confirmacion aria-labelledby="t1c">
+            <p class="nota solo-estatico">This appears on accepting. Until the person confirms, nothing is written to the ERP.</p>
+            <header>
+              <h2 id="t1c">Internal transfer from Banco Galicia CA USD 5678 to Banco Nación CC 1234</h2>
+            </header>
+            <dl class="resumen">
+              <div><dt>Source account</dt><dd>Banco Galicia CA USD 5678</dd></div>
+              <div><dt>Destination account</dt><dd>Banco Nación CC 1234</dd></div>
+              <div class="total"><dt>Total</dt><dd class="datos">1,314.19 USD</dd></div>
+            </dl>
+            <span class="quien s quien-ev">computed by the server</span>
+            <ul class="lineas">
+              <li><span>Debit on Banco Galicia CA USD 5678</span><span class="datos">1,314.19 USD</span></li>
+              <li><span>Credit on Banco Nación CC 1234</span><span class="datos">1,314.19 USD</span></li>
+            </ul>
+            <p class="nota">On confirming, a debit is posted to the source account and a credit to the destination, with the same date.</p>
+            <p class="nota">No supervisor needed: the amount is below the threshold. The person who accepted confirms.</p>
+            <div class="botones solo-js">
+              <button type="button" class="btn persona chico" data-confirmar data-texto="Confirmed by the person. Only now does the ERP record the debit and the credit.">Confirm</button>
+            </div>
+            <p class="resultado" data-resultado2 aria-live="polite"></p>
+            <span class="sello" data-sello hidden>Confirmed</span>
+          </article>
+        </div>
+
         <ul class="leyenda" aria-label="Who writes each part">
           <li class="m"><i></i> written by the model</li>
           <li><i></i> computed and labeled by the server</li>
@@ -121,26 +151,27 @@
       </div>
 
       <div class="escena" style="margin-top:3rem;max-width:34rem">
-        <span class="rotulo">Two days later, with memory</span>
+        <span class="rotulo">After dismissing, in the next round</span>
         <article class="tarjeta" aria-labelledby="t2" style="box-shadow:0.4rem 0.4rem 0 var(--tinta)">
           <header>
             <h2 id="t2">Treasury specialist</h2>
-            <span class="prio">Medium priority</span>
+            <span class="prio">High priority</span>
           </header>
-          <p class="datos" style="margin:0 0 1rem;font-size:.85rem;color:var(--tenue)">situation: pesos_sin_uso. The previous one, dismissed, stayed silenced.</p>
+          <p class="datos meta">situation: deposito_con_diferencia. The previous one, dismissed, stayed silenced.</p>
           <div class="consejo">
-            <p>It is worth giving the peso balance a purpose before inflation keeps eroding it.</p>
-            <p class="por">There are no peso obligations in sight and the balance has been sitting idle.</p>
+            <p>It is worth checking with the bank why the credited deposit does not match what left the till.</p>
+            <p class="por">The till and the statement do not add up for that day. Inflation is shown as context, not as a cause.</p>
             <span class="quien m">model text, no figures</span>
           </div>
           <ul class="evidencia">
-            <li><span class="et">Bank balance in ARS</span><span class="vr">8,992,500.00 ARS</span><span class="fu">Synthetic ERP, treasury position</span></li>
-            <li><span class="et">ARS obligations in the next 7 days</span><span class="vr">0.00 ARS</span><span class="fu">Synthetic ERP, treasury position</span></li>
-            <li><span class="et">Monthly inflation (October 2026)</span><span class="vr">2.2 %</span><span class="fu">Banco Central de la República Argentina, Monetary Statistics API v4.0. Fixed demo value, used as a demonstration.</span></li>
+            <li><span class="et">Amount that left the till</span><span class="vr">470.24 USD</span><span class="fu">Synthetic ERP, deposit reconciliation</span></li>
+            <li><span class="et">Amount the bank credited</span><span class="vr">350.24 USD</span><span class="fu">Synthetic ERP, deposit reconciliation</span></li>
+            <li><span class="et">Difference</span><span class="vr">-120.00 USD</span><span class="fu">Synthetic ERP, deposit reconciliation</span></li>
+            <li><span class="et">Monthly inflation (October 2026)</span><span class="vr">2.2%</span><span class="fu">Banco Central de la República Argentina, Monetary Statistics API v4.0. Fixed demo value, used as a demonstration.</span></li>
           </ul>
-          <span class="quien s" style="margin:-0.4rem 0 0">figures set by the server</span>
+          <span class="quien s quien-ev">figures set by the server</span>
         </article>
-        <p style="font-size:.92rem;color:var(--tenue)">Same card, another day: the specialist already knows the person dismissed the deposit and does not insist.</p>
+        <p style="font-size:.92rem;color:var(--tenue)">Same card, another round: the specialist already knows the person dismissed the payments account and does not insist. It moves on to the next situation, in this order: deposit with a difference, deposit not credited and idle pesos.</p>
       </div>
     </div>
   </section>
@@ -219,7 +250,7 @@
       <h2>From a sentence to the confirmed receipt.</h2>
       <figure class="demo">
         <img src="../demo/web.gif" width="1200" height="760" loading="lazy" alt="Web demo: a cash withdrawal that needs a supervisor, from the sentence to the confirmed stamp and the guarantees">
-        <figcaption>A cash withdrawal that needs a supervisor: the receipt shows the total marked as computed by the server, the supervisor types their credential and the audit tape shows the guarantees checked for that session. It runs on the synthetic ERP with a scripted model, no network or keys. The web demo also shows the treasury specialist and what it remembers.</figcaption>
+        <figcaption>A cash withdrawal that needs a supervisor: the receipt shows the total marked as computed by the server, the supervisor types their credential and the audit tape shows the guarantees checked for that session. It runs on the synthetic ERP with a scripted model, no network or keys. The web demo also shows the treasury specialist: its recommendation, the Accept that leads to the confirmation card for a transfer, and what it remembers.</figcaption>
       </figure>
     </div>
   </section>

@@ -56,7 +56,7 @@ h3 { font: 700 1.15rem/1.3 var(--sans); margin: 0 0 0.4rem; }
 
 /* Tarjeta de recomendacion (recreada del componente Recommendation de la demo web) */
 .escena { position: relative; }
-.rotulo { display: inline-block; font: 600 0.75rem/1 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; background: var(--tinta); color: #fff; padding: 0.4rem 0.6rem; border-radius: 0.35rem 0.35rem 0 0; }
+.rotulo { display: inline-block; font: 600 0.75rem/1.35 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; background: var(--tinta); color: #fff; padding: 0.4rem 0.6rem; border-radius: 0.35rem 0.35rem 0 0; }
 .tarjeta { background: var(--hoja); border: 2px solid var(--tinta); border-radius: 0 0.9rem 0.9rem 0.9rem; padding: 1.4rem; box-shadow: 0.5rem 0.5rem 0 var(--tinta); }
 .tarjeta header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-bottom: 1rem; }
 .tarjeta h2 { font-size: 1.3rem; letter-spacing: -0.015em; margin: 0; }
@@ -148,3 +148,26 @@ footer p { margin: 0 0 0.6rem; max-width: 52rem; }
   .tarjeta { animation: entra 0.5s ease-out both; }
   @keyframes entra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 }
+
+/* Escena en dos pasos: propone el especialista, confirma la persona */
+.meta { margin: 0 0 1rem; font-size: 0.85rem; color: var(--tenue); }
+.quien-ev { margin: -0.4rem 0 1rem; }
+[data-paso2] { margin-top: 1.5rem; }
+.rotulo.p { background: var(--persona); }
+.tarjeta.conf { border-color: var(--persona); box-shadow: 0.5rem 0.5rem 0 var(--persona); border-radius: 0 0.9rem 0.9rem 0.9rem; position: relative; }
+.tarjeta.conf h2 { font-size: 1.1rem; }
+.resumen { margin: 0 0 0.6rem; display: grid; gap: 0.4rem; }
+.resumen div { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-bottom: 1px solid var(--trazo); padding-bottom: 0.35rem; }
+.resumen dt { color: var(--tenue); font-size: 0.92rem; }
+.resumen dd { margin: 0; font-weight: 600; font-size: 0.95rem; }
+.resumen .total dd { font-size: 1.4rem; font-weight: 700; border-left: 5px solid var(--servidor); padding-left: 0.6rem; }
+.lineas { list-style: none; margin: 0 0 0.9rem; padding: 0; font-size: 0.92rem; }
+.lineas li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.15rem 0; }
+.sello { position: absolute; right: 1.2rem; bottom: 1.1rem; transform: rotate(-6deg); border: 3px solid var(--persona); color: var(--persona); font: 800 1rem/1 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; padding: 0.4rem 0.7rem; border-radius: 0.3rem; background: var(--hoja); }
+.sello[hidden] { display: none; }
+/* Sin JavaScript se leen los dos pasos completos y sin botones muertos; con JavaScript el paso 2 aparece al aceptar. */
+.tarjeta .solo-js { display: none; }
+.js .tarjeta .solo-js { display: flex; }
+.js .tarjeta .solo-estatico { display: none; }
+.js [data-paso2]:not(.visible) { display: none; }
+button:disabled { opacity: 0.55; cursor: default; }
