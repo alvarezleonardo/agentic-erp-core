@@ -6,6 +6,8 @@
 
 Un núcleo open source para poner agentes de IA sobre un sistema de gestión sin sacarle la decisión a la persona. TypeScript, licencia MIT.
 
+**[Sitio del proyecto](https://alvarezleonardo.github.io/agentic-erp-core/)**: qué es y por qué importa, en dos minutos.
+
 [![CI](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
