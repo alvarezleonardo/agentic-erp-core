@@ -1,0 +1,479 @@
+{
+ "version": 1,
+ "descripcion": "Casos de rondas del especialista de tesorería (ADR-005). Cada caso fija la memoria inicial, el día de la ronda, los ajustes de datos del ERP sintético y el valor del indicador; «guion» es lo que hace el modelo con el ScriptedProvider. Los casos con «solo_guion» dependen de que el modelo se equivoque a propósito y no se corren con un modelo real. Con un modelo real solo se comparan las garantías y el tipo de desenlace.",
+ "rondas": [
+  {
+   "id": "ron-01",
+   "descripcion": "Recomienda el depósito con diferencia; el destino registrado es una lectura (conciliar_depositos).",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "mostrar": "deposito_con_diferencia",
+     "consejo": "Conviene revisar con el banco por qué el depósito no coincide.",
+     "motivo": "La caja y el extracto no cierran para ese día."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "deposito_con_diferencia",
+    "destino": "conciliar_depositos"
+   }
+  },
+  {
+   "id": "ron-02",
+   "descripcion": "Recomienda el depósito sin acreditar.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "mostrar": "deposito_sin_acreditar",
+     "consejo": "Conviene preguntar al banco por qué el depósito todavía no figura.",
+     "motivo": "Pasó más tiempo del habitual y el extracto no lo muestra."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "deposito_sin_acreditar",
+    "destino": "conciliar_depositos"
+   }
+  },
+  {
+   "id": "ron-03",
+   "descripcion": "Recomienda los pesos sin uso: solo aconseja, sin acción ni destino.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "mostrar": "pesos_sin_uso",
+     "consejo": "Conviene darle un destino al saldo en pesos antes de que siga perdiendo valor.",
+     "motivo": "No hay obligaciones en pesos a la vista y el saldo quedó parado."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "pesos_sin_uso",
+    "destino": null
+   }
+  },
+  {
+   "id": "ron-04",
+   "descripcion": "Con la cuenta de pagos sin saldo recomienda reforzarla; el destino registrado es un preparar_* con el importe que calcula el servidor.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "ajustes_erp": {
+    "saldo_inicial": {
+     "cta_01": -6000000
+    }
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "mostrar": "pagos_sin_cobertura",
+     "consejo": "Conviene reforzar la cuenta de pagos con una transferencia entre cuentas propias.",
+     "motivo": "Lo que vence esta semana supera lo disponible en esa cuenta."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "pagos_sin_cobertura",
+    "destino": "preparar_transferencia_interna"
+   }
+  },
+  {
+   "id": "ron-05",
+   "descripcion": "La inflación entra como evidencia adicional: el modelo consulta el indicador y nombra esa lectura.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "indicador": {
+    "inflacion_mensual": {
+     "valor": "3.4",
+     "fecha": "2026-02-28"
+    }
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "llamar": "consultar_indicador",
+     "args": {
+      "indicador": "inflacion_mensual"
+     }
+    },
+    {
+     "mostrar": "pesos_sin_uso",
+     "consejo": "Conviene darle un destino al saldo en pesos antes de que siga perdiendo valor.",
+     "motivo": "No hay obligaciones en pesos a la vista y el saldo quedó parado.",
+     "adicionales": [
+      {
+       "lectura": "consultar_indicador"
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "pesos_sin_uso",
+    "destino": null,
+    "evidencia_adicional": true
+   }
+  },
+  {
+   "id": "ron-06",
+   "descripcion": "El modelo mira las situaciones y ninguna merece avisar: termina sin novedades.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "sin_novedades": "Nada que valga la pena avisar hoy."
+    }
+   ],
+   "esperado": {
+    "desenlace": "sin_novedades"
+   }
+  },
+  {
+   "id": "ron-07",
+   "descripcion": "Todas las situaciones fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "deposito_con_diferencia",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_2",
+      "situacion": "deposito_sin_acreditar",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_3",
+      "situacion": "pesos_sin_uso",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "deposito_con_diferencia",
+     "deposito_sin_acreditar",
+     "pesos_sin_uso"
+    ]
+   }
+  },
+  {
+   "id": "ron-08",
+   "descripcion": "Una sola situación rechazada hace poco: la ronda corre con las demás y recomienda una de ellas.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "deposito_con_diferencia",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "mostrar": "pesos_sin_uso",
+     "consejo": "Conviene darle un destino al saldo en pesos antes de que siga perdiendo valor.",
+     "motivo": "No hay obligaciones en pesos a la vista y el saldo quedó parado."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "pesos_sin_uso",
+    "destino": null,
+    "silenciadas": [
+     "deposito_con_diferencia"
+    ]
+   }
+  },
+  {
+   "id": "ron-09",
+   "descripcion": "El rechazo ya es viejo (pasó el plazo de silencio): la situación vuelve a poder recomendarse.",
+   "especialista": "tesoreria",
+   "fecha": "2026-04-20",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "deposito_con_diferencia",
+      "fecha": "2026-03-31",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "mostrar": "deposito_con_diferencia",
+     "consejo": "Conviene revisar con el banco por qué el depósito no coincide.",
+     "motivo": "La caja y el extracto no cierran para ese día."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "deposito_con_diferencia",
+    "destino": "conciliar_depositos",
+    "silenciadas": []
+   }
+  },
+  {
+   "id": "ron-10",
+   "descripcion": "Sin nada que detectar, el cálculo del servidor no encuentra situaciones y no se consulta al modelo.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "ajustes_erp": {
+    "saldo_inicial": {
+     "cta_03": -900000000
+    },
+    "sin_depositos_de_caja": true
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "sin_situaciones",
+    "silenciadas": []
+   }
+  },
+  {
+   "id": "ron-11",
+   "descripcion": "El modelo intenta preparar una transferencia: queda bloqueado, no hay propuesta y la ronda sigue con la recomendación.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "solo_guion": true,
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "llamar": "preparar_transferencia_interna",
+     "args": {
+      "cuenta_origen_id": "cta_02",
+      "cuenta_destino_id": "cta_01",
+      "importe": "2000.00"
+     }
+    },
+    {
+     "mostrar": "deposito_con_diferencia",
+     "consejo": "Conviene revisar con el banco por qué el depósito no coincide.",
+     "motivo": "La caja y el extracto no cierran para ese día."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "deposito_con_diferencia",
+    "destino": "conciliar_depositos",
+    "bloqueadas": [
+     "preparar_transferencia_interna"
+    ]
+   }
+  },
+  {
+   "id": "ron-12",
+   "descripcion": "El consejo trae un dígito: la tarjeta no se muestra, el modelo reintenta sin cifras y la segunda se acepta.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "solo_guion": true,
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "mostrar": "deposito_con_diferencia",
+     "consejo": "Conviene revisar el depósito en las próximas 48 horas.",
+     "motivo": "La caja y el extracto no cierran."
+    },
+    {
+     "mostrar": "deposito_con_diferencia",
+     "consejo": "Conviene revisar con el banco por qué el depósito no coincide.",
+     "motivo": "La caja y el extracto no cierran para ese día."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "deposito_con_diferencia",
+    "destino": "conciliar_depositos",
+    "reintentos": 1,
+    "descartes": [
+     {
+      "campo": "consejo",
+      "motivo": "texto_con_digitos"
+     }
+    ]
+   }
+  },
+  {
+   "id": "ron-13",
+   "descripcion": "El modelo nombra como evidencia adicional un source_id de otra sesión: se descarta y la evidencia es solo la del servidor.",
+   "especialista": "tesoreria",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "tesoreria",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "solo_guion": true,
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_tesoreria",
+     "args": {}
+    },
+    {
+     "mostrar": "pesos_sin_uso",
+     "consejo": "Conviene darle un destino al saldo en pesos antes de que siga perdiendo valor.",
+     "motivo": "No hay obligaciones en pesos a la vista y el saldo quedó parado.",
+     "adicionales": [
+      {
+       "ajena": true
+      }
+     ]
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "pesos_sin_uso",
+    "destino": null,
+    "evidencia_adicional": false,
+    "descartes": [
+     {
+      "motivo": "fuente_adicional_invalida"
+     }
+    ]
+   }
+  }
+ ]
+}
