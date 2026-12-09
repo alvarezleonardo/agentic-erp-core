@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # sitio/ mas el GIF de la demo, que vive en docs/demo/web.gif
       - run: sitio/armar.sh "$RUNNER_TEMP/sitio"
       - uses: actions/configure-pages@v6
