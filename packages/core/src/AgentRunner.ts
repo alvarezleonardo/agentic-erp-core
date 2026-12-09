@@ -9,7 +9,7 @@ import type { Permisos } from './permisos.js';
 import { ProposalStore } from './ProposalStore.js';
 import { CODIGO_RONDA_TOPE_GASTO, CODIGO_RONDA_TOPE_PASOS, CODIGO_SIN_NOVEDADES, COMPONENTES_SIN_RONDA } from './ronda.js';
 import { camposDeUso, duracionMs, relojMsPorDefecto, resumenResultado, type MedicionIntencion, type RelojMs, type Trace } from './trace.js';
-import { clonar, quitarSecretos, type Obj } from './util.js';
+import { clonar, esObjeto, quitarSecretos, type Obj } from './util.js';
 
 /** Códigos que el orquestador mismo le pide a los agentes (el prompt común los nombra). */
 export const CODIGOS_PROPIOS: ReadonlySet<string> = new Set(['AGENTE_SIN_RESOLUCION', 'PERMISO_DENEGADO']);
@@ -18,6 +18,8 @@ export const CODIGOS_PROPIOS: ReadonlySet<string> = new Set(['AGENTE_SIN_RESOLUC
 export interface LimitesRonda {
   topeUsd: number;
   topePasos: number;
+  /** Si está, una `Recommendation` cuya situación no figura acá se rechaza (el modelo reintenta una vez): lo decide el despliegue, no el modelo. */
+  situacionesPermitidas?: readonly string[];
 }
 
 const CLARIFY_EN_RONDA = 'clarify no está disponible en una ronda: no hay nadie que responda. Terminá con render_ui o con report_error (SIN_NOVEDADES si no hay nada para mostrar).';
@@ -56,6 +58,15 @@ export interface SalidaAgente {
   opciones?: { id: string; etiqueta: string }[];
 }
 
+/** Una `Recommendation` que acaba de pasar la validación y se va a mostrar. */
+export interface RecomendacionComposicion {
+  sobre: Sobre;
+  /** Lectura de la que se hidrató, en el almacén de la sesión. */
+  fuenteId: string | undefined;
+  agente: string;
+  intencion: ContextoIntencion;
+}
+
 export interface DepsRunner {
   llm: LlmProvider;
   herramientas: Herramientas;
@@ -64,6 +75,8 @@ export interface DepsRunner {
   maxPasos?: number;
   /** Reloj monótono para las duraciones de las trazas (por defecto `performance.now`). */
   ahoraMs?: RelojMs;
+  /** Se llama (y se espera) con cada `Recommendation` aceptada antes de devolverla: la `Sesion` la registra para poder resolver "Aceptar" por id. No debe lanzar. */
+  alRecomendacion?: (r: RecomendacionComposicion) => Promise<void>;
 }
 
 /** Códigos que solo se aceptan en una ronda (fuera de una ronda un `report_error` con ese código se reemplaza por AGENTE_SIN_RESOLUCION). */
@@ -178,7 +191,15 @@ export class AgentRunner {
           } else {
             const directiva = this.conAccionDelServidor(this.sanearCodigo(parsed.directiva, intencion.codigos, t, ronda ? CODIGOS_DE_RONDA : undefined), intencion);
             const comp = compositor.componer(directiva, ctxComp);
-            if (comp.ok) {
+            // En una ronda con situaciones permitidas, una recomendación de otra situación (por ejemplo una silenciada por la memoria) no se muestra.
+            const situacion = comp.ok && comp.sobre['component'] === 'Recommendation' && esObjeto(comp.sobre['data']) ? comp.sobre['data']['situacion'] : undefined;
+            const permitidas = ronda?.situacionesPermitidas;
+            const vetada = permitidas !== undefined && typeof situacion === 'string' && !permitidas.includes(situacion);
+            if (comp.ok && vetada) {
+              t('recomendacion_situacion_no_permitida', { situacion });
+              for (const d of comp.descartes) t('campo_descartado', { campo: d.campo, motivo: d.motivo });
+              errores = [`La situación ${String(situacion)} no se puede recomendar en esta ronda. Elegí con recomendacion_id una recomendación de las situaciones permitidas (${(permitidas ?? []).join(', ')}) o terminá con report_error SIN_NOVEDADES.`];
+            } else if (comp.ok) {
               for (const d of comp.descartes) t('campo_descartado', { campo: d.campo, motivo: d.motivo });
               t('directiva_final', { directiva: directiva.tipo, componente: comp.sobre['component'], fuente: comp.fuenteId, valida: true });
               const esError = directiva.tipo === 'report_error';
@@ -191,11 +212,13 @@ export class AgentRunner {
                 acciones: comp.acciones,
                 ...(comp.opciones ? { opciones: comp.opciones } : {}),
               };
+              if (salida.componente === 'Recommendation') await this.deps.alRecomendacion?.({ sobre: salida.sobre, fuenteId: comp.fuenteId, agente: agente.nombre, intencion });
               resultados.push({ callId: call.id, name: call.name, result: { ok: true, mostrado: true } });
               continue;
+            } else {
+              for (const d of comp.descartes ?? []) t('campo_descartado', { campo: d.campo, motivo: d.motivo });
+              errores = comp.errores;
             }
-            for (const d of comp.descartes ?? []) t('campo_descartado', { campo: d.campo, motivo: d.motivo });
-            errores = comp.errores;
           }
           t('validacion_fallida', { errores, reintento: reintentosValidacion });
           if (reintentosValidacion >= 1) return error('UI_INVALIDA', 'No pude armar la pantalla para esto. Probá reformulando el pedido.', undefined, true);

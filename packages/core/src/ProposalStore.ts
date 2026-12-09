@@ -153,11 +153,19 @@ export class ProposalStore {
 
   /**
    * Versión de una salida apta para el modelo: sin tokens ni campos secretos. Las lecturas llevan su
-   * `source_id` para poder referenciarlas en render_ui. Las tablas largas se recortan (la fuente
+   * `source_id` para poder referenciarlas en render_ui. De las recomendaciones se quita el destino de la acción (tool y args). Las tablas largas se recortan (la fuente
    * completa queda en el almacén y es la que se muestra en pantalla).
    */
   static paraLlm(salida: Obj, fuente?: Fuente, maxFilas = 40): Obj {
     const limpia = quitarSecretos(salida);
+    // El destino de la acción de una recomendación (tool y args) lo usa el servidor al aceptar; el modelo solo necesita la etiqueta.
+    if (Array.isArray(limpia['recomendaciones'])) {
+      limpia['recomendaciones'] = limpia['recomendaciones'].map((r) => {
+        if (!esObjeto(r) || !esObjeto(r['accion'])) return r;
+        const etiqueta = r['accion']['etiqueta'];
+        return { ...r, accion: typeof etiqueta === 'string' ? { etiqueta } : {} };
+      });
+    }
     if (Array.isArray(limpia['filas']) && limpia['filas'].length > maxFilas) {
       limpia['filas_omitidas'] = limpia['filas'].length - maxFilas;
       limpia['filas'] = limpia['filas'].slice(0, maxFilas);

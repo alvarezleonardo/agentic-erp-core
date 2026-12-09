@@ -1,7 +1,7 @@
 import type { LlmProvider } from '@agentic-erp/llm';
 import { esConfirmar, esPreparar, type Autorizacion, type ContextoSesion } from '@agentic-erp/mcp-contract';
 import { comandoDeMensaje, vistaPorDefecto, type Comando } from './comando.js';
-import { AgentRunner, type ContextoIntencion, type SalidaAgente } from './AgentRunner.js';
+import { AgentRunner, type ContextoIntencion, type RecomendacionComposicion, type SalidaAgente } from './AgentRunner.js';
 import type { RegistroAgentes } from './agentes.js';
 import { Compositor, type ContextoComposicion, type Sobre } from './Compositor.js';
 import { Confirmador, type ResultadoConfirmacion } from './Confirmador.js';
@@ -12,6 +12,7 @@ import { MemoriaIntencion, MemoriaSesion, type DesenlacePropuesta } from './memo
 import { VERSION_ESTADO_SESION, type AlmacenSesiones, type EstadoSesion } from './persistencia.js';
 import type { Permisos } from './permisos.js';
 import { ProposalStore, type Fuente } from './ProposalStore.js';
+import { RegistroRecomendacionesMemoria, VIGENCIA_RECOMENDACION_MS, type DestinoRecomendacion, type EventoRecomendacion, type RecomendacionRegistrada, type RegistroRecomendaciones } from './recomendaciones.js';
 import type { PlanRouter, Router } from './Router.js';
 import { CODIGO_RONDA_DOMINIO_DESCONOCIDO, CODIGO_RONDA_FALLIDA, CODIGO_SIN_NOVEDADES, INICIADA_POR_SERVIDOR, marcaDe, validarOpcionesRonda, type OpcionesCorrida, type OpcionesRonda, type ResultadoRonda } from './ronda.js';
 import { MedicionIntencion, Trace, camposDeUso, duracionMs, relojMsPorDefecto, type RelojMs } from './trace.js';
@@ -56,6 +57,20 @@ export interface OpcionesOrquestador {
    * recupera en otro proceso o instancia. Un fallo al guardar no rompe la respuesta: queda el evento de traza `sesion_no_guardada`.
    */
   almacenSesiones?: AlmacenSesiones;
+  /**
+   * Dónde se guarda el destino (tool y args) de cada `Recommendation` que se muestra, para resolver "Aceptar" por `recomendacion_id`.
+   * Es del orquestador y no de la sesión: la recomendación la puede emitir una ronda en una sesión y aceptarla una persona en otra
+   * del mismo tenant. Por defecto, en memoria del proceso y con la vigencia de `vigenciaRecomendacionesMs`.
+   */
+  registroRecomendaciones?: RegistroRecomendaciones;
+  /** Cuánto vive una recomendación en el registro por defecto (por defecto un día). Se ignora si se pasa `registroRecomendaciones`. */
+  vigenciaRecomendacionesMs?: number;
+  /**
+   * Gancho para que el despliegue se entere de una recomendación emitida, aceptada o descartada (por ejemplo para actualizar la memoria
+   * de un especialista). El núcleo no sabe a dónde va: recibe un evento sin tool args, sin texto del modelo y sin importes. Una excepción
+   * del gancho no rompe nada: queda el evento de traza `gancho_recomendacion_fallido`.
+   */
+  alRecomendacion?: (evento: EventoRecomendacion) => void | Promise<void>;
 }
 
 export const CLAVES_IGNORADAS_EN_MEMORIA: readonly string[] = ['id', 'tenant_id'];
@@ -83,10 +98,14 @@ type Pendiente =
 export class Orquestador {
   readonly trace: Trace;
   readonly validador: ContractValidator;
+  /** Destino de las recomendaciones emitidas, compartido por todas las sesiones de este orquestador (ver `registroRecomendaciones`). */
+  readonly recomendaciones: RegistroRecomendaciones;
 
   constructor(readonly opciones: OpcionesOrquestador) {
     this.trace = opciones.trace ?? new Trace();
     this.validador = opciones.validador ?? new ContractValidator();
+    const reloj = opciones.reloj ?? (() => new Date());
+    this.recomendaciones = opciones.registroRecomendaciones ?? new RegistroRecomendacionesMemoria(() => reloj().getTime(), opciones.vigenciaRecomendacionesMs ?? VIGENCIA_RECOMENDACION_MS);
     const problemas = opciones.agentes.validarContraCatalogo(opciones.herramientas.nombres());
     if (problemas.length) throw new Error(`Los agentes no calzan con el servidor MCP:\n- ${problemas.join('\n- ')}`);
   }
@@ -144,7 +163,7 @@ export class Sesion {
     this.memoria = estado ? MemoriaSesion.restaurar(estado.memoria) : new MemoriaSesion();
     this.hidratadores = o.hidratadores ? { ...HIDRATADORES_BASE, ...o.hidratadores } : HIDRATADORES_BASE;
     this.compositor = new Compositor(this.sessionId, orq.validador, this.store, reloj, this.hidratadores);
-    this.runner = new AgentRunner({ llm: o.llm, herramientas: o.herramientas, trace: orq.trace, ahoraMs: this.ahoraMs, ...(o.permisos ? { permisos: o.permisos } : {}), ...(o.maxPasos ? { maxPasos: o.maxPasos } : {}) });
+    this.runner = new AgentRunner({ llm: o.llm, herramientas: o.herramientas, trace: orq.trace, ahoraMs: this.ahoraMs, alRecomendacion: (r) => this.registrarRecomendacion(r), ...(o.permisos ? { permisos: o.permisos } : {}), ...(o.maxPasos ? { maxPasos: o.maxPasos } : {}) });
     this.confirmador = new Confirmador(this.store, o.herramientas, orq.trace, { reloj, ahoraMs: this.ahoraMs, ...(o.requiereStepUp ? { requiereStepUp: o.requiereStepUp } : {}), ...(o.permisos ? { permisos: o.permisos } : {}) });
     if (!estado) return;
     if (estado.soportados) this.compositor.soportados = clonar(estado.soportados);
@@ -292,6 +311,11 @@ export class Sesion {
   }
 
   private async ejecutarComando(cmd: Comando, descripcion: string, marca?: Readonly<Record<string, unknown>>): Promise<Sobre[]> {
+    return (await this.ejecutarComandoConResultado(cmd, descripcion, marca)).sobres;
+  }
+
+  /** Igual que `ejecutarComando`, pero dice además cómo terminó (`ok` o `error`) para quien necesita saber si la operación se pudo armar. */
+  private async ejecutarComandoConResultado(cmd: Comando, descripcion: string, marca?: Readonly<Record<string, unknown>>): Promise<{ sobres: Sobre[]; resultado: ResultadoIntencion; codigo?: string }> {
     if (this.intencionActual) this.anotarCierre(this.store.abandonarIntencion(this.intencionActual.intentId), 'abandonada');
     this.pendiente = undefined;
     const intentId = nuevoIntentId();
@@ -302,7 +326,8 @@ export class Sesion {
     // Cualquier salida que no marque otra cosa (incluida una excepción) cuenta como error.
     const desenlace: { resultado: ResultadoIntencion; codigo?: string } = { resultado: 'error', codigo: 'INTERNO' };
     try {
-      return await this.cuerpoComando(cmd, descripcion, ctxFin, desenlace);
+      const sobres = await this.cuerpoComando(cmd, descripcion, ctxFin, desenlace);
+      return { sobres, resultado: desenlace.resultado, ...(desenlace.codigo ? { codigo: desenlace.codigo } : {}) };
     } finally {
       this.cerrarIntencion(ctxFin, desenlace.resultado, desenlace.codigo);
     }
@@ -450,7 +475,7 @@ export class Sesion {
     const traceId = nuevoTraceId();
     const marca = { iniciada_por: INICIADA_POR_SERVIDOR };
     const medicion = new MedicionIntencion(this.ahoraMs());
-    const ctx: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), medicion, marca, ronda: { topeUsd: o.topeUsd, topePasos: o.topePasos } };
+    const ctx: ContextoIntencion = { intentId, traceId, memoria: new MemoriaIntencion(), historiales: new Map(), codigos: new Set(), medicion, marca, ronda: { topeUsd: o.topeUsd, topePasos: o.topePasos, ...(o.situacionesPermitidas ? { situacionesPermitidas: o.situacionesPermitidas } : {}) } };
     const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, { ...datos, ...marca });
     t('intencion_inicio', { texto: o.consigna, rol: this.contexto.rol, modo: 'ronda' });
     t('ronda_inicio', { dominio, tope_usd: o.topeUsd, tope_pasos: o.topePasos });
@@ -534,33 +559,152 @@ export class Sesion {
       return [this.compositor.sobreDismiss(intentId, traceId, agente)];
     }
     if (accion === 'cerrar') return [this.compositor.sobreDismiss(intentId, traceId, agente)];
-    if (accion === 'aceptar' || accion === 'descartar') return this.alAccionarRecomendacion(accion, m, intentId, traceId);
+    if (accion === 'aceptar' || accion === 'descartar') return await this.alAccionarRecomendacion(accion, m, intentId, traceId);
     if (accion === 'elegir' && typeof m['option_id'] === 'string') return this.alElegir(m['option_id'], intentId);
     this.orq.trace.registrar(traceId, intentId, 'accion_desconocida', { accion });
     return [];
   }
 
   /**
-   * Acciones de una `Recommendation`. La pantalla manda solo el `recomendacion_id`: el id se comprueba contra las lecturas que esta
-   * sesión guardó para la intención (la pantalla no puede inventar una recomendación). Ninguna acción confirma ni escribe nada.
-   * - `descartar`: retira la tarjeta.
-   * - `aceptar`: resolver la acción por id en el servidor es de otro paso (ADR-005); hasta entonces queda en la traza y se avisa
-   *   a la persona que todavía no se ejecuta, sin tocar la tarjeta.
+   * Ve el destino de una recomendación que se va a mostrar y la deja en el registro del orquestador. Sale de la lectura de la que se
+   * hidrató (datos del servidor), nunca de lo que escribió el modelo ni de lo que mande la pantalla. Un destino que no sirve (un
+   * `confirmar_*`, una tool que no existe o que ningún agente tiene) se descarta: la recomendación queda registrada, sin acción.
    */
-  private alAccionarRecomendacion(accion: 'aceptar' | 'descartar', m: Obj, intentId: string, traceId: string): Sobre[] {
+  private async registrarRecomendacion(r: RecomendacionComposicion): Promise<void> {
+    const traceId = r.intencion.traceId;
+    const intentId = r.intencion.intentId;
+    const marca = r.intencion.marca;
+    const t = (evento: string, datos: Record<string, unknown> = {}): void => this.orq.trace.registrar(traceId, intentId, evento, { ...datos, ...marca });
+    try {
+      const data = esObjeto(r.sobre['data']) ? r.sobre['data'] : {};
+      const id = data['recomendacion_id'];
+      const situacion = data['situacion'];
+      const especialista = data['especialista'];
+      const prioridad = data['prioridad'];
+      if (typeof id !== 'string' || typeof situacion !== 'string' || typeof especialista !== 'string' || typeof prioridad !== 'string') return;
+      const fuente = r.fuenteId ? this.store.get(r.fuenteId) : undefined;
+      const lista = fuente && Array.isArray(fuente.salida['recomendaciones']) ? fuente.salida['recomendaciones'] : [];
+      const elegida = lista.find((x): x is Obj => esObjeto(x) && x['recomendacion_id'] === id);
+      const destino = elegida && esObjeto(elegida['accion']) ? this.destinoValido(elegida['accion'], id, t) : undefined;
+      const registro: RecomendacionRegistrada = {
+        id,
+        tenant: this.contexto.tenant,
+        especialista,
+        situacion,
+        prioridad,
+        intentId,
+        traceId,
+        emitidaEn: (this.orq.opciones.reloj ?? (() => new Date()))().getTime(),
+        estado: 'pendiente',
+        ...(destino ? { destino } : {}),
+      };
+      if (!(await this.orq.recomendaciones.registrar(registro))) {
+        t('recomendacion_ya_registrada', { recomendacion_id: id });
+        return;
+      }
+      t('recomendacion_emitida', { recomendacion_id: id, situacion, ...(destino ? { destino: destino.tool } : {}) });
+      await this.avisarRecomendacion('emitida', registro, intentId, traceId, marca);
+    } catch (e) {
+      t('recomendacion_no_registrada', { mensaje: e instanceof Error ? e.message : String(e) });
+    }
+  }
+
+  /** El destino de una `accion` de la lectura si se puede usar; si no, `undefined` y un evento de traza (sin los args). */
+  private destinoValido(accion: Obj, id: string, t: (evento: string, datos?: Record<string, unknown>) => void): DestinoRecomendacion | undefined {
+    const tool = accion['tool'];
+    const args = accion['args'];
+    const { herramientas, agentes } = this.orq.opciones;
+    const nombre = typeof tool === 'string' && /^[a-z][a-z0-9_]{1,63}$/.test(tool) ? tool : '(invalido)';
+    const falla = (motivo: string): undefined => {
+      t('recomendacion_destino_invalido', { recomendacion_id: id, tool: nombre, motivo });
+      return undefined;
+    };
+    if (typeof tool !== 'string' || !esObjeto(args)) return falla('forma');
+    if (esConfirmar(tool)) return falla('confirmar_no_permitido');
+    if (!herramientas.existe(tool)) return falla('tool_inexistente');
+    if (!agentes.todos().some((a) => a.tools.includes(tool))) return falla('sin_agente');
+    return { tool, args: clonar(args) };
+  }
+
+  /** Avisa al despliegue (`alRecomendacion`). Nunca lanza. */
+  private async avisarRecomendacion(tipo: EventoRecomendacion['tipo'], r: RecomendacionRegistrada, intentId: string, traceId: string, marca?: Readonly<Record<string, unknown>>): Promise<void> {
+    const gancho = this.orq.opciones.alRecomendacion;
+    if (!gancho) return;
+    try {
+      await gancho({ tipo, recomendacionId: r.id, tenant: r.tenant, especialista: r.especialista, situacion: r.situacion, prioridad: r.prioridad, ...(r.destino ? { tool: r.destino.tool } : {}), intentId: r.intentId, ocurridaEn: (this.orq.opciones.reloj ?? (() => new Date()))().toISOString() });
+    } catch (e) {
+      this.orq.trace.registrar(traceId, intentId, 'gancho_recomendacion_fallido', { tipo, recomendacion_id: r.id, mensaje: e instanceof Error ? e.message : String(e), ...marca });
+    }
+  }
+
+  /**
+   * Acciones de una `Recommendation` (ADR-005). La pantalla manda solo el `recomendacion_id`: el servidor lo busca en el registro del
+   * orquestador, acotado al tenant de esta sesión, y de ahí sale el destino. Ni el modelo ni la pantalla eligen tool ni args.
+   * - `descartar`: retira la tarjeta y deja la recomendación como descartada (no se puede accionar de nuevo).
+   * - `aceptar`: se verifica el permiso del rol de ESTA persona para el destino; si lo tiene, se ejecuta por el mismo camino que un comando
+   *   de la persona (`preparar_*` deja una propuesta con su `ConfirmationCard`, una lectura muestra su vista) y sin la marca del servidor.
+   *   Confirmar sigue siendo un toque aparte en la tarjeta. Si la operación no se pudo armar, la recomendación queda como estaba.
+   * Un id desconocido, vencido o de otro tenant, o una recomendación ya aceptada o descartada, no hace nada y avisa.
+   */
+  private async alAccionarRecomendacion(accion: 'aceptar' | 'descartar', m: Obj, intentId: string, traceId: string): Promise<Sobre[]> {
     const id = typeof m['recomendacion_id'] === 'string' ? m['recomendacion_id'] : undefined;
     const ctx = this.ctxOrquestador(intentId, traceId);
-    const fuente = id ? this.store.deIntencion(intentId).find((f) => f.kind === 'tool' && Array.isArray(f.salida['recomendaciones']) && f.salida['recomendaciones'].some((r) => esObjeto(r) && r['recomendacion_id'] === id)) : undefined;
-    if (!id || !fuente) {
+    const registro = this.orq.recomendaciones;
+    const tenant = this.contexto.tenant;
+    const reg = id ? await registro.obtener(tenant, id) : undefined;
+    if (!id || !reg) {
       this.orq.trace.registrar(traceId, intentId, 'recomendacion_desconocida', { accion, ...(id ? { recomendacion_id: id } : {}) });
-      return [this.compositor.sobreToast(ctx, 'aviso', 'No encuentro esa recomendación en esta sesión; puede haber vencido.')];
+      return [this.compositor.sobreToast(ctx, 'aviso', 'No encuentro esa recomendación; puede haber vencido.')];
     }
+    const yaResuelta = (estado: string): Sobre[] => {
+      this.orq.trace.registrar(traceId, intentId, 'recomendacion_ya_resuelta', { accion, recomendacion_id: id, estado });
+      return [this.compositor.sobreToast(ctx, 'aviso', estado === 'en_curso' ? 'Esa recomendación se está resolviendo. No se hizo ningún cambio.' : 'Esa recomendación ya se resolvió. No se hizo ningún cambio.')];
+    };
+
     if (accion === 'descartar') {
+      const t = await registro.transicionar(tenant, id, ['pendiente'], 'descartada');
+      if (!t.ok) return t.motivo === 'estado' ? yaResuelta(t.estado) : [this.compositor.sobreToast(ctx, 'aviso', 'No encuentro esa recomendación; puede haber vencido.')];
       this.orq.trace.registrar(traceId, intentId, 'recomendacion_descartada', { recomendacion_id: id });
-      return [this.compositor.sobreDismiss(intentId, traceId, fuente.agente, 'Recommendation')];
+      await this.avisarRecomendacion('descartada', t.recomendacion, intentId, traceId);
+      return [this.compositor.sobreDismiss(intentId, traceId, reg.especialista, 'Recommendation')];
     }
-    this.orq.trace.registrar(traceId, intentId, 'recomendacion_aceptada_sin_resolver', { recomendacion_id: id });
-    return [this.compositor.sobreToast(ctx, 'aviso', 'Todavía no se puede ejecutar esta recomendación desde acá. No se hizo ningún cambio.')];
+
+    const destino = reg.destino;
+    if (!destino) {
+      this.orq.trace.registrar(traceId, intentId, 'recomendacion_sin_destino', { recomendacion_id: id });
+      return [this.compositor.sobreToast(ctx, 'aviso', 'Esta recomendación no tiene una acción para ejecutar. No se hizo ningún cambio.')];
+    }
+    // Defensa en profundidad: aunque el registro ya filtra los destinos, un confirmar_* no se ejecuta nunca desde una recomendación.
+    if (esConfirmar(destino.tool)) {
+      this.orq.trace.registrar(traceId, intentId, 'recomendacion_destino_invalido', { recomendacion_id: id, tool: destino.tool, motivo: 'confirmar_no_permitido' });
+      return [this.compositor.sobreToast(ctx, 'error', 'Esa acción no se puede ejecutar desde una recomendación.')];
+    }
+    // El rol que cuenta es el de quien acepta, no el de la sesión que emitió la recomendación. Sin permiso no se consume: otra persona puede aceptarla.
+    const permisos = this.orq.opciones.permisos;
+    if (permisos && !permisos.puede(destino.tool, this.contexto.rol)) {
+      this.orq.trace.registrar(traceId, intentId, 'recomendacion_permiso_denegado', { recomendacion_id: id, tool: destino.tool, rol: this.contexto.rol });
+      return [this.compositor.sobreToast(ctx, 'aviso', 'No tenés permiso para esa operación. No se hizo ningún cambio.')];
+    }
+    const reservada = await registro.transicionar(tenant, id, ['pendiente'], 'en_curso');
+    if (!reservada.ok) return reservada.motivo === 'estado' ? yaResuelta(reservada.estado) : [this.compositor.sobreToast(ctx, 'aviso', 'No encuentro esa recomendación; puede haber vencido.')];
+
+    let hecho: { sobres: Sobre[]; resultado: ResultadoIntencion; codigo?: string };
+    try {
+      // Sin marca: es una operación de la persona, no del servidor. Mismo camino que un `user.input` con `comando`.
+      hecho = await this.ejecutarComandoConResultado({ tool: destino.tool, args: clonar(destino.args) }, `[recomendación aceptada] ${destino.tool}`);
+    } catch (e) {
+      await registro.transicionar(tenant, id, ['en_curso'], 'pendiente');
+      throw e;
+    }
+    if (hecho.resultado !== 'ok') {
+      await registro.transicionar(tenant, id, ['en_curso'], 'pendiente');
+      this.orq.trace.registrar(traceId, intentId, 'recomendacion_accion_fallida', { recomendacion_id: id, ...(hecho.codigo ? { codigo: hecho.codigo } : {}) });
+      return hecho.sobres;
+    }
+    const hechaOk = await registro.transicionar(tenant, id, ['en_curso'], 'aceptada');
+    this.orq.trace.registrar(traceId, intentId, 'recomendacion_aceptada', { recomendacion_id: id, tool: destino.tool });
+    if (hechaOk.ok) await this.avisarRecomendacion('aceptada', hechaOk.recomendacion, intentId, traceId);
+    return [this.compositor.sobreDismiss(intentId, traceId, reg.especialista, 'Recommendation'), ...hecho.sobres];
   }
 
   /** Anota en la memoria de la sesión el desenlace de propuestas que se acaban de cerrar (solo tool, id y desenlace). */
