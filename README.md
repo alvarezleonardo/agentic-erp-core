@@ -66,7 +66,7 @@ An agent that reads your ERP is easy. One you can trust to prepare a supplier or
 | Hybrid router | Spanish rules first; if they are not enough, the model classifies through a function call; if nothing classifies, the person is asked. |
 | Never left hanging | Every run ends in `render_ui`, `clarify` or `report_error`, even if the model goes down or the budget runs out. |
 
-The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). MCP elicitation for the step-up reason (experimental; the client opts in with `alPedirDatos` in `ClienteMcp`) is in [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md).
+The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). MCP elicitation for the step-up reason (experimental; the client opts in with `alPedirDatos` in `ClienteMcp`) is in [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). The plan for specialists that advise with evidence and remember between days is in [ADR-005](docs/adr/ADR-005-especialistas.md); only its memory and store are built so far.
 
 The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)). How it combines with LangGraph: [LangGraph and propose/confirm](docs/langgraph-comparison.md) (also in Spanish: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md)).
 
@@ -79,10 +79,10 @@ Placed in the loop described by [IBM](https://www.ibm.com/think/topics/agentic-a
 | Perceive | `Router` (Spanish rules and, if they are not enough, classification by the model), `Permisos` per role, session context injected by `Herramientas` |
 | Reason and plan | Each domain agent's `AgentRunner` (a bounded 6-step loop), with the domain plan built by the `Router` |
 | Act | The agent's reads and `preparar_*` tools; the `Compositor` builds the screen and the person confirms. Only the `Confirmador` calls `confirmar_*` |
-| Learn or adapt | None. `MemoriaIntencion` and `MemoriaSesion` keep ids, focus, the last 5 intents and the outcome of the last 5 proposals (confirmed, canceled, expired, rejected or abandoned; tool and id only, no amounts or reasons) to pick the thread back up; they do not change behavior across sessions |
+| Learn or adapt | None in the agents today. `MemoriaIntencion` and `MemoriaSesion` keep ids, focus, the last 5 intents and the outcome of the last 5 proposals (confirmed, canceled, expired, rejected or abandoned; tool and id only, no amounts or reasons) to pick the thread back up; they do not change behavior across sessions. The core also ships `MemoriaEspecialista` and its store (see [Specialist memory](#specialist-memory)), which no agent uses yet |
 | Orchestrate | `Orquestador`: runs the plan's agents in a fixed order; the traces (`Trace`) leave every step auditable |
 
-The core does not learn or adapt by itself, and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write.
+The core does not learn or adapt by itself (no model tuning, no self-rewriting instructions), and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write.
 
 ## Architecture
 
@@ -211,6 +211,30 @@ await retomada?.manejar(accionConfirmar); // confirms with the token sent by the
 ```
 
 Cleaning old or expired snapshots is up to the adapter (`sinPropuestasVigentes` helps).
+
+## Specialist memory
+
+The core includes `MemoriaEspecialista`, the persistent memory a per-area specialist will need ([ADR-005](docs/adr/ADR-005-especialistas.md), decisions 6 and 7), and the `AlmacenEspecialistas` port that stores it by `(tenant, especialista)`. **No agent uses it yet**: it is not connected to the `Orquestador` or to any domain agent, so today nothing remembers between days; this is the building block for the next steps of the ADR.
+
+- It keeps the last 50 recommendations issued (`MAX_RECOMENDACIONES_RECORDADAS`): id, situation code, suggested tool, date and outcome (`pendiente`, `aceptada`, `rechazada`, `ignorada` or `vencida`), plus preferences taken from a closed set of keys and values declared by whoever builds the memory.
+- Every value is an identifier with no spaces or signs (the same idea as the session memory): no free text, amounts, reasons, users or tokens, and no `source_id`. Restoring a tampered snapshot discards whatever does not fit.
+- Learning here is explicit and bounded: rules over the memory (for example `rechazadaReciente(situacion, hoy, dias)`, where today's date is a parameter) and a sanitized `texto()` summary. No model is tuned.
+- `AlmacenEspecialistasMemoria` (copies) and `AlmacenEspecialistasArchivo` (one JSON per key, atomic write, mode 0600, validated ids) are single-node references. Loading rejects an unknown version or a snapshot whose identity does not match the requested key; a corrupt file throws.
+
+```ts
+const memoria = new MemoriaEspecialista('empresa1', 'tesoreria', { detalle: ['breve', 'completo'] });
+memoria.registrar({ id: 'rec_0001', situacion: 'caja_baja', tool: 'preparar_transferencia_interna', fecha: '2026-12-01', desenlace: 'pendiente' });
+memoria.anotarDesenlace('rec_0001', 'rechazada');
+
+const almacen = new AlmacenEspecialistasArchivo('./especialistas');
+await almacen.guardar('empresa1', 'tesoreria', memoria.exportar());
+
+// later: restore and ask the rule (the dates come as parameters, not from the clock)
+const otra = MemoriaEspecialista.restaurar(await almacen.cargar('empresa1', 'tesoreria'), { detalle: ['breve', 'completo'] });
+otra.rechazadaReciente('caja_baja', '2026-12-09', 14); // true
+```
+
+Runnable: `npm run ejemplo:memoria` (code in [`examples/erp-sintetico/src/memoria-especialista.ts`](examples/erp-sintetico/src/memoria-especialista.ts), notes in [`docs/ejemplos/memoria-especialista.md`](docs/ejemplos/memoria-especialista.md), in Spanish).
 
 ## Direct mode
 
