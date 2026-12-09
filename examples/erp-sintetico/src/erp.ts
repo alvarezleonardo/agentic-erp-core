@@ -1420,7 +1420,7 @@ export class ErpSintetico {
    * evidencia con origen y fecha y, cuando hay algo para hacer, el destino de la acción: un `preparar_*` o una lectura del área. El destino
    * lo arma el servidor con datos propios; el orquestador lo guarda por `recomendacion_id` y no llega ni a la pantalla ni al modelo.
    * Un importe solo aparece si lo calcula el servidor (el faltante de la cuenta de pagos); nunca uno elegido a mano.
-   * Las situaciones: `pagos_sin_cobertura` (alta), `deposito_con_diferencia` (alta), `deposito_sin_acreditar` (media; baja dentro de la ventana
+   * Las situaciones, en el orden en que salen: `pagos_sin_cobertura` (alta; a igual prioridad va primera: tiene fecha límite), `deposito_con_diferencia` (alta), `deposito_sin_acreditar` (media; baja dentro de la ventana
    * de acreditación) y `pesos_sin_uso` (media, solo aconseja). El id lleva la fecha de la consulta: cada día emite ids nuevos.
    */
   sugerirRecomendacionesTesoreria(): SalidaRecomendaciones {
@@ -1502,8 +1502,10 @@ export class ErpSintetico {
       });
     }
 
+    // A igual prioridad, primero la que tiene fecha límite (los pagos de la semana); después, por id.
     const orden = { alta: 0, media: 1, baja: 2 } as const;
-    return { recomendaciones: out.sort((a, b) => orden[a.prioridad] - orden[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
+    const urgencia = (r: RecomendacionServidor): number => (r.situacion === 'pagos_sin_cobertura' ? 0 : 1);
+    return { recomendaciones: out.sort((a, b) => orden[a.prioridad] - orden[b.prioridad] || urgencia(a) - urgencia(b) || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
   }
 
   posicionTesoreria(): SalidaMetricas {
