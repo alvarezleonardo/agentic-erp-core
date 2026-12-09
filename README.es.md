@@ -4,16 +4,65 @@
 
 > **En la gestión, el agente propone y la persona decide.**
 
-Framework (TypeScript) para agregarle una capa agéntica a un ERP sin dejar que el modelo toque dinero ni confirme nada por su cuenta.
+Un núcleo open source para poner agentes de IA sobre un sistema de gestión sin sacarle la decisión a la persona. TypeScript, licencia MIT.
 
 [![CI](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
 [![Versión 0.3.0](https://img.shields.io/badge/versi%C3%B3n-0.3.0-informational.svg)](CHANGELOG.md)
 
-![Demo web: un egreso de caja que pide supervisor, de la frase al sello de confirmado y las garantías](docs/demo/web.gif)
+![Demo web: el especialista de tesorería recomienda reforzar la cuenta de pagos con su evidencia, la persona acepta, aparece la transferencia con el importe calculado por el servidor, confirma y el comprobante queda sellado](docs/demo/web.gif)
 
-La demo web, en una corrida: una frase pide un egreso de caja, el comprobante (una `ConfirmationCard`) muestra el total marcado como calculado por el servidor, un supervisor tipea su credencial, el comprobante recibe su sello de confirmado y la cinta de auditoría muestra las garantías verificadas en el servidor para esa sesión. Corre sobre el ERP sintético con un LLM guionado, sin red ni claves: ver [Demo web](#demo-web).
+Índice: [Una escena](#una-escena) · [Por qué importa](#por-qué-importa) · [Probalo](#probalo) · [Qué no está probado](#qué-no-está-probado) · [A dónde ir después](#a-dónde-ir-después) · [Demo de terminal](#demo-de-terminal) · [Demo web](#demo-web) · [Arquitectura](#arquitectura) · [Quickstart](#quickstart) · [Pendiente](#pendiente)
+
+## Una escena
+
+Abrís la sesión y, antes de escribir nada, ya hay un consejo esperándote. Nadie se lo pidió: el especialista de tesorería revisó solo las cuentas y dice «Conviene reforzar la cuenta de pagos antes de los próximos vencimientos». Al lado trae la evidencia: el saldo de la cuenta de pagos (USD 7.456,31), lo que vence en la semana (USD 8.770,50), el faltante (USD 1.314,19) y la inflación del mes, con su fuente, el Banco Central. Cada cifra dice de dónde sale y de cuándo es. Ninguna la escribió el modelo.
+
+Aceptás. Todavía no se movió un peso: aparece el comprobante de una transferencia entre tus cuentas, con el importe que calculó el servidor. Recién cuando tocás Confirmar se escribe. Si en cambio descartás, el especialista lo recuerda y no vuelve con lo mismo durante un plazo (14 días por defecto).
+
+Eso es lo que separa a un equipo de especialistas de una consulta común a un chat. Una consulta responde cuando alguien pregunta, no se acuerda de ayer y puede afirmar cualquier cosa con seguridad. Un especialista tiene un rol (solo lee), memoria (qué aceptaste y qué descartaste) y límites (topes de gasto y de pasos, sin permiso para escribir). La idea es uno por área; hoy existe el de tesorería.
+
+Si te sirve, una estrella en GitHub ayuda a que más gente lo encuentre.
+
+## Por qué importa
+
+Un agente que lee tu sistema es fácil. Uno en el que se pueda confiar cuando hay plata de por medio, no. Acá eso no depende de que el modelo se porte bien: lo imponen el código y las pruebas.
+
+- **El modelo propone, la persona decide.** Las escrituras se parten en preparar y confirmar. Solo una persona confirma; el modelo no tiene forma de hacerlo.
+- **Los importes los calcula el servidor.** Si el modelo escribe un monto en un campo de importe, se descarta.
+- **El token y la credencial de confirmación no llegan al modelo.** Tampoco quedan en las trazas.
+- **En una recomendación, el modelo no escribe ningún número.** El consejo y el motivo no pueden llevar dígitos; las cifras vienen del servidor, con origen y fecha.
+
+Las pruebas de seguridad de punta a punta están en [`tests/seguridad.test.ts`](tests/seguridad.test.ts).
+
+## Probalo
+
+Con Node 22 o superior, sin red ni claves (el modelo de la demo es un guion):
+
+```bash
+git clone https://github.com/alvarezleonardo/agentic-erp-core.git
+cd agentic-erp-core
+npm ci
+npm run web:dev    # http://localhost:3000
+```
+
+Si el puerto 3000 está ocupado: `PORT=3100 npm run web:dev`. Al abrir, la primera recomendación es la de la escena: elegí un rol con permiso (operador, supervisor o gerente), tocá Aceptar y confirmá. Para ver al especialista en la terminal: `npm run ejemplo:especialista`.
+
+## Qué no está probado
+
+- No hay resultados contra un modelo real: todo lo publicado corre con un modelo guionado. El runner y sus umbrales existen, pero todavía no hay corridas publicadas.
+- Existe un solo especialista (tesorería). Faltan los de las otras áreas y un planificador que decida cuándo corre cada ronda; hoy la dispara la demo al abrir la sesión.
+- La inflación sale de un servidor de indicadores que en la demo responde con un valor fijo. Falta el respaldo del archivo del INDEC.
+- No hay una URL pública de la demo.
+
+## A dónde ir después
+
+- [Demo web](#demo-web): qué muestra cada pantalla y cómo deployarla.
+- [Ejemplo del especialista de tesorería](docs/ejemplos/especialista.md): el flujo, las situaciones y la salida real.
+- [ADR-005, especialistas](docs/adr/ADR-005-especialistas.md): las decisiones de diseño y qué falta.
+- [Agentes por área](docs/agentes/README.md): los diez agentes del ERP sintético y cómo sumar uno.
+- [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md): el mecanismo explicado de punta a punta.
 
 ## Demo de terminal
 
@@ -65,7 +114,7 @@ Un agente que lee tu ERP es fácil. Uno en el que podés confiar para que prepar
 | Router híbrido | Reglas en español primero; si no alcanzan, el modelo clasifica por llamada a función; si nada clasifica, se le pregunta a la persona. |
 | Nunca queda en el aire | Toda corrida termina en `render_ui`, `clarify` o `report_error`, incluso si el modelo cae o se agota el presupuesto. |
 
-Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). La elicitation de MCP para el motivo de un step-up (experimental; el cliente la activa con `alPedirDatos` en `ClienteMcp`) está en [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). El plan de especialistas que asesoran con evidencia y recuerdan entre días está en [ADR-005](docs/adr/ADR-005-especialistas.md); están construidos su memoria, su almacén, las rondas, el componente `Recommendation`, el especialista de tesorería y su vista en la demo web; faltan el respaldo del INDEC y los evals de rondas.
+Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). La elicitation de MCP para el motivo de un step-up (experimental; el cliente la activa con `alPedirDatos` en `ClienteMcp`) está en [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). El plan de especialistas que asesoran con evidencia y recuerdan entre días está en [ADR-005](docs/adr/ADR-005-especialistas.md); están construidos su memoria, su almacén, las rondas, el componente `Recommendation`, el especialista de tesorería y su vista en la demo web; hay también evals de rondas y una prueba de seguridad del flujo completo; falta el respaldo del INDEC.
 
 El patrón explicado de punta a punta, con diagrama y código real: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md) (también en inglés: [Propose/confirm pattern](docs/propose-confirm-pattern.md)). Cómo se combina con LangGraph: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md) (en inglés: [LangGraph and propose/confirm](docs/langgraph-comparison.md)).
 
@@ -115,7 +164,7 @@ packages/
   llm/           interfaz, ScriptedProvider, presupuesto de gasto, adaptador de ejemplo (variables de entorno)
   mcp-contract/  tipos, JSON Schema, verificación de conformidad, kit de servidor (token, idempotencia, credencial) y CONTRACT.md
   mcp-client/    cliente MCP (stdio, HTTP, en memoria) y cliente compuesto
-  indicadores/   servidor MCP de solo lectura con indicadores externos (inflación del Banco Central); por defecto responde con un valor fijo y no usa la red. Ningún agente lo usa todavía
+  indicadores/   servidor MCP de solo lectura con indicadores externos (inflación del Banco Central); por defecto responde con un valor fijo y no usa la red. Lo usa el especialista de tesorería para la inflación (en la demo, con el valor fijo)
 contracts/genui/ componentes genéricos versionados (JSON Schema)
 apps/web/        superficie web de referencia (Next.js): renderer de GenUI, servidor de la demo, cinta de auditoría, pruebas e2e
 examples/erp-sintetico/  ERP determinista (ventas, stock, compras, caja, facturación, cobranzas, pagos a proveedores, tesorería, precios y listas, gestión del día) + reglas del router
@@ -337,7 +386,7 @@ Lo que no sale: argumentos de tools, el texto de la persona (salvo que pases `in
 
 - Pruebas unitarias y de integración por paquete.
 - `tests/seguridad.test.ts`: el modelo nunca recibe token ni credencial de confirmación (ni el nombre del campo), los montos salen del servidor, el modelo no puede confirmar, y el token y la credencial de confirmación no quedan en las trazas.
-- `apps/web`: 210 pruebas unitarias y de componentes (renderer de GenUI, servidor de la demo, límites de sesión, cabeceras de seguridad), parte de `npm run check`.
+- `apps/web`: 211 pruebas unitarias y de componentes (renderer de GenUI, servidor de la demo, límites de sesión, cabeceras de seguridad), parte de `npm run check`.
 - `npm run e2e`: pruebas de navegador de la demo web con Playwright (recorridos, manejo de la credencial y del token, teclado y pantallas angostas, violaciones de CSP). Construyen y levantan la app, no son parte de `npm run check` y necesitan Chromium una vez: `npx playwright install chromium` desde `apps/web`.
 - Evals dorados: 73 frases con plan del router, tools usadas y componente esperado; corren offline y son parte de `npm run check`.
 - Casos de rondas del especialista: 13 casos (aparte de las 73 frases) que corren al especialista de tesorería con un modelo guionado; mismo comando, misma corrida offline.

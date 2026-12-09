@@ -4,18 +4,67 @@
 
 > **The agent proposes, the person decides.**
 
-A TypeScript framework for adding an agent layer to an ERP without letting the model touch money or confirm anything on its own. It builds safe AI agents over any ERP exposed through MCP (Model Context Protocol): a single orchestrator with scoped domain agents, a hybrid rules+LLM router, and a hard propose/confirm split with a human-in-the-loop on every write.
+An open source core for putting AI agents on top of a business management system without taking the decision away from the person. TypeScript, MIT license.
 
 [![CI](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
 [![Version 0.3.0](https://img.shields.io/badge/version-0.3.0-informational.svg)](CHANGELOG.md)
 
-![Web demo: a cash withdrawal that needs a supervisor, from the sentence to the confirmed stamp and the guarantees](docs/demo/web.gif)
+![Web demo: the treasury specialist recommends reinforcing the payments account with its evidence, the person accepts, the transfer appears with the amount computed by the server, they confirm and the receipt gets its stamp](docs/demo/web.gif)
 
-The web demo, in one run: a sentence asks for a cash withdrawal, the receipt (a `ConfirmationCard`) shows the total marked as calculated by the server, a supervisor types their credential, the receipt gets its confirmed stamp, and the audit tape shows the guarantees checked on the server for that session. It runs on the synthetic ERP with a scripted LLM, no network or keys: see [Web demo](#web-demo).
+> Note: the documentation under `docs/` (ADRs, agent catalog) and the code identifiers (`preparar_*`, `confirmar_*`, `Confirmador`, `Orquestador`...) are in Spanish, and so is the demo UI. The propose/confirm pattern page is available in English: [docs/propose-confirm-pattern.md](docs/propose-confirm-pattern.md).
 
-> Note: the documentation under `docs/` (ADRs, agent catalog) and the code identifiers (`preparar_*`, `confirmar_*`, `Confirmador`, `Orquestador`...) are in Spanish. The propose/confirm pattern page is available in English: [docs/propose-confirm-pattern.md](docs/propose-confirm-pattern.md).
+Contents: [A scene](#a-scene) · [Why it matters](#why-it-matters) · [Try it](#try-it) · [What is not proven](#what-is-not-proven) · [Where to go next](#where-to-go-next) · [Terminal demo](#terminal-demo) · [Web demo](#web-demo) · [Architecture](#architecture) · [Quickstart](#quickstart) · [Pending](#pending)
+
+## A scene
+
+You open the session and, before typing anything, there is already advice waiting. Nobody asked for it: the treasury specialist reviewed the accounts on its own and says "Conviene reforzar la cuenta de pagos antes de los próximos vencimientos" (it is worth topping up the payments account before the coming due dates). Next to it comes the evidence: the balance of the payments account (USD 7,456.31), what falls due this week (USD 8,770.50), the shortfall (USD 1,314.19) and the month's inflation, with its source, the central bank. Every figure says where it comes from and as of when. The model wrote none of them.
+
+You accept. Not a cent has moved yet: a receipt appears for a transfer between your own accounts, with the amount the server computed. Only when you tap Confirm is it written. If you dismiss it instead, the specialist remembers and does not come back with the same thing for a while (14 days by default).
+
+That is what separates a team of specialists from an ordinary chat query. A query answers when someone asks, does not remember yesterday and can state anything with confidence. A specialist has a role (it only reads), memory (what you accepted and what you dismissed) and limits (spend and step caps, no permission to write). The idea is one per area; today there is the treasury one.
+
+If it is useful to you, a star on GitHub helps more people find it.
+
+## Why it matters
+
+An agent that reads your system is easy. One you can trust when money is involved is not. Here that does not depend on the model behaving: the code and the tests enforce it.
+
+- **The model proposes, the person decides.** Writes are split into prepare and confirm. Only a person confirms; the model has no way to.
+- **The server computes the amounts.** If the model writes an amount into an amount field, it is discarded.
+- **The confirmation token and credential never reach the model.** They do not end up in the traces either.
+- **In a recommendation, the model writes no number.** The advice and the reason cannot contain digits; the figures come from the server, with origin and date.
+
+The end-to-end security tests are in [`tests/seguridad.test.ts`](tests/seguridad.test.ts).
+
+## Try it
+
+With Node 22 or higher, no network and no keys (the demo's model is a script):
+
+```bash
+git clone https://github.com/alvarezleonardo/agentic-erp-core.git
+cd agentic-erp-core
+npm ci
+npm run web:dev    # http://localhost:3000
+```
+
+If port 3000 is taken: `PORT=3100 npm run web:dev`. When it opens, the first recommendation is the one in the scene: pick a role with permission (operador, supervisor or gerente), tap Aceptar and confirm. To see the specialist in the terminal: `npm run ejemplo:especialista`.
+
+## What is not proven
+
+- There are no results against a real model: everything published runs with a scripted model. The runner and its thresholds exist, but there are no published runs yet.
+- There is a single specialist (treasury). The ones for the other areas are missing, and so is a scheduler that decides when each round runs; today the demo triggers it when the session opens.
+- Inflation comes from an indicators server that in the demo answers with a fixed value. The INDEC fallback is missing.
+- There is no public URL for the demo.
+
+## Where to go next
+
+- [Web demo](#web-demo): what each screen shows and how to deploy it.
+- [Treasury specialist example](docs/ejemplos/especialista.md) (in Spanish): the flow, the situations and the real output.
+- [ADR-005, specialists](docs/adr/ADR-005-especialistas.md) (in Spanish): the design decisions and what is missing.
+- [Agents by area](docs/agentes/README.md) (in Spanish): the ten agents of the synthetic ERP and how to add one.
+- [Propose/confirm pattern](docs/propose-confirm-pattern.md): the mechanism explained end to end.
 
 ## Terminal demo
 
@@ -67,7 +116,7 @@ An agent that reads your ERP is easy. One you can trust to prepare a supplier or
 | Hybrid router | Spanish rules first; if they are not enough, the model classifies through a function call; if nothing classifies, the person is asked. |
 | Never left hanging | Every run ends in `render_ui`, `clarify` or `report_error`, even if the model goes down or the budget runs out. |
 
-The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). MCP elicitation for the step-up reason (experimental; the client opts in with `alPedirDatos` in `ClienteMcp`) is in [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). The plan for specialists that advise with evidence and remember between days is in [ADR-005](docs/adr/ADR-005-especialistas.md); its memory, store, rounds, the `Recommendation` component, the treasury specialist and its view in the web demo are built; the INDEC fallback and the round evals are still missing.
+The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). MCP elicitation for the step-up reason (experimental; the client opts in with `alPedirDatos` in `ClienteMcp`) is in [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). The plan for specialists that advise with evidence and remember between days is in [ADR-005](docs/adr/ADR-005-especialistas.md); its memory, store, rounds, the `Recommendation` component, the treasury specialist and its view in the web demo are built; there are also round evals and a security test of the full flow; the INDEC fallback is still missing.
 
 The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)). How it combines with LangGraph: [LangGraph and propose/confirm](docs/langgraph-comparison.md) (also in Spanish: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md)).
 
@@ -117,7 +166,7 @@ packages/
   llm/           interface, ScriptedProvider, spend budget, example adapter (environment variables)
   mcp-contract/  types, JSON Schema, conformance check, server kit (token, idempotency, credential) and CONTRACT.md
   mcp-client/    MCP client (stdio, HTTP, in memory) and composite client
-  indicadores/   read-only MCP server with external indicators (inflation from the Argentine central bank); by default it answers with a fixed value and does not use the network. No agent uses it yet
+  indicadores/   read-only MCP server with external indicators (inflation from the Argentine central bank); by default it answers with a fixed value and does not use the network. The treasury specialist uses it for inflation (in the demo, with the fixed value)
 contracts/genui/ versioned generic components (JSON Schema)
 apps/web/        reference web surface (Next.js): GenUI renderer, demo server, audit tape, e2e tests
 examples/erp-sintetico/  deterministic ERP (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and price lists, daily operations) + router rules
@@ -339,7 +388,7 @@ What does not leave: tool arguments, the person's text (unless you pass `incluir
 
 - Unit and integration tests per package.
 - `tests/seguridad.test.ts`: the model never receives the token or the confirmation credential (nor the field name), amounts come from the server, the model cannot confirm, and the token and the confirmation credential do not remain in the traces.
-- `apps/web`: 210 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
+- `apps/web`: 211 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
 - `npm run e2e`: browser tests of the web demo with Playwright (walkthroughs, credential and token handling, keyboard and narrow screens, CSP violations). They build and start the app, are not part of `npm run check`, and need Chromium once: `npx playwright install chromium` from `apps/web`.
 - Golden evals: 73 phrases with the router plan, tools used and expected component; they run offline and are part of `npm run check`.
 - Specialist round cases: 13 cases (separate from the 73 phrases) that run the treasury specialist with a scripted model; same command, same offline run.
