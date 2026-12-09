@@ -107,8 +107,8 @@ describe('cierre del día', () => {
     const erp = nuevoErp();
     const ayer = erp.cierreDelDia({ fecha: '2026-03-30' });
     const hoy = erp.cierreDelDia({});
-    expect(campo(ayer, 'Banco: Banco Nación CC 1234')).toBe('62389.73 USD');
-    expect(campo(hoy, 'Banco: Banco Nación CC 1234')).toBe('62456.31 USD');
+    expect(campo(ayer, 'Banco: Banco Nación CC 1234')).toBe('7389.73 USD');
+    expect(campo(hoy, 'Banco: Banco Nación CC 1234')).toBe('7456.31 USD');
   });
 
   it('los pagos del día aparecen en el cierre y en la caja si fueron en efectivo', async () => {

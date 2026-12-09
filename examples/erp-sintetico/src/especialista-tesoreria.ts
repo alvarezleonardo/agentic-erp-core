@@ -10,7 +10,7 @@ import { correrRondaTesoreria, ESPECIALISTA_TESORERIA, TOOL_RECOMENDACIONES_TESO
 type Obj = Record<string, unknown>;
 
 const TENANT = 'demo';
-const textoRecomendacion = { consejo: 'Conviene revisar con el banco por qué el depósito no coincide.', motivo: 'La caja y el extracto no cierran para ese día.' };
+const textoRecomendacion = { consejo: 'Conviene reforzar la cuenta de pagos antes de los próximos vencimientos.', motivo: 'El saldo, descontados los débitos pendientes, no cubre lo que vence en los próximos días.' };
 
 /** Guion: lee las situaciones y muestra la recomendación de la situación pedida. */
 const mostrar = (situacion: string, data: Obj = textoRecomendacion): PasoGuion[] => [
@@ -78,7 +78,7 @@ export async function ejemplo(): Promise<string[]> {
     const almacen = new AlmacenEspecialistasArchivo(dir);
 
     // Día 1: el cálculo del servidor encuentra situaciones y el modelo muestra la más importante.
-    await conDespliegue('2026-03-31', new ScriptedProvider(mostrar('deposito_con_diferencia')), almacen, async (d) => {
+    await conDespliegue('2026-03-31', new ScriptedProvider(mostrar('pagos_sin_cobertura')), almacen, async (d) => {
       const r = await correrRondaTesoreria(d, { hoy: '2026-03-31' });
       salida.push(`Día 1 (2026-03-31): ${resumen(r)}`);
       const sobre = r.ronda?.sobres[0] ?? {};
@@ -104,7 +104,7 @@ export async function ejemplo(): Promise<string[]> {
 
     // Día 3: si la persona también rechaza lo que queda, ya no hay ronda con el modelo.
     await conDespliegue('2026-04-03', new ScriptedProvider([]), almacen, async (d) => {
-      for (const situacion of ['deposito_sin_acreditar', 'pesos_sin_uso']) {
+      for (const situacion of ['deposito_con_diferencia', 'deposito_sin_acreditar', 'pesos_sin_uso']) {
         await d.especialistas.actualizar(TENANT, ESPECIALISTA_TESORERIA, (m) => {
           m.registrar({ id: `rec_previa_${situacion}`, situacion, fecha: '2026-04-02', desenlace: 'pendiente' });
           m.anotarDesenlace(`rec_previa_${situacion}`, 'rechazada');

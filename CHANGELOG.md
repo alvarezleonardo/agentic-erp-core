@@ -60,6 +60,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Cambiado
 
+- Semilla del ERP sintético y demo del especialista de tesorería: con la semilla ahora dispara también `pagos_sin_cobertura`, y es la primera recomendación de la demo. "Aceptar" con un rol con permiso muestra la tarjeta de confirmación de una transferencia interna del Galicia al Nación por 1.314,19 USD (el faltante que calcula el servidor, bajo el umbral de supervisor); con un rol sin permiso, el aviso y la tarjeta sigue ahí.
+  - Datos: un traspaso del 24/03/2026 de 55.000,00 USD del Nación al Galicia, hecho por el banco y fuera del ERP (dos movimientos bancarios `transferencia_interna`, sin registro de transferencia). El total en USD, la posición de tesorería y las demás áreas no cambian; el saldo del Nación pasa de 62.456,31 a 7.456,31 y el del Galicia de 21.302,85 a 76.302,85, y el extracto suma dos movimientos (se corren los ids `mba_` posteriores al 24/03).
+  - `sugerir_recomendaciones_tesoreria`: a igual prioridad, `pagos_sin_cobertura` sale antes que las demás (tiene fecha límite); después, por id.
+  - `npm run ejemplo:especialista` pasa a mostrar `pagos_sin_cobertura` el primer día. `evals/rondas.json`: ron-04 sin ajustes (dispara con la semilla), ron-07 con las cuatro situaciones silenciadas y ron-10 con el traspaso revertido. Pruebas y documentación actualizadas, con el recorrido aceptar, tarjeta de confirmación y confirmar en las pruebas de servidor y en el e2e.
 - Los textos que decían nueve componentes ahora dicen diez (README en los dos idiomas, `/componentes`, pruebas).
 - README (los dos idiomas): la fila "Aprender o adaptarse" aclara que los agentes de hoy no aprenden y que el núcleo trae una memoria de especialista aún sin uso; sección nueva "Memoria del especialista" / "Specialist memory".
 - `apps/web`: los resúmenes de la `ConfirmationCard` y del `DetailCard` apilan etiqueta y valor en pantallas angostas (antes un valor largo quedaba cortado a 390 px).
