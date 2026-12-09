@@ -5,7 +5,7 @@
 
 ## Contexto
 
-Hoy hay diez agentes por área que responden cuando la persona pide algo. Entre sesiones solo queda una memoria corta (`MemoriaSesion`, ventanas de 5, en `packages/core/src/memoria.ts`) y una revisión automática del día que corre sin modelo (`apps/web/lib/servidor/parte.ts`). El README afirma que el núcleo no aprende ni se adapta (`README.md` líneas 75, 82 y 85; `README.es.md` líneas 73, 80 y 83).
+Hoy hay diez agentes por área que responden cuando la persona pide algo. Lo único que recuerdan es una memoria corta que vive dentro de cada sesión (`MemoriaSesion`, ventanas de 5, en `packages/core/src/memoria.ts`); nada cruza de una sesión a otra. Aparte hay una revisión automática del día que corre sin modelo (`apps/web/lib/servidor/parte.ts`). El README afirma que el núcleo no aprende ni se adapta (`README.md` líneas 75, 82 y 85; `README.es.md` líneas 73, 80 y 83).
 
 Se quiere dar un paso más: que cada área tenga un especialista que trabaje por su cuenta, recuerde entre días y asesore con evidencia, incluyendo datos de afuera del sistema como la inflación. El riesgo es que eso rompa los principios de ADR-001: un agente que actúa solo, con memoria propia y con datos de terceros es justo la superficie que esos principios cierran. Este ADR fija cómo se hace sin romperlos.
 
