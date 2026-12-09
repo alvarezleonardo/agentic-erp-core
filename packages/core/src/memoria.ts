@@ -43,6 +43,8 @@ export interface DesenlaceAnotado {
 const DESENLACES: ReadonlySet<string> = new Set<DesenlacePropuesta>(['confirmada', 'cancelada', 'vencida', 'rechazada', 'abandonada']);
 /** Lo que entra al texto del modelo es solo tool, id y desenlace; un id o una tool con espacios u otros signos no se anota. */
 const IDENTIFICADOR = /^[A-Za-z0-9_.:-]{1,80}$/;
+/** True si el valor es un texto con la forma de un identificador (sin espacios ni signos): lo único que puede entrar a un prompt desde una memoria. */
+export const esIdentificador = (v: unknown): v is string => typeof v === 'string' && IDENTIFICADOR.test(v);
 const esDesenlace = (d: unknown): d is DesenlaceAnotado =>
   typeof d === 'object' && d !== null && typeof (d as DesenlaceAnotado).proposalId === 'string' && IDENTIFICADOR.test((d as DesenlaceAnotado).proposalId) && typeof (d as DesenlaceAnotado).tool === 'string' && IDENTIFICADOR.test((d as DesenlaceAnotado).tool) && DESENLACES.has((d as DesenlaceAnotado).desenlace);
 
