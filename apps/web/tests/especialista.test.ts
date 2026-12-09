@@ -1,5 +1,4 @@
 // @vitest-environment node
-import { generarDatos } from '@ejemplo/erp-sintetico';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET as especialistaRuta } from '../app/api/sesion/[id]/especialista/route';
 import { DELETE as memoriaRuta } from '../app/api/sesion/[id]/especialista/memoria/route';
@@ -10,7 +9,7 @@ import { POST as crearSesionRuta } from '../app/api/sesion/route';
 import { Controlador } from '../lib/cliente/controlador';
 import { reiniciarLimite } from '../lib/servidor/limiteIp';
 import { INICIADA_POR_SERVIDOR } from '../lib/servidor/parte';
-import { armarSesion, RegistroSesiones, registro, reiniciarRegistro } from '../lib/servidor/sesiones';
+import { registro, reiniciarRegistro } from '../lib/servidor/sesiones';
 import type { LineaNdjson, RespuestaCrearSesion, RespuestaEspecialista, RespuestaGarantias, VistaEspecialista } from '../lib/servidor/tipos';
 
 type Obj = Record<string, unknown>;
@@ -57,7 +56,7 @@ describe('ronda del especialista al crear la sesion', () => {
     const sobre = v.recomendacion!.sobre;
     expect(sobre['component']).toBe('Recommendation');
     const data = sobre['data'] as Obj;
-    expect(data['situacion']).toBe('deposito_con_diferencia');
+    expect(data['situacion']).toBe('pagos_sin_cobertura');
     expect(JSON.stringify(sobre)).not.toMatch(/"(tool|args)"/);
     const evidencia = data['evidencia'] as { etiqueta: string; fuente: Obj }[];
     const inflacion = evidencia.find((e) => e.etiqueta.startsWith('Inflación mensual'))!;
@@ -133,12 +132,12 @@ describe('aceptar y descartar', () => {
     expect(Object.keys(m).sort()).toEqual(['action_id', 'intent_id', 'message_id', 'recomendacion_id', 'type', 'v']);
     const ls = await enviar(s.sesionId, 'operador', m);
     const sobres = sobresDe(ls);
-    expect(sobres.map((x) => `${String(x['type'])}:${String(x['component'])}`)).toEqual(['ui.dismiss:Recommendation', 'ui.render:DataTable']);
+    expect(sobres.map((x) => `${String(x['type'])}:${String(x['component'])}`)).toEqual(['ui.dismiss:Recommendation', 'ui.render:ConfirmationCard']);
     // La corrida de la persona no lleva la marca del servidor.
     for (const l of ls) if (l.tipo === 'traza') expect(l.evento['iniciada_por']).toBeUndefined();
     const v = await estadoDe(s.sesionId);
     expect(v).toMatchObject({ estado: 'resuelta', desenlace: 'aceptada' });
-    expect(v.memoria.recuerdos[0]).toMatchObject({ situacion: 'deposito_con_diferencia', desenlace: 'aceptada' });
+    expect(v.memoria.recuerdos[0]).toMatchObject({ situacion: 'pagos_sin_cobertura', desenlace: 'aceptada' });
   });
 
   it('descartar la retira, queda anotada en la memoria y no escribe nada', async () => {
@@ -148,10 +147,10 @@ describe('aceptar y descartar', () => {
     const v = await estadoDe(s.sesionId);
     expect(v).toMatchObject({ estado: 'resuelta', desenlace: 'descartada' });
     expect(v.recomendacion).toBeUndefined();
-    expect(v.memoria.recuerdos[0]).toMatchObject({ situacion: 'deposito_con_diferencia', desenlace: 'rechazada', fecha: '31/03/2026' });
+    expect(v.memoria.recuerdos[0]).toMatchObject({ situacion: 'pagos_sin_cobertura', desenlace: 'rechazada', fecha: '31/03/2026' });
     // No se puede accionar dos veces.
-    const otra = await enviar(s.sesionId, 'lectura', accion(s.especialista, 'aceptar'));
-    expect(sobresDe(otra).some((x) => x['component'] === 'DataTable')).toBe(false);
+    const otra = await enviar(s.sesionId, 'operador', accion(s.especialista, 'aceptar'));
+    expect(sobresDe(otra).some((x) => x['component'] === 'ConfirmationCard')).toBe(false);
     expect(JSON.stringify(sobresDe(otra))).toContain('ya se resolvió');
   });
 
@@ -165,21 +164,12 @@ describe('aceptar y descartar', () => {
 });
 
 describe('aceptar con una recomendacion que prepara una escritura', () => {
-  /** Sesiones cuya cuenta de pagos no tiene saldo: el servidor dispara `pagos_sin_cobertura`, con `preparar_transferencia_interna`. */
+  /** Con la semilla la cuenta de pagos (Nacion) no cubre lo de la semana: la primera recomendacion es `pagos_sin_cobertura`, con `preparar_transferencia_interna`. */
   async function conPagosSinCobertura(): Promise<{ id: string; v: VistaEspecialista }> {
-    const datos = generarDatos();
-    datos.cuentasBancarias = datos.cuentasBancarias.map((c) => (c.id === 'cta_01' ? { ...c, saldo_inicial: c.saldo_inicial - 6_000_000 } : c));
-    (globalThis as Record<symbol, unknown>)[Symbol.for('agentic-erp.web.registro-de-sesiones')] = new RegistroSesiones({ crearSesion: (id, ahora) => armarSesion(id, ahora, { datos }) });
     const s = await nueva();
-    // El guion recomienda la primera situacion permitida: se descartan las demas para que le toque a esta.
-    let v = s.especialista;
-    for (let i = 0; i < 5 && situacionDe(v) !== 'pagos_sin_cobertura'; i++) {
-      await enviar(s.sesionId, 'lectura', accion(v, 'descartar'));
-      v = await revisar(s.sesionId);
-    }
-    expect(v.estado).toBe('recomendacion');
-    expect(situacionDe(v)).toBe('pagos_sin_cobertura');
-    return { id: s.sesionId, v };
+    expect(s.especialista.estado).toBe('recomendacion');
+    expect(situacionDe(s.especialista)).toBe('pagos_sin_cobertura');
+    return { id: s.sesionId, v: s.especialista };
   }
 
   it('con un rol sin permiso se ve el aviso, no se consume y la tarjeta sigue ahi', async () => {
@@ -193,30 +183,50 @@ describe('aceptar con una recomendacion que prepara una escritura', () => {
     expect(registro().obtener(id)!.despliegue.erp.auditoria.filter((a) => a.tool.startsWith('confirmar_'))).toHaveLength(0);
   });
 
-  it('con un rol con permiso aparece la tarjeta de confirmacion de siempre; no se escribe hasta que una persona confirma', async () => {
+  it('con un rol con permiso aparece la tarjeta de confirmacion de siempre, con el faltante que calcula el servidor; no se escribe hasta que una persona confirma', async () => {
     const { id, v } = await conPagosSinCobertura();
     const sobres = sobresDe(await enviar(id, 'operador', accion(v, 'aceptar')));
     const tarjeta = sobres.find((x) => x['component'] === 'ConfirmationCard');
     expect(tarjeta).toBeTruthy();
-    expect((tarjeta!['data'] as Obj)['confirmation_token']).toBeTruthy();
+    const data = tarjeta!['data'] as Obj;
+    expect(data['confirmation_token']).toBeTruthy();
+    expect(data['total']).toEqual({ monto: '1314.19', moneda: 'USD' });
+    // El faltante es menor al umbral de supervisor: la persona confirma sola.
+    expect(data['step_up']).toBeUndefined();
     expect(registro().obtener(id)!.despliegue.erp.auditoria.filter((a) => a.tool.startsWith('confirmar_'))).toHaveLength(0);
     expect(await estadoDe(id)).toMatchObject({ estado: 'resuelta', desenlace: 'aceptada' });
     const g = (await (await garantiasRuta(new Request('http://web.test/g'), ctxDe(id))).json()) as RespuestaGarantias;
     expect(g.todasOk).toBe(true);
     expect(g.escriturasConfirmadas).toBe(0);
   });
+
+  it('al confirmar la tarjeta, la transferencia mueve exactamente el faltante del Galicia al Nacion y deja cubierta la semana', async () => {
+    const { id, v } = await conPagosSinCobertura();
+    const tarjeta = sobresDe(await enviar(id, 'operador', accion(v, 'aceptar'))).find((x) => x['component'] === 'ConfirmationCard')!;
+    const d = tarjeta['data'] as Obj;
+    const confirmacion: Obj = { v: '1.1', type: 'ui.action', message_id: `m_esp_${++n}`, intent_id: tarjeta['intent_id'], action_id: 'confirmar', proposal_id: d['proposal_id'], confirmation: { confirmation_token: d['confirmation_token'], idempotency_key: `idk_esp_${n}_demo` } };
+    const sobres = sobresDe(await enviar(id, 'operador', confirmacion));
+    expect(JSON.stringify(sobres)).toContain('TI-0001');
+    const erp = registro().obtener(id)!.despliegue.erp;
+    expect(erp.datos.transferenciasInternas).toMatchObject([{ origen_id: 'cta_02', destino_id: 'cta_01', importe: 131_419 }]);
+    expect(erp.auditoria.filter((a) => a.tool === 'confirmar_transferencia_interna')).toHaveLength(1);
+    // Con la cuenta de pagos cubierta, la situacion deja de aparecer para el servidor.
+    expect(erp.sugerirRecomendacionesTesoreria().recomendaciones.map((r) => r.situacion)).not.toContain('pagos_sin_cobertura');
+    const g = (await (await garantiasRuta(new Request('http://web.test/g'), ctxDe(id))).json()) as RespuestaGarantias;
+    expect(g).toMatchObject({ todasOk: true, escriturasConfirmadas: 1 });
+  });
 });
 
 describe('la memoria cambia lo que hace la siguiente ronda', () => {
   it('tras descartar, "revisar de nuevo" no repite la situacion y dice que la silencio un rechazo reciente', async () => {
     const s = await nueva();
-    expect(situacionDe(s.especialista)).toBe('deposito_con_diferencia');
+    expect(situacionDe(s.especialista)).toBe('pagos_sin_cobertura');
     await enviar(s.sesionId, 'lectura', accion(s.especialista, 'descartar'));
     const v2 = await revisar(s.sesionId);
     expect(v2.estado).toBe('recomendacion');
     expect(v2.rondas).toBe(2);
-    expect(v2.silenciadas).toEqual([{ situacion: 'deposito_con_diferencia', etiqueta: 'Depósito con diferencia' }]);
-    expect(situacionDe(v2)).toBe('deposito_sin_acreditar');
+    expect(v2.silenciadas).toEqual([{ situacion: 'pagos_sin_cobertura', etiqueta: 'Pagos sin cobertura' }]);
+    expect(situacionDe(v2)).toBe('deposito_con_diferencia');
     // La nueva ronda tambien queda marcada como iniciada por el servidor.
     expect(v2.traza!.length).toBeGreaterThan(8);
     for (const e of v2.traza!) expect(e['iniciada_por']).toBe(INICIADA_POR_SERVIDOR);
@@ -226,17 +236,17 @@ describe('la memoria cambia lo que hace la siguiente ronda', () => {
     const s = await nueva();
     const sw = registro().obtener(s.sesionId)!;
     let v = s.especialista;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       await enviar(s.sesionId, 'lectura', accion(v, 'descartar'));
       v = await revisar(s.sesionId);
     }
     const llamadas = sw.proveedor.llamadasRonda;
     expect(v.estado).toBe('silenciadas');
-    expect(v.silenciadas.map((x) => x.situacion).sort()).toEqual(['deposito_con_diferencia', 'deposito_sin_acreditar', 'pesos_sin_uso']);
+    expect(v.silenciadas.map((x) => x.situacion).sort()).toEqual(['deposito_con_diferencia', 'deposito_sin_acreditar', 'pagos_sin_cobertura', 'pesos_sin_uso']);
     const otra = await revisar(s.sesionId);
     expect(otra.estado).toBe('silenciadas');
     expect(sw.proveedor.llamadasRonda).toBe(llamadas);
-    expect(sw.turnos.total).toBe(3);
+    expect(sw.turnos.total).toBe(4);
   });
 
   it('la ultima situacion es la de pesos sin uso: aconseja sin accion y la evidencia lleva la inflacion', async () => {
@@ -258,7 +268,7 @@ describe('ver y borrar lo que recuerda el especialista', () => {
     const s = await nueva();
     await enviar(s.sesionId, 'lectura', accion(s.especialista, 'descartar'));
     const v = await estadoDe(s.sesionId);
-    expect(v.memoria.recuerdos).toEqual([{ situacion: 'deposito_con_diferencia', etiqueta: 'Depósito con diferencia', fecha: '31/03/2026', desenlace: 'rechazada', tool: 'conciliar_depositos' }]);
+    expect(v.memoria.recuerdos).toEqual([{ situacion: 'pagos_sin_cobertura', etiqueta: 'Pagos sin cobertura', fecha: '31/03/2026', desenlace: 'rechazada', tool: 'preparar_transferencia_interna' }]);
     expect(v.memoria.preferencias).toEqual([{ clave: 'silencio_tras_rechazo_dias', etiqueta: 'Días sin repetir una recomendación descartada', valor: '14', porDefecto: true }]);
     // Nada de texto libre ni montos: solo lo que sale de la foto.
     expect(JSON.stringify(v.memoria)).not.toMatch(/Conviene|\d+\.\d{2}/);
@@ -274,11 +284,11 @@ describe('ver y borrar lo que recuerda el especialista', () => {
     expect(b.recomendacion).toBeUndefined();
     const v2 = await revisar(s.sesionId);
     expect(v2.silenciadas).toEqual([]);
-    expect(situacionDe(v2)).toBe('deposito_con_diferencia');
+    expect(situacionDe(v2)).toBe('pagos_sin_cobertura');
     expect(v2.memoria.recuerdos).toHaveLength(1);
     // Y esa recomendacion vuelve a poder aceptarse.
     const sobres = sobresDe(await enviar(s.sesionId, 'gerente', accion(v2, 'aceptar')));
-    expect(sobres.some((x) => x['component'] === 'DataTable')).toBe(true);
+    expect(sobres.some((x) => x['component'] === 'ConfirmationCard')).toBe(true);
   });
 
   it('sesion inexistente: 410 en las tres rutas', async () => {
@@ -305,7 +315,7 @@ describe('aislamiento entre visitantes', () => {
     expect(aDespues.silenciadas).toHaveLength(1);
     const bVista = await estadoDe(b.sesionId);
     expect(bVista).toMatchObject({ estado: 'recomendacion', rondas: 1, silenciadas: [] });
-    expect(bVista.memoria.recuerdos).toMatchObject([{ situacion: 'deposito_con_diferencia', desenlace: 'pendiente' }]);
+    expect(bVista.memoria.recuerdos).toMatchObject([{ situacion: 'pagos_sin_cobertura', desenlace: 'pendiente' }]);
 
     // B borra la suya; la de A queda como estaba.
     await borrar(b.sesionId);
@@ -319,8 +329,8 @@ describe('aislamiento entre visitantes', () => {
     const b = await nueva();
     // B descarta su recomendacion: la de A (mismo id, porque el id lleva situacion y fecha) sigue pendiente y se acepta aparte.
     await enviar(b.sesionId, 'lectura', accion(b.especialista, 'descartar'));
-    const sobres = sobresDe(await enviar(a.sesionId, 'lectura', accion(a.especialista, 'aceptar')));
-    expect(sobres.some((x) => x['component'] === 'DataTable')).toBe(true);
+    const sobres = sobresDe(await enviar(a.sesionId, 'operador', accion(a.especialista, 'aceptar')));
+    expect(sobres.some((x) => x['component'] === 'ConfirmationCard')).toBe(true);
     expect(await estadoDe(b.sesionId)).toMatchObject({ estado: 'resuelta', desenlace: 'descartada' });
   });
 });
@@ -377,7 +387,7 @@ describe('Controlador: especialista', () => {
     expect(JSON.stringify(enviado.mensaje)).not.toMatch(/"(tool|args|comando)"/);
     const e = c.obtener();
     expect(e.turnos[0]).toMatchObject({ desdeEspecialista: true, rol: 'gerente', estado: 'listo' });
-    expect(e.mesa.items.map((i) => i.sobre['component'])).toEqual(['DataTable']);
+    expect(e.mesa.items.map((i) => i.sobre['component'])).toEqual(['ConfirmationCard']);
     expect(e.especialista).toMatchObject({ estado: 'resuelta', desenlace: 'aceptada' });
     expect(e.garantias?.todasOk).toBe(true);
   });
@@ -391,7 +401,7 @@ describe('Controlador: especialista', () => {
     const trazaAntes = c.obtener().traza.length;
     await c.revisarEspecialista();
     const e = c.obtener();
-    expect(e.especialista?.silenciadas.map((s) => s.situacion)).toEqual(['deposito_con_diferencia']);
+    expect(e.especialista?.silenciadas.map((s) => s.situacion)).toEqual(['pagos_sin_cobertura']);
     expect(e.especialista?.estado).toBe('recomendacion');
     expect(e.traza.length).toBeGreaterThan(trazaAntes);
     expect(e.especialistaOcupado).toBe(false);

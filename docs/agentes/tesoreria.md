@@ -21,6 +21,7 @@ Esta área suma tres cuentas (`CuentaBancaria`), el extracto (`MovimientoBancari
 - Un crédito por cada egreso «Depósito bancario» de la caja, en el Nación, por el mismo importe, de 0 a 2 días después (nunca después de hoy).
 - Un depósito acreditado por menos: el del 12/03/2026 entró al banco por 120,00 menos que lo que salió de la caja.
 - Un depósito sin acreditar: el del 26/03/2026 no figura en el extracto.
+- Un traspaso de excedente: el 24/03/2026 el Nación pasó 55.000,00 USD al Galicia por el banco, fuera del ERP (dos movimientos de tipo `transferencia_interna`, sin registro de transferencia). El total en USD no cambia, pero el Nación, la cuenta de pagos, queda con 7.456,31 frente a 8.770,50 de vencimientos de los próximos 7 días: con esos datos el especialista detecta `pagos_sin_cobertura` y propone una transferencia del Galicia por el faltante (1.314,19), bajo el umbral de supervisor.
 - Débitos por los pagos a proveedores que las facturas ya traen hechos, acreditaciones de transferencias de clientes en cuenta corriente, y una comisión de mantenimiento por cuenta y mes más un impuesto sobre los débitos del mes en las cuentas en USD.
 
 Los cobros y los pagos que se registren con el ERP después no generan movimientos bancarios: una transferencia a un proveedor queda `pendiente_debito` y se suma a la posición como tal, pero este ejemplo no escribe el débito en el extracto.
@@ -67,4 +68,4 @@ Falta el importe, así que el agente lo pide con un formulario (`FormCard`) y no
 
 ## Ronda del especialista
 
-Además de responder lo que la persona pide, el área tiene un especialista que corre una ronda por su cuenta (sin persona, solo lectura) y puede mostrar una `Recommendation` con evidencia de varias lecturas. La memoria evita repetir lo que la persona rechazó hace poco, y aceptar prepara la operación con el permiso de quien acepta, sin ejecutarla. Las situaciones, el flujo y la salida están en [`docs/ejemplos/especialista.md`](../ejemplos/especialista.md). La web todavía no muestra esta ronda.
+Además de responder lo que la persona pide, el área tiene un especialista que corre una ronda por su cuenta (sin persona, solo lectura) y puede mostrar una `Recommendation` con evidencia de varias lecturas. La memoria evita repetir lo que la persona rechazó hace poco, y aceptar prepara la operación con el permiso de quien acepta, sin ejecutarla. Las situaciones, el flujo y la salida están en [`docs/ejemplos/especialista.md`](../ejemplos/especialista.md). La demo web la muestra al abrir la sesión: con la semilla, la primera recomendación es `pagos_sin_cobertura`.

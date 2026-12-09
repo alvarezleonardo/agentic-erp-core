@@ -16,32 +16,31 @@ Salen de `sugerir_recomendaciones_tesoreria` (`ErpSintetico.sugerirRecomendacion
 
 | Situación | Prioridad | Cuándo dispara | Acción |
 |---|---|---|---|
+| `pagos_sin_cobertura` | alta | el saldo de la cuenta de pagos, neto de débitos pendientes, no cubre lo vencido más lo que vence en 7 días (con la semilla, el Nación tiene 7.456,31 y hace falta 8.770,50) | `preparar_transferencia_interna` desde la cuenta en USD con más saldo |
 | `deposito_con_diferencia` | alta | un depósito de caja que el banco acreditó con otro importe (con la semilla, el del 12/03/2026) | lectura `conciliar_depositos` |
 | `deposito_sin_acreditar` | media (baja dentro de la ventana de acreditación) | un depósito que no figura en el extracto (con la semilla, el del 26/03/2026) | lectura `conciliar_depositos` |
-| `pagos_sin_cobertura` | alta | el saldo de la cuenta de pagos, neto de débitos pendientes, no cubre lo vencido más lo que vence en 7 días | `preparar_transferencia_interna` desde la cuenta en USD con más saldo |
 | `pesos_sin_uso` | media | saldo en pesos de 5.000.000,00 o más sin obligaciones en pesos | ninguna: solo aconseja |
 
-Con la semilla disparan tres; `pagos_sin_cobertura` no (la cuenta de pagos tiene saldo de sobra) y se prueba con datos modificados. No se tocó la semilla. En `pagos_sin_cobertura` el importe de la transferencia es el faltante que calcula el servidor, acotado por el saldo de la cuenta de origen: no es un monto elegido a mano ni por el modelo, y la persona lo ve en la confirmación.
+Con la semilla disparan las cuatro. A igual prioridad, `pagos_sin_cobertura` sale primero porque es la que tiene fecha límite (los pagos de la semana); después, por id. Para que dispare, la semilla incluye un traspaso del 24/03/2026 de 55.000,00 USD del Nación al Galicia hecho por el banco, fuera del ERP (dos movimientos bancarios de tipo `transferencia_interna` y ningún registro de transferencia): el total en USD no cambia, pero el Nación, la cuenta de pagos, queda con 7.456,31 frente a 8.770,50 de vencimientos hasta el 07/04/2026. El faltante es 1.314,19, por debajo del umbral de 5.000,00 que pide supervisor, así que la persona confirma sola. En `pagos_sin_cobertura` el importe de la transferencia es el faltante que calcula el servidor, acotado por el saldo de la cuenta de origen: no es un monto elegido a mano ni por el modelo, y la persona lo ve en la confirmación.
 
 ## Salida del ejemplo
 
 ```text
-Día 1 (2026-03-31): estado=resultado, situaciones=[deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], silenciadas=[], modelo consultado=true
-  recomendación: deposito_con_diferencia (alta) con acción «Ver la conciliación del depósito»
-  - Importe que salió de la caja: 470.24 USD (ERP sintético: conciliación de depósitos, 2026-03-31T08:00:00.000Z)
-  - Importe que acreditó el banco: 350.24 USD (ERP sintético: conciliación de depósitos, 2026-03-31T08:00:00.000Z)
-  - Diferencia: -120.00 USD (ERP sintético: conciliación de depósitos, 2026-03-31T08:00:00.000Z)
-  - Fecha del depósito: 2026-03-12 (ERP sintético: conciliación de depósitos, 2026-03-31T08:00:00.000Z)
-  memoria: Recomendaciones previas: deposito_con_diferencia conciliar_depositos 2026-03-31 pendiente.
-  la persona descarta la recomendación; memoria: Recomendaciones previas: deposito_con_diferencia conciliar_depositos 2026-03-31 rechazada.
-Día 2 (2026-04-02): estado=resultado, situaciones=[deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], silenciadas=[deposito_con_diferencia], modelo consultado=true
+Día 1 (2026-03-31): estado=resultado, situaciones=[pagos_sin_cobertura, deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], silenciadas=[], modelo consultado=true
+  recomendación: pagos_sin_cobertura (alta) con acción «Preparar la transferencia entre mis cuentas»
+  - Saldo de la cuenta de pagos, neto de débitos pendientes: 7456.31 USD (ERP sintético: posición de tesorería, 2026-03-31T08:00:00.000Z)
+  - Vencido y por vencer en los próximos 7 días: 8770.50 USD (ERP sintético: posición de tesorería, 2026-03-31T08:00:00.000Z)
+  - Faltante: 1314.19 USD (ERP sintético: posición de tesorería, 2026-03-31T08:00:00.000Z)
+  memoria: Recomendaciones previas: pagos_sin_cobertura preparar_transferencia_interna 2026-03-31 pendiente.
+  la persona descarta la recomendación; memoria: Recomendaciones previas: pagos_sin_cobertura preparar_transferencia_interna 2026-03-31 rechazada.
+Día 2 (2026-04-02): estado=resultado, situaciones=[pagos_sin_cobertura, deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], silenciadas=[pagos_sin_cobertura], modelo consultado=true
   recomendación: pesos_sin_uso (media); consejo del modelo sin cifras: «Conviene darle un destino al saldo en pesos antes de que la inflación lo siga erosionando.»
   - Saldo en bancos en ARS: 8992500.00 ARS (ERP sintético: posición de tesorería, 2026-03-31T08:00:00.000Z)
   - Obligaciones en ARS de los próximos 7 días: 0.00 ARS (ERP sintético: posición de tesorería, 2026-03-31T08:00:00.000Z)
   - Fecha del saldo: 2026-03-31 (ERP sintético: posición de tesorería, 2026-03-31T08:00:00.000Z)
   - Inflación mensual (octubre de 2026): 2.2 % (Banco Central de la República Argentina, API de Estadísticas Monetarias v4.0, 2026-12-09T13:26:00.000Z)
-  memoria: Recomendaciones previas: deposito_con_diferencia conciliar_depositos 2026-03-31 rechazada; pesos_sin_uso 2026-04-02 pendiente.
-Día 3 (2026-04-03), con todo rechazado hace poco: estado=silenciadas, situaciones=[deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], silenciadas=[deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], modelo consultado=false
+  memoria: Recomendaciones previas: pagos_sin_cobertura preparar_transferencia_interna 2026-03-31 rechazada; pesos_sin_uso 2026-04-02 pendiente.
+Día 3 (2026-04-03), con todo rechazado hace poco: estado=silenciadas, situaciones=[pagos_sin_cobertura, deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], silenciadas=[pagos_sin_cobertura, deposito_con_diferencia, deposito_sin_acreditar, pesos_sin_uso], modelo consultado=false
 ```
 
 El reloj del ERP se fija por día, pero la fecha de los datos (`HOY`) es una constante, así que lo que cambia de un día a otro son los ids de las recomendaciones y las fechas de la memoria.
@@ -56,10 +55,10 @@ El reloj del ERP se fija por día, pero la fecha de los datos (`HOY`) es una con
 
 ## En la demo web
 
-`apps/web` corre la ronda al crear la sesión (después del parte del día, en la misma respuesta de `POST /api/sesion`) con el modelo guionado de la demo (`apps/web/lib/servidor/guionEspecialista.ts`: lee las situaciones, consulta la inflación del valor fijo y muestra la primera situación permitida; el texto del consejo está escrito de antemano). Con un modelo real, solo en local y con `AGENTIC_WEB_MODO_REAL=1`, la ronda se lanza aparte y la pantalla consulta hasta que termina; en Vercel nunca hay modelo real.
+`apps/web` corre la ronda al crear la sesión (después del parte del día, en la misma respuesta de `POST /api/sesion`) con el modelo guionado de la demo (`apps/web/lib/servidor/guionEspecialista.ts`: lee las situaciones, consulta la inflación del valor fijo y muestra la primera situación permitida (el servidor las ordena por prioridad y, a igual prioridad, los pagos de la semana primero); el texto del consejo está escrito de antemano). Con un modelo real, solo en local y con `AGENTIC_WEB_MODO_REAL=1`, la ronda se lanza aparte y la pantalla consulta hasta que termina; en Vercel nunca hay modelo real.
 
 - **Dónde se ve.** En la mesa, arriba del parte del día, en una sección "Especialista de tesorería" que dice que trabajó solo, con un rol de solo lectura, y que no ejecutó nada. Adentro, la `Recommendation` de siempre.
-- **Aceptar / Descartar.** Mandan solo el `recomendacion_id` por el `/mensaje` de siempre, con el rol que se elige en la tarjeta. Sin permiso, el servidor avisa y la tarjeta sigue; con permiso, aparece el comprobante de siempre (un `preparar_*`) o la lectura (con la semilla, la conciliación de depósitos, porque ninguna situación ofrece una escritura).
+- **Aceptar / Descartar.** Mandan solo el `recomendacion_id` por el `/mensaje` de siempre, con el rol que se elige en la tarjeta. Sin permiso, el servidor avisa y la tarjeta sigue; con permiso, aparece el comprobante de siempre (un `preparar_*`) o la lectura. Con la semilla la primera recomendación es `pagos_sin_cobertura`, así que "Aceptar" con un rol con permiso (operador, supervisor o gerente) muestra la tarjeta de confirmación de una transferencia interna del Galicia al Nación por 1.314,19 USD (el faltante que calcula el servidor); no se escribe nada hasta que la persona confirma, y como el importe está bajo el umbral no pide supervisor. Con un rol de solo lectura el servidor avisa que no tiene permiso y la tarjeta sigue ahí. Las otras tres situaciones (depósito con diferencia, depósito sin acreditar, pesos sin uso) aparecen al descartar y revisar de nuevo, y sus acciones son lecturas.
 - **Revisar de nuevo.** `POST /api/sesion/[id]/especialista/ronda`. Tras descartar una situación, la ronda siguiente no la repite y la pantalla dice que la silenció un rechazo reciente.
 - **Lo que recuerda.** `GET /api/sesion/[id]/especialista` devuelve la foto exportada de la memoria (situación, fecha, desenlace y preferencias) y `DELETE /api/sesion/[id]/especialista/memoria` la borra, junto con las recomendaciones pendientes.
 - **Aislamiento.** Cada sesión de demo tiene su propio despliegue: su ERP, su memoria de especialistas y su registro de recomendaciones, en memoria del proceso. Un visitante solo llega a lo suyo por el id de su sesión.
@@ -69,4 +68,4 @@ Pruebas: `packages/core/tests/recomendaciones.test.ts`, `examples/erp-sintetico/
 
 ## Evals de rondas
 
-`npm run eval` también corre los casos de [`evals/rondas.json`](../../evals/rondas.json), aparte de las 73 frases. Cada caso define el especialista, la memoria inicial, el día, el valor fijo del indicador, los ajustes a los datos del ERP (por ejemplo, para que dispare `pagos_sin_cobertura`), el guion del modelo y el desenlace esperado, y verifica el desenlace, que cada valor de evidencia sale de una lectura de la ronda, que el texto del modelo no tiene dígitos, que el destino registrado no es un `confirmar_*`, que la traza de la ronda no tiene escrituras y está marcada como iniciada por el servidor, y los topes. Los casos con memoria que silencia o con un cálculo que no encuentra nada terminan sin llamar al modelo. Se corren solos con `npm run eval -- --filtro=ron`. El detalle está en la sección "Casos de rondas del especialista" del README.
+`npm run eval` también corre los casos de [`evals/rondas.json`](../../evals/rondas.json), aparte de las 73 frases. Cada caso define el especialista, la memoria inicial, el día, el valor fijo del indicador, los ajustes a los datos del ERP (por ejemplo, para que no dispare ninguna situación), el guion del modelo y el desenlace esperado, y verifica el desenlace, que cada valor de evidencia sale de una lectura de la ronda, que el texto del modelo no tiene dígitos, que el destino registrado no es un `confirmar_*`, que la traza de la ronda no tiene escrituras y está marcada como iniciada por el servidor, y los topes. Los casos con memoria que silencia o con un cálculo que no encuentra nada terminan sin llamar al modelo. Se corren solos con `npm run eval -- --filtro=ron`. El detalle está en la sección "Casos de rondas del especialista" del README.

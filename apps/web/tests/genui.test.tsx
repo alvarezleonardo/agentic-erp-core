@@ -435,19 +435,21 @@ describe('Recommendation', () => {
   it('muestra el consejo con su evidencia al lado: cada valor con su origen y su fecha (incluida la inflación), y cada texto con su procedencia', () => {
     const { container } = montar(tarjeta());
     expect(container.querySelector('[data-componente="Recommendation"]')).not.toBeNull();
-    expect(screen.getByRole('heading', { name: /El depósito del 2026-03-12 se acreditó con otro importe/ })).toBeInTheDocument();
-    expect(container.querySelector('[data-bloque="consejo"]')).toHaveTextContent('Conviene revisar con el banco');
-    expect(container.querySelector('[data-bloque="consejo"] [data-motivo]')).toHaveTextContent('no cierran para ese día');
+    expect(screen.getByRole('heading', { name: /Banco Nación CC 1234 no cubre lo vencido y lo de la semana/ })).toBeInTheDocument();
+    expect(container.querySelector('[data-bloque="consejo"]')).toHaveTextContent('Conviene reforzar la cuenta de pagos');
+    expect(container.querySelector('[data-bloque="consejo"] [data-motivo]')).toHaveTextContent('no cubre lo que vence');
     expect(container.querySelector('[data-bloque="consejo"] [data-procedencia="modelo"]')).toHaveTextContent('redactado por el modelo');
     expect(container.querySelector('[data-bloque="evidencia"] [data-procedencia="servidor"]')).toHaveTextContent('cifras del servidor');
     const filas = container.querySelectorAll('[data-bloque="evidencia"] [data-evidencia]');
-    expect(filas).toHaveLength(5);
-    expect(filas[0]).toHaveTextContent('Importe que salió de la caja');
-    expect(filas[0]).toHaveTextContent('USD 470,24');
-    expect(filas[3]).toHaveTextContent('12/03/2026');
-    expect(filas[4]).toHaveTextContent('Inflación mensual (octubre de 2026)');
-    expect(filas[4]).toHaveTextContent('2,2%');
-    expect(filas[4]).toHaveTextContent('Banco Central de la República Argentina');
+    expect(filas).toHaveLength(4);
+    expect(filas[0]).toHaveTextContent('Saldo de la cuenta de pagos, neto de débitos pendientes');
+    expect(filas[0]).toHaveTextContent('USD 7.456,31');
+    expect(filas[1]).toHaveTextContent('USD 8.770,50');
+    expect(filas[2]).toHaveTextContent('Faltante');
+    expect(filas[2]).toHaveTextContent('USD 1.314,19');
+    expect(filas[3]).toHaveTextContent('Inflación mensual (octubre de 2026)');
+    expect(filas[3]).toHaveTextContent('2,2%');
+    expect(filas[3]).toHaveTextContent('Banco Central de la República Argentina');
     for (const f of filas) expect(f.querySelector('[data-fuente]')).toHaveTextContent(/Fuente: .+ · actualizado \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/);
     expect(container.querySelector('[data-prioridad="alta"]')).toHaveTextContent('Prioridad alta');
   });
@@ -455,7 +457,7 @@ describe('Recommendation', () => {
   it('dice qué se ofrece y que el especialista no ejecutó nada; en el sobre no hay tool ni args', () => {
     const s = tarjeta();
     montar(s);
-    expect(screen.getByText(/Ver la conciliación del depósito/)).toBeInTheDocument();
+    expect(screen.getByText(/Preparar la transferencia entre mis cuentas/)).toBeInTheDocument();
     expect(screen.getByText(/El especialista no ejecutó nada/)).toBeInTheDocument();
     expect(screen.queryByText(/todavía no ejecuta nada/)).toBeNull();
     expect(JSON.stringify(s)).not.toMatch(/"(tool|args)"/);

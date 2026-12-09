@@ -565,6 +565,9 @@ export const VENTANA_ACREDITACION_DIAS = 3;
 export const DEPOSITO_CON_DIFERENCIA = '2026-03-12';
 export const DIFERENCIA_DEPOSITO_CENTAVOS = 12_000;
 export const DEPOSITO_SIN_ACREDITAR = '2026-03-26';
+/** Excedente que el 24/03 se pasó del Nación al Galicia por el banco (fuera del ERP): deja a la cuenta de pagos corta para los vencimientos de la semana. */
+export const FECHA_TRASPASO_EXCEDENTE = '2026-03-24';
+export const TRASPASO_EXCEDENTE_CENTAVOS = 5_500_000;
 
 /**
  * Cuentas bancarias. Importes en centavos de la moneda de cada cuenta. Casos sembrados a propósito:
@@ -599,6 +602,9 @@ const finDeMes = (fecha: string): string => {
  *   (o a hoy si todavía no venció), desde el Nación.
  * - Algunas acreditaciones de transferencias de clientes en cuenta corriente (nunca del moroso), sobre todo al Nación y algunas al Galicia.
  * - Una comisión de mantenimiento por cuenta y mes, y un impuesto sobre los débitos del mes en las dos cuentas en USD, ambos el último día del mes.
+ * - Un traspaso del 24/03 de 55.000,00 USD del Nación al Galicia (excedente que se movió por el banco, sin pasar por el ERP: no hay
+ *   `TransferenciaInterna`). El total en USD no cambia, pero la cuenta de pagos (Nación) queda por debajo de lo que vence en la semana: con
+ *   esa semilla se dispara `pagos_sin_cobertura`. Va después del impuesto: no entra en su base.
  * Los cobros y pagos que se registren después con el ERP no generan movimientos bancarios: los cobros por transferencia o cheque
  * y las transferencias a proveedores quedan fuera del extracto (los pagos, como `pendiente_debito`).
  */
@@ -644,6 +650,10 @@ function generarTesoreria(movimientosCaja: MovimientoCaja[], facturasProveedor: 
     }
   }
 
+  crudos.push(
+    { cuenta_id: CUENTA_NACION, fecha: FECHA_TRASPASO_EXCEDENTE, sentido: 'debito', tipo: 'transferencia_interna', concepto: 'Traspaso de excedente a Banco Galicia CA USD 5678', importe: TRASPASO_EXCEDENTE_CENTAVOS },
+    { cuenta_id: CUENTA_GALICIA, fecha: FECHA_TRASPASO_EXCEDENTE, sentido: 'credito', tipo: 'transferencia_interna', concepto: 'Traspaso de excedente desde Banco Nación CC 1234', importe: TRASPASO_EXCEDENTE_CENTAVOS },
+  );
   const ordenados = crudos.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.cuenta_id.localeCompare(b.cuenta_id) || a.sentido.localeCompare(b.sentido) || a.concepto.localeCompare(b.concepto));
   return {
     cuentasBancarias: CUENTAS.map((c) => ({ ...c })),

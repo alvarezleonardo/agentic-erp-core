@@ -23,8 +23,9 @@ describe('tool sugerir_recomendaciones_tesoreria', () => {
   const salida = new ErpSintetico().sugerirRecomendacionesTesoreria();
   const porSituacion = (s: string) => salida.recomendaciones.find((r) => r.situacion === s);
 
-  it('con la semilla dispara tres situaciones, ordenadas por prioridad, con evidencia que trae origen y fecha', () => {
-    expect(salida.recomendaciones.map((r) => r.situacion)).toEqual(['deposito_con_diferencia', 'deposito_sin_acreditar', 'pesos_sin_uso']);
+  it('con la semilla dispara cuatro situaciones, ordenadas por prioridad (a igual prioridad, primero los pagos de la semana), con evidencia que trae origen y fecha', () => {
+    expect(salida.recomendaciones.map((r) => r.situacion)).toEqual(['pagos_sin_cobertura', 'deposito_con_diferencia', 'deposito_sin_acreditar', 'pesos_sin_uso']);
+    expect(salida.recomendaciones.map((r) => r.prioridad)).toEqual(['alta', 'alta', 'media', 'media']);
     for (const r of salida.recomendaciones) {
       expect(r.evidencia.length).toBeGreaterThan(0);
       for (const e of r.evidencia) expect(e.fuente.origen && e.fuente.actualizado_en).toBeTruthy();
@@ -44,12 +45,28 @@ describe('tool sugerir_recomendaciones_tesoreria', () => {
     expect(otro.recomendaciones[0]!.recomendacion_id).toContain('20260402');
   });
 
-  it('pagos_sin_cobertura no dispara con la semilla y sí con una cuenta de pagos sin saldo: prepara una transferencia con importe del servidor', () => {
-    expect(porSituacion('pagos_sin_cobertura')).toBeUndefined();
+  it('pagos_sin_cobertura dispara con la semilla: prepara una transferencia del Galicia al Nación con el faltante que calcula el servidor, por debajo del umbral de supervisor', () => {
+    const r = porSituacion('pagos_sin_cobertura');
+    expect(r?.prioridad).toBe('alta');
+    expect(r?.evidencia.map((e) => e.valor)).toEqual([
+      { tipo: 'moneda', valor: '7456.31', moneda: 'USD' },
+      { tipo: 'moneda', valor: '8770.50', moneda: 'USD' },
+      { tipo: 'moneda', valor: '1314.19', moneda: 'USD' },
+    ]);
+    expect(r?.accion).toEqual({ etiqueta: 'Preparar la transferencia entre mis cuentas', tool: 'preparar_transferencia_interna', args: { cuenta_origen_id: 'cta_02', cuenta_destino_id: 'cta_01', importe: '1314.19' } });
+  });
+
+  it('pagos_sin_cobertura no dispara si la cuenta de pagos tiene saldo: sin el traspaso del Nación al Galicia, la situación desaparece', () => {
+    const datos = generarDatos();
+    datos.movimientosBancarios = datos.movimientosBancarios.filter((m) => m.concepto.startsWith('Traspaso de excedente') === false);
+    const s = new ErpSintetico({ datos }).sugerirRecomendacionesTesoreria().recomendaciones.map((x) => x.situacion);
+    expect(s).toEqual(['deposito_con_diferencia', 'deposito_sin_acreditar', 'pesos_sin_uso']);
+  });
+
+  it('pagos_sin_cobertura también dispara con una cuenta de pagos sin saldo y prepara una transferencia con importe del servidor', () => {
     const datos = generarDatos();
     datos.cuentasBancarias = datos.cuentasBancarias.map((c) => (c.id === 'cta_01' ? { ...c, saldo_inicial: c.saldo_inicial - 6_000_000 } : c));
     const r = new ErpSintetico({ datos }).sugerirRecomendacionesTesoreria().recomendaciones.find((x) => x.situacion === 'pagos_sin_cobertura');
-    expect(r?.prioridad).toBe('alta');
     expect(r?.accion).toMatchObject({ tool: 'preparar_transferencia_interna', args: { cuenta_destino_id: 'cta_01' } });
     expect(r?.accion?.args['importe']).toMatch(/^\d+\.\d{2}$/);
   });
@@ -93,7 +110,7 @@ describe('correrRondaTesoreria', () => {
     const almacen = new AlmacenEspecialistasMemoria();
     const d = await nuevo(llm, HOY, almacen);
     await d.especialistas.actualizar('demo', ESPECIALISTA_TESORERIA, (m) => {
-      for (const s of ['deposito_con_diferencia', 'deposito_sin_acreditar', 'pesos_sin_uso']) {
+      for (const s of ['pagos_sin_cobertura', 'deposito_con_diferencia', 'deposito_sin_acreditar', 'pesos_sin_uso']) {
         m.registrar({ id: `rec_${s}`, situacion: s, fecha: HOY, desenlace: 'pendiente' });
         m.anotarDesenlace(`rec_${s}`, 'rechazada');
       }
@@ -132,8 +149,8 @@ describe('ejemplo ejecutable', () => {
   it('muestra dos rondas en días distintos con un rechazo en el medio y una tercera sin modelo', async () => {
     const salida = (await ejemplo()).join('\n');
     expect(salida).toContain('Día 1 (2026-03-31): estado=resultado');
-    expect(salida).toContain('la persona descarta la recomendación; memoria: Recomendaciones previas: deposito_con_diferencia conciliar_depositos 2026-03-31 rechazada.');
-    expect(salida).toContain('silenciadas=[deposito_con_diferencia]');
+    expect(salida).toContain('la persona descarta la recomendación; memoria: Recomendaciones previas: pagos_sin_cobertura preparar_transferencia_interna 2026-03-31 rechazada.');
+    expect(salida).toContain('silenciadas=[pagos_sin_cobertura]');
     expect(salida).toContain('Inflación mensual');
     expect(salida).toContain('estado=silenciadas');
     expect(salida).toContain('modelo consultado=false');

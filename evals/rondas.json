@@ -94,7 +94,7 @@
   },
   {
    "id": "ron-04",
-   "descripcion": "Con la cuenta de pagos sin saldo recomienda reforzarla; el destino registrado es un preparar_* con el importe que calcula el servidor.",
+   "descripcion": "Con la semilla, la cuenta de pagos no cubre lo de la semana: recomienda reforzarla; el destino registrado es un preparar_* con el importe que calcula el servidor.",
    "especialista": "tesoreria",
    "fecha": "2026-03-31",
    "memoria": {
@@ -104,11 +104,6 @@
     "guardadoEn": "2026-03-30T18:00:00.000Z",
     "recomendaciones": [],
     "preferencias": {}
-   },
-   "ajustes_erp": {
-    "saldo_inicial": {
-     "cta_01": -6000000
-    }
    },
    "guion": [
     {
@@ -203,7 +198,7 @@
   },
   {
    "id": "ron-07",
-   "descripcion": "Todas las situaciones fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "descripcion": "Las cuatro situaciones fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
    "especialista": "tesoreria",
    "fecha": "2026-03-31",
    "memoria": {
@@ -229,6 +224,12 @@
       "situacion": "pesos_sin_uso",
       "fecha": "2026-03-30",
       "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_4",
+      "situacion": "pagos_sin_cobertura",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
      }
     ],
     "preferencias": {}
@@ -238,6 +239,7 @@
     "desenlace": "no_corrida",
     "estado": "silenciadas",
     "silenciadas": [
+     "pagos_sin_cobertura",
      "deposito_con_diferencia",
      "deposito_sin_acreditar",
      "pesos_sin_uso"
@@ -324,7 +326,7 @@
   },
   {
    "id": "ron-10",
-   "descripcion": "Sin nada que detectar, el cálculo del servidor no encuentra situaciones y no se consulta al modelo.",
+   "descripcion": "Sin nada que detectar (se devuelve al Nación el traspaso de la semilla y se quitan los pesos y los depósitos), el cálculo del servidor no encuentra situaciones y no se consulta al modelo.",
    "especialista": "tesoreria",
    "fecha": "2026-03-31",
    "memoria": {
@@ -337,6 +339,7 @@
    },
    "ajustes_erp": {
     "saldo_inicial": {
+     "cta_01": 5500000,
      "cta_03": -900000000
     },
     "sin_depositos_de_caja": true
