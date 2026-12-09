@@ -25,6 +25,11 @@ function EntradaDeTurno({ turno, alSugerir, ocupado }: { turno: Turno; alSugerir
           Lo pediste desde el parte del día: se ejecuta sin modelo, con los datos que armó el servidor.
         </p>
       ) : null}
+      {turno.desdeEspecialista ? (
+        <p className="datos text-xs text-tenue" data-desde-especialista>
+          Lo pediste desde la recomendación del especialista: se resuelve sin modelo, por su identificador y con tu rol.
+        </p>
+      ) : null}
       {turno.estado === 'en-curso' ? (
         <p className="datos text-sm text-tenue" aria-busy="true">
           Procesando…
@@ -36,7 +41,7 @@ function EntradaDeTurno({ turno, alSugerir, ocupado }: { turno: Turno; alSugerir
           {turno.error}
         </p>
       ) : null}
-      {turno.desdeParte && r && (r.herramientas.length > 0 || r.componente) ? (
+      {(turno.desdeParte || turno.desdeEspecialista) && r && (r.herramientas.length > 0 || r.componente) ? (
         <p className="text-sm" data-resumen-parte>
           <Procedencia quien="servidor" palabra="armado por el servidor">
             <span>
@@ -54,7 +59,7 @@ function EntradaDeTurno({ turno, alSugerir, ocupado }: { turno: Turno; alSugerir
           </Procedencia>
         </p>
       ) : null}
-      {!turno.desdeParte && r && (r.agentes.length > 0 || r.herramientas.length > 0 || r.componente) ? (
+      {!turno.desdeParte && !turno.desdeEspecialista && r && (r.agentes.length > 0 || r.herramientas.length > 0 || r.componente) ? (
         <p className="text-sm" data-resumen-modelo>
           <Procedencia quien="modelo">
             <span>
