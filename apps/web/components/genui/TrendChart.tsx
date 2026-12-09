@@ -12,10 +12,10 @@ const H = 260;
 const M = { izq: 16, der: 16, arriba: 16, abajo: 28 };
 // Series distinguibles sin depender del color: trazo, patron y marca distintos. Los colores no son los de procedencia.
 const ESTILOS = [
-  { color: 'var(--color-papel)', dash: undefined },
+  { color: 'var(--color-tinta)', dash: undefined },
   { color: 'var(--color-tenue)', dash: '7 4' },
   { color: 'var(--color-ok)', dash: '2 3' },
-  { color: 'var(--color-papel)', dash: '12 4 2 4' },
+  { color: 'var(--color-tinta)', dash: '12 4 2 4' },
   { color: 'var(--color-tenue)', dash: '1 5' },
   { color: 'var(--color-ok)', dash: '10 3' },
 ] as const;
@@ -95,7 +95,7 @@ export function TrendChart({ data, acciones, intentId, emitir }: PropsBase<Trend
             </g>
           );
         })}
-        <g fill="currentColor" fontSize="11" fontFamily="var(--font-mono)">
+        <g fill="currentColor" fontSize="11" fontFamily="var(--font-sans)">
           <text x={M.izq} y={H - 8} textAnchor="start">{etiquetaEje(data.x[0]!)}</text>
           {n > 2 ? <text x={px(iMedio)} y={H - 8} textAnchor="middle">{etiquetaEje(data.x[iMedio]!)}</text> : null}
           {n > 1 ? <text x={W - M.der} y={H - 8} textAnchor="end">{etiquetaEje(data.x[n - 1]!)}</text> : null}
@@ -119,12 +119,12 @@ export function TrendChart({ data, acciones, intentId, emitir }: PropsBase<Trend
       </ul>
       {/* Equivalente accesible del grafico: los mismos datos, en una tabla. */}
       <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-semibold underline-offset-4 hover:underline">Ver los datos en tabla</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-servidor hover:underline">Ver los datos en tabla</summary>
         <div className="mt-2 max-h-72 overflow-auto" role="region" aria-label="Datos del gráfico" tabIndex={0}>
           <table className="w-full min-w-max border-collapse text-left text-sm">
             <caption className="sr-only">{titulo}: valores por punto{unidad ? `, en ${unidad}` : ''}</caption>
             <thead>
-              <tr className="border-b border-tenue text-tenue">
+              <tr className="border-b border-borde text-tenue">
                 <th scope="col" className="px-3 py-1.5 font-semibold">Punto</th>
                 {data.series.map((s) => (
                   <th key={s.id} scope="col" className="px-3 py-1.5 text-right font-semibold">{s.etiqueta}</th>

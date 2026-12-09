@@ -32,7 +32,7 @@ export function Pestanas({ activa, novedades, alCambiar }: { activa: IdPestana; 
   }
 
   return (
-    <div role="tablist" aria-label="Secciones" className="grid grid-cols-3 border-b border-trazo lg:hidden">
+    <div role="tablist" aria-label="Secciones" className="grid grid-cols-3 border-b border-trazo bg-superficie lg:hidden">
       {PESTANAS.map((p, i) => {
         const seleccionada = p.id === activa;
         return (
@@ -50,12 +50,12 @@ export function Pestanas({ activa, novedades, alCambiar }: { activa: IdPestana; 
             data-novedad={novedades[p.id] && !seleccionada}
             onClick={() => alCambiar(p.id)}
             onKeyDown={(e) => alTeclear(e, i)}
-            className={cn('min-h-11 border-b-2 px-2 py-2 text-sm font-semibold', seleccionada ? 'border-papel text-papel' : 'border-transparent text-tenue')}
+            className={cn('min-h-12 cursor-pointer border-b-[3px] px-2 py-2 text-sm font-semibold transition-colors', seleccionada ? 'border-servidor text-tinta' : 'border-transparent text-tenue hover:text-tinta')}
           >
             {p.texto}
             {novedades[p.id] && !seleccionada ? (
               <>
-                <span aria-hidden="true" className="ml-1.5 inline-block size-2 rounded-full bg-persona align-middle" />
+                <span aria-hidden="true" className="ml-1.5 inline-block size-2 rounded-full bg-modelo align-middle" />
                 <span className="sr-only"> (hay novedades)</span>
               </>
             ) : null}

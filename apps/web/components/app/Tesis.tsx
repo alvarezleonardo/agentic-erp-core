@@ -15,40 +15,40 @@ export function mesaVacia(e: Pick<EstadoApp, 'mesa' | 'avisosMesa'>): boolean {
 export function ComprobanteDeMuestra() {
   return (
     <figure data-muestra className="m-0 w-full max-w-md">
-      <div className="papel talonario relative rounded-md border border-tinta/40 px-4 py-5 text-sm">
+      <div className="papel relative rounded-lg px-5 py-5 text-sm">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p className="text-xs font-semibold tracking-wider uppercase">Comprobante de propuesta</p>
-          <p className="datos text-xs text-tenue">
-            <span className="font-sans">N.º </span>prop_····
+          <p className="text-xs font-bold tracking-wide uppercase">Comprobante de propuesta</p>
+          <p className="text-xs text-tenue">
+            N.º <span className="id">prop_····</span>
           </p>
         </div>
         <p className="mt-2">
-          <span className="datos inline-block rounded-sm border border-tinta px-1.5 py-0.5 text-[0.6875rem] leading-none font-semibold tracking-wider">MUESTRA</span>
+          <span className="inline-block rounded-full bg-tinta px-2.5 py-1 text-[0.6875rem] leading-none font-bold tracking-wide text-superficie">MUESTRA</span>
         </p>
-        <p className="font-display mt-2 text-lg leading-tight font-semibold">Egreso de caja: ··········</p>
-        <div role="separator" className="my-3 border-t-2 border-dotted border-tinta/50" />
+        <p className="mt-2 text-lg leading-tight font-bold tracking-tight">Egreso de caja: ··········</p>
+        <div role="separator" className="my-3 border-t-2 border-dotted border-borde" />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="font-semibold">Total</p>
           <Procedencia quien="servidor" palabra="calculado por el servidor">
-            <span className="datos text-xl font-semibold">USD ···,··</span>
+            <span className="datos text-xl font-bold">USD ···,··</span>
           </Procedencia>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <p className="font-semibold">Autorización del supervisor</p>
           <Procedencia quien="persona" palabra="escrita por vos">
-            <span className="datos">usuario ····· · credencial •••••</span>
+            <span>usuario ····· · credencial •••••</span>
           </Procedencia>
         </div>
         <p className="mt-3">
           <Procedencia quien="modelo" palabra="el modelo no ve el token ni la credencial" />
         </p>
         <p className="mt-3">
-          <span data-boton-muestra className="inline-flex min-h-9 items-center rounded-md border-2 border-dashed border-tinta px-4 text-sm font-semibold text-tinta select-none">
+          <span data-boton-muestra className="inline-flex min-h-9 items-center rounded-md border-2 border-dashed border-persona px-4 text-sm font-semibold text-persona select-none">
             Confirmar
           </span>
         </p>
       </div>
-      <figcaption className="mt-2 text-sm text-tenue">Muestra ilustrativa del comprobante, sin datos reales: cada zona dice quién la escribe. Los montos los calcula el servidor y la autorización la escribe la persona.</figcaption>
+      <figcaption className="mt-3 text-sm text-tenue">Muestra ilustrativa del comprobante, sin datos reales: cada zona dice quién la escribe. Los montos los calcula el servidor y la autorización la escribe la persona.</figcaption>
     </figure>
   );
 }
@@ -63,10 +63,10 @@ export function Tesis({ compacta = false, resumenParte, alVerParte }: { compacta
   return (
     <div data-tesis={compacta ? 'compacta' : 'completa'} className={cn('gu-tesis', compacta ? 'space-y-2' : 'mb-4 space-y-3')}>
       <div className={cn(!compacta && 'flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2')}>
-        <Titular className={cn('font-display font-semibold text-balance', compacta ? 'text-xl leading-tight' : 'text-2xl leading-tight')}>El modelo propone. La persona decide.</Titular>
+        <Titular className={cn('font-bold tracking-tight text-balance text-tinta', compacta ? 'text-xl leading-tight' : 'text-2xl leading-tight sm:text-3xl')}>El modelo propone. La persona decide.</Titular>
         {compacta ? null : (
           <details className="group" data-muestra-desplegable>
-            <summary className="cursor-pointer text-sm text-tenue underline underline-offset-4">
+            <summary className="cursor-pointer rounded-md px-1 py-1 text-sm font-semibold text-servidor hover:underline">
               <span className="group-open:hidden">Ver el comprobante de muestra</span>
               <span className="hidden group-open:inline">Ocultar el comprobante de muestra</span>
             </summary>

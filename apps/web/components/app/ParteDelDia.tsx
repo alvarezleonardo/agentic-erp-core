@@ -14,13 +14,11 @@ const PRIORIDADES: readonly { id: PrioridadAviso; etiqueta: string }[] = [
 ];
 
 /**
- * Color de la regla de margen y del texto de la prioridad. La prioridad siempre va ESCRITA; el color solo la acompana.
+ * Color de la pastilla de prioridad. La prioridad siempre va ESCRITA; el color solo la acompana.
  * No se usan servidor/persona/modelo: esos colores significan procedencia.
- *   alta  -> rechazo sobre carbon-2: 5,95 (texto) y 3,0 o mas como regla
- *   media -> papel   sobre carbon-2: 13,34
- *   baja  -> tenue   sobre carbon-2: 5,83
+ *   alta  -> rechazo sobre su relleno: 5,75   media -> tinta sobre hundido: 15 o mas   baja -> tenue sobre hundido: 6,86
  */
-const COLOR_REGLA: Record<PrioridadAviso, string> = { alta: 'border-rechazo text-rechazo', media: 'border-papel text-papel', baja: 'border-tenue text-tenue' };
+const COLOR_REGLA: Record<PrioridadAviso, string> = { alta: 'border-rechazo/60 bg-rechazo-f text-rechazo', media: 'border-tinta/40 bg-hundido text-tinta', baja: 'border-borde bg-hundido text-tenue' };
 
 /** Cuantos avisos hay, en cuantas areas y cuantas acciones del parte ya se confirmaron: todo derivado de lo que mando el servidor. */
 export function contarParte(avisos: readonly AvisoParte[], hechas: readonly string[] = []): { avisos: number; areas: number; hechos: number } {
@@ -46,7 +44,7 @@ function Accion({ aviso, accion, total, hecha, ocupado, enCurso, alAccionar }: {
       <p data-accion-hecha className="text-sm font-semibold text-ok">
         Hecho
         <span className="sr-only">: {nombre}</span>
-        <span className="datos block text-xs font-normal text-tenue">confirmado por una persona</span>
+        <span className="block text-xs font-normal text-tenue">confirmado por una persona</span>
       </p>
     );
   }
@@ -54,7 +52,7 @@ function Accion({ aviso, accion, total, hecha, ocupado, enCurso, alAccionar }: {
     <div className="@lg:text-right">
       <Button
         variant={accion.tipo === 'preparar' ? 'secondary' : 'ghost'}
-        className={cn('min-h-10 w-full whitespace-normal @lg:w-auto', accion.tipo === 'ver' && 'justify-start underline @lg:justify-center')}
+        className={cn('min-h-10 w-full whitespace-normal @lg:w-auto', accion.tipo === 'ver' && 'justify-start text-servidor @lg:justify-center')}
         disabled={ocupado}
         aria-label={nombre}
         data-accion={accion.tipo}
@@ -63,12 +61,12 @@ function Accion({ aviso, accion, total, hecha, ocupado, enCurso, alAccionar }: {
         {accion.etiqueta}
       </Button>
       {accion.tipo === 'preparar' ? (
-        <p className="datos mt-1 text-xs text-tenue">
+        <p className="mt-1 text-xs text-tenue">
           {enCurso ? 'Preparando… ' : ''}
           {accion.detalle ? `${accion.detalle} · ` : ''}como {accion.rol}
         </p>
       ) : enCurso ? (
-        <p className="datos mt-1 text-xs text-tenue">Abriendo…</p>
+        <p className="mt-1 text-xs text-tenue">Abriendo…</p>
       ) : null}
     </div>
   );
@@ -84,16 +82,16 @@ function Asiento({ aviso, indice, hechas, ocupado, accionEnCurso, alAccionar }: 
       data-prioridad={aviso.prioridad}
       data-hecho={hecho}
       aria-busy={enCurso || undefined}
-      className={cn('gu-linea', RETRASO[indice % RETRASO.length], 'grid grid-cols-[4.25rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-trazo py-3 first:border-t-0 @lg:grid-cols-[4.25rem_minmax(0,1fr)_minmax(10rem,14rem)]', hecho && 'opacity-90')}
+      className={cn('gu-linea', RETRASO[indice % RETRASO.length], 'grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-trazo py-3.5 first:border-t-0 @lg:grid-cols-[4.75rem_minmax(0,1fr)_minmax(10rem,14rem)]', hecho && 'opacity-90')}
     >
-      <p data-margen className={cn('row-span-2 border-r-2 pr-2 text-[0.6875rem] leading-tight font-semibold tracking-wider uppercase @lg:row-span-1', COLOR_REGLA[aviso.prioridad])}>
+      <p data-margen className={cn('row-span-2 h-fit w-fit rounded-full border px-2.5 py-1 text-[0.6875rem] leading-none font-bold @lg:row-span-1', COLOR_REGLA[aviso.prioridad])}>
         {etiqueta}
         <span className="sr-only"> prioridad</span>
       </p>
       <div className="min-w-0">
-        <h4 className="font-semibold text-balance">{aviso.titulo}</h4>
+        <h4 className="font-semibold text-balance text-tinta">{aviso.titulo}</h4>
         <p className="mt-0.5 text-sm text-tenue">{aviso.porQue}</p>
-        <p className="datos mt-1 text-xs [overflow-wrap:anywhere] text-tenue">
+        <p className="id mt-1 text-xs [overflow-wrap:anywhere] text-tenue">
           {aviso.referencia} · {aviso.area}
         </p>
       </div>
@@ -116,24 +114,24 @@ export function ParteDelDia({ parte, hechas, ocupado, accionEnCurso, plegado, al
   const listo = parte.estado === 'listo' ? parte : undefined;
   const cuentas = listo ? contarParte(listo.avisos, hechas) : undefined;
   return (
-    <section aria-labelledby={`${id}-titulo`} data-parte data-estado-parte={parte.estado} className="@container rounded-lg border border-trazo bg-carbon-2">
+    <section aria-labelledby={`${id}-titulo`} data-parte data-estado-parte={parte.estado} className="@container rounded-lg border border-trazo bg-superficie shadow-tarjeta">
       <details open={!plegado} key={plegado ? 'plegado' : 'abierto'} className="group">
-        <summary className="flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-1 px-3 py-3 sm:px-4">
-          <h2 id={`${id}-titulo`} className="font-display text-xl font-semibold">
+        <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-4 py-3.5 sm:px-5">
+          <h2 id={`${id}-titulo`} className="text-lg font-bold tracking-tight">
             Parte del día
           </h2>
-          {listo ? <span className="datos text-sm">{listo.fecha}</span> : null}
+          {listo ? <span className="chip datos">{listo.fecha}</span> : null}
           {plegado && cuentas ? (
             <span className="datos text-sm text-tenue" data-resumen-plegado>
               {plural(cuentas.avisos, 'aviso', 'avisos')}
               {cuentas.hechos > 0 ? ` · ${plural(cuentas.hechos, 'hecho', 'hechos')}` : ''}
             </span>
           ) : null}
-          <span className="ml-auto text-sm text-tenue underline underline-offset-4 group-open:hidden">Volver al parte</span>
-          <span className="ml-auto hidden text-sm text-tenue underline underline-offset-4 group-open:inline">Plegar el parte</span>
+          <span className="ml-auto text-sm font-semibold text-servidor group-open:hidden">Volver al parte</span>
+          <span className="ml-auto hidden text-sm font-semibold text-servidor group-open:inline">Plegar el parte</span>
         </summary>
 
-        <div className="border-t border-trazo px-3 pb-3 sm:px-4">
+        <div className="border-t border-trazo px-4 pb-4 sm:px-5">
           {parte.estado === 'cargando' ? (
             <p role="status" className="py-3 text-tenue" data-parte-cargando>
               Revisando las áreas…
@@ -141,7 +139,7 @@ export function ParteDelDia({ parte, hechas, ocupado, accionEnCurso, plegado, al
           ) : null}
 
           {parte.estado === 'error' ? (
-            <div role="alert" className="mt-3 border-l-2 border-rechazo pl-3" data-parte-error>
+            <div role="alert" className="mt-3 zona-rechazo px-3 py-2" data-parte-error>
               <p className="font-semibold text-rechazo">No se pudo hacer la revisión automática.</p>
               <p className="mt-1 text-sm">{parte.mensaje}</p>
               <p className="mt-1 text-sm text-tenue">El resto de la aplicación funciona igual: podés pedir lo que quieras desde la conversación.</p>
@@ -171,7 +169,7 @@ export function ParteDelDia({ parte, hechas, ocupado, accionEnCurso, plegado, al
                   if (avisos.length === 0) return null;
                   return (
                     <div key={p.id} data-grupo={p.id} className="mt-2">
-                      <h3 id={`${id}-${p.id}`} className="font-display border-b border-tenue pb-1 text-base font-semibold">
+                      <h3 id={`${id}-${p.id}`} className="border-b border-trazo pb-1.5 text-sm font-bold tracking-tight">
                         Prioridad {p.etiqueta.toLowerCase()} <span className="datos text-sm font-normal text-tenue">({avisos.length})</span>
                       </h3>
                       <ul aria-labelledby={`${id}-${p.id}`}>

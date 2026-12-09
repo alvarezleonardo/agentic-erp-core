@@ -17,39 +17,49 @@ export function Cabecera({ estado, alReiniciar }: { estado: EstadoApp; alReinici
   const usuario = sesion?.usuarios.find((u) => u.rol === estado.rol)?.usuario;
   const real = sesion?.modoReal.activo === true;
   return (
-    <header className="border-b border-trazo">
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-3 pt-1.5 sm:grid-cols-[1fr_auto_auto] sm:px-4 sm:pt-2">
-        <h1 className="font-display text-lg font-semibold sm:text-xl">agentic-erp-core</h1>
-        <nav aria-label="Enlaces" className="col-span-2 row-start-2 flex items-center gap-x-4 text-sm sm:col-span-1 sm:col-start-2 sm:row-start-1">
-          <a href="/componentes" className="underline underline-offset-4">
+    <header className="border-b border-trazo bg-superficie">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 sm:px-5 lg:flex-nowrap">
+        <div className="order-1 flex min-w-0 flex-1 items-center gap-2.5 lg:flex-none">
+          <span aria-hidden="true" className="flex shrink-0 items-center gap-[3px]">
+            <span className="size-2.5 rounded-[2px] bg-servidor" />
+            <span className="size-2.5 rounded-full border border-dashed border-modelo bg-modelo-f" />
+            <span className="size-2.5 rounded-full bg-persona" />
+          </span>
+          <h1 className="truncate text-lg font-bold tracking-tight">agentic-erp-core</h1>
+        </div>
+        {/* Estado de la demo: chips discretos. Dicen lo mismo que antes, sin parecer una linea de consola. */}
+        <div className="order-5 flex w-full flex-wrap items-center gap-1.5 max-sm:text-[0.6875rem] lg:order-2 lg:w-auto lg:flex-1">
+          <p data-modo className="chip max-sm:text-[0.6875rem]">
+            <span aria-hidden="true" className={real ? 'size-1.5 rounded-full bg-modelo' : 'size-1.5 rounded-full bg-servidor'} />
+            {real ? 'Modo real: LLM conectado' : 'Modo demo: LLM guionado, sin red'}
+          </p>
+          <p className="chip max-sm:text-[0.6875rem]" data-modo-real>
+            {textoModoReal(sesion?.modoReal)}
+          </p>
+          <p data-rol-actual>
+            {estado.rol ? (
+              <Procedencia quien="persona" palabra="actuando como" className="flex-nowrap">
+                <span className="text-sm font-semibold">
+                  {estado.rol}
+                  {usuario ? ` (usuario ${usuario})` : ''}
+                </span>
+              </Procedencia>
+            ) : (
+              <span className="chip">Sin rol todavía: lo define la frase que elijas</span>
+            )}
+          </p>
+        </div>
+        <nav aria-label="Enlaces" className="order-3 -mx-2 flex w-full items-center gap-1 text-sm font-semibold sm:mx-0 sm:w-auto">
+          <a href="/componentes" className="rounded-md px-2.5 py-2 text-tenue hover:bg-hundido hover:text-tinta">
             Componentes
           </a>
-          <a href={URL_REPOSITORIO} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+          <a href={URL_REPOSITORIO} target="_blank" rel="noopener noreferrer" className="rounded-md px-2.5 py-2 text-tenue hover:bg-hundido hover:text-tinta">
             Repositorio<span className="sr-only"> (se abre en otra pestaña)</span>
           </a>
         </nav>
-        <Button variant="secondary" className="col-start-2 row-start-1 min-h-8 px-3 py-0.5 sm:col-start-3 sm:min-h-9 sm:py-1" disabled={estado.fase === 'iniciando' || estado.ocupado} onClick={alReiniciar}>
+        <Button variant="secondary" className="order-2 min-h-9 px-3 py-1 sm:order-4" disabled={estado.fase === 'iniciando' || estado.ocupado} onClick={alReiniciar}>
           Empezar de nuevo
         </Button>
-      </div>
-      {/* Franja de estado: una sola linea en escritorio, en mono chico y con un separador discreto. */}
-      <div className="datos flex flex-wrap items-center gap-x-2 gap-y-0 px-3 pt-0.5 pb-1 text-[0.6875rem] leading-[14px] sm:px-4 sm:pt-1 sm:pb-1.5 sm:text-xs sm:leading-5 sm:[&>*+*]:before:mr-2 sm:[&>*+*]:before:text-trazo sm:[&>*+*]:before:content-['|']">
-        <p data-modo>{real ? 'Modo real: LLM conectado' : 'Modo demo: LLM guionado, sin red'}</p>
-        <p className="text-tenue" data-modo-real>
-          {textoModoReal(sesion?.modoReal)}
-        </p>
-        <p data-rol-actual>
-          {estado.rol ? (
-            <Procedencia quien="persona" palabra="actuando como" className="py-0">
-              <span>
-                {estado.rol}
-                {usuario ? ` (usuario ${usuario})` : ''}
-              </span>
-            </Procedencia>
-          ) : (
-            <span className="text-tenue">Sin rol todavía: lo define la frase que elijas</span>
-          )}
-        </p>
       </div>
     </header>
   );

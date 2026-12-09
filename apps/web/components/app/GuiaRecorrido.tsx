@@ -35,23 +35,23 @@ export function GuiaRecorrido({
   const pideCredencial = recorrido.pasos.some((p) => p.credencial !== undefined);
 
   return (
-    <section aria-labelledby={`${id}-t`} data-guia={recorrido.id} className="rounded-lg border border-servidor bg-carbon-2 p-3">
+    <section aria-labelledby={`${id}-t`} data-guia={recorrido.id} className="rounded-lg border border-servidor/40 bg-servidor-f p-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 id={`${id}-t`} className="font-display text-base font-semibold">
+        <h3 id={`${id}-t`} className="text-base font-bold tracking-tight">
           {recorrido.titulo}
         </h3>
         <Button variant="ghost" className="min-h-8 px-2 py-1" onClick={alSalir}>
           Salir del recorrido
         </Button>
       </div>
-      <p className="mt-1 text-sm text-tenue">{recorrido.pista}</p>
-      <ol className="mt-3 space-y-2 text-sm">
+      <p className="mt-1 text-sm text-tinta/80">{recorrido.pista}</p>
+      <ol className="mt-3 space-y-1.5 text-sm">
         {recorrido.pasos.map((p, i) => {
           const hecho = cumplidos[i] === true;
           const ahora = i === actual;
           return (
-            <li key={i} aria-current={ahora ? 'step' : undefined} data-paso={i + 1} data-estado={hecho ? 'hecho' : ahora ? 'ahora' : 'pendiente'} className={cn('border-l-2 pl-3', hecho ? 'border-ok' : ahora ? 'border-papel' : 'border-trazo text-tenue')}>
-              <span className="datos mr-2 text-xs font-semibold tracking-wider uppercase">{hecho ? 'Hecho' : ahora ? 'Ahora' : 'Después'}</span>
+            <li key={i} aria-current={ahora ? 'step' : undefined} data-paso={i + 1} data-estado={hecho ? 'hecho' : ahora ? 'ahora' : 'pendiente'} className={cn('rounded-md px-2.5 py-1.5', hecho ? 'bg-superficie/70' : ahora ? 'border border-tinta/30 bg-superficie shadow-tarjeta' : 'text-tenue')}>
+              <span className={cn('mr-2 inline-block rounded-full px-2 py-0.5 text-[0.6875rem] leading-none font-bold uppercase', hecho ? 'bg-ok-f text-ok' : ahora ? 'bg-tinta text-superficie' : 'bg-hundido text-tenue')}>{hecho ? 'Hecho' : ahora ? 'Ahora' : 'Después'}</span>
               {p.pista}
             </li>
           );
@@ -63,12 +63,12 @@ export function GuiaRecorrido({
             {verCredenciales ? 'Ocultar credenciales de demo' : 'Mostrar credenciales de demo'}
           </Button>
           {verCredenciales ? (
-            <div id={`${id}-cred`} data-credenciales-demo className="mt-2 rounded-md border border-dashed border-tenue p-2">
+            <div id={`${id}-cred`} data-credenciales-demo className="mt-2 rounded-md border border-dashed border-borde bg-superficie p-2.5">
               <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
                 <dt className="text-tenue">Usuario del {credenciales.rol}</dt>
-                <dd className="datos">{credenciales.usuario}</dd>
+                <dd className="id">{credenciales.usuario}</dd>
                 <dt className="text-tenue">Credencial</dt>
-                <dd className="datos">{credenciales.pin}</dd>
+                <dd className="id">{credenciales.pin}</dd>
               </dl>
               <p className="mt-2 text-xs text-tenue">Son datos de demostración del ERP sintético, no credenciales reales.</p>
             </div>

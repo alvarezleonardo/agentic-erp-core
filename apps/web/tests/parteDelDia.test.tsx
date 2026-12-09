@@ -56,7 +56,7 @@ describe('parte del dia: encabezado, grupos y conteos', () => {
     // La regla usa rechazo / papel / tenue, nunca los colores de procedencia.
     const clases = [...document.querySelectorAll('[data-margen]')].map((m) => m.className).join(' ');
     expect(clases).toMatch(/border-rechazo/);
-    expect(clases).toMatch(/border-papel/);
+    expect(clases).toMatch(/border-tinta/);
     expect(clases).not.toMatch(/servidor|persona|modelo/);
   });
 

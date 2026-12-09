@@ -55,7 +55,7 @@ export function Aplicacion() {
       <div className="flex min-h-dvh flex-col">
         <Cabecera estado={estado} alReiniciar={reiniciar} />
         <main className="mx-auto w-full max-w-xl p-6">
-          <div role="alert" className="border-l-2 border-rechazo pl-3">
+          <div role="alert" className="zona-rechazo px-3 py-2">
             <p className="font-semibold text-rechazo">No se pudo abrir la sesión de demo.</p>
             <p className="mt-1">{estado.error}</p>
           </div>
