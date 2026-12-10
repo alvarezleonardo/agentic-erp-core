@@ -143,13 +143,28 @@
         <div class="panel">
           <h3>Un especialista por área</h3>
           <ul>
-            <li><strong>Rol:</strong> una ronda de solo lectura que dispara el despliegue, con tope de gasto y de pasos. Hoy hay uno: tesorería.</li>
+            <li><strong>Rol:</strong> una ronda de solo lectura que dispara el despliegue, con tope de gasto y de pasos. Hay diez, uno por área.</li>
             <li><strong>Memoria:</strong> guarda qué recomendó y si lo aceptaste o lo rechazaste. Una situación rechazada hace poco no vuelve (7, 14 o 30 días de silencio, 14 por defecto).</li>
             <li><strong>Evidencia:</strong> cada valor llega con origen y fecha, puestos por el servidor. También datos de afuera del ERP, como la inflación mensual del Banco Central.</li>
             <li><strong>Límites:</strong> no tiene herramientas de escritura. Si aceptás, el servidor prepara la operación con el rol de quien aceptó, y la confirma la persona.</li>
           </ul>
         </div>
       </div>
+
+      <h3 class="areas-titulo">Los diez del ejemplo y lo que revisa cada uno</h3>
+      <ul class="areas">
+          <li><strong>Tesorería</strong><span>Que la cuenta de pagos cubra los vencimientos de la semana, y los depósitos que el banco no acreditó o acreditó por otro importe.</span></li>
+          <li><strong>Caja</strong><span>Arqueos cuya diferencia entre lo contado y lo esperado llega a 10,00 USD.</span></li>
+          <li><strong>Cobranzas</strong><span>Clientes por encima de su límite de crédito y facturas vencidas hace más de 60 días.</span></li>
+          <li><strong>Pagos</strong><span>Facturas de proveedor cargadas dos veces y facturas de proveedor vencidas.</span></li>
+          <li><strong>Facturación</strong><span>Facturas emitidas y vencidas sin ningún cobro aplicado.</span></li>
+          <li><strong>Compras</strong><span>Artículos bajo su mínimo sin orden de compra pendiente y órdenes que pasaron el plazo de entrega.</span></li>
+          <li><strong>Stock</strong><span>Artículos sin existencia o con menos de 3 días de cobertura.</span></li>
+          <li><strong>Precios</strong><span>Precios de lista por debajo del costo y márgenes por debajo del mínimo.</span></li>
+          <li><strong>Ventas</strong><span>Días cuyas ventas cayeron por debajo del 60 % de lo habitual para ese día de la semana.</span></li>
+          <li><strong>Gestión</strong><span>No tiene datos propios: prioriza las tres alertas más importantes del día, de las otras áreas.</span></li>
+      </ul>
+      <p class="areas-nota">Tesorería y compras pueden terminar preparando una escritura que confirma la persona; los otros ocho abren una lectura. Las consignas de los nueve que no son tesorería copian la de tesorería con el área cambiada.</p>
 
       <div class="ronda">
       <div class="escena">
@@ -239,11 +254,11 @@
       <h2>Las garantías se verifican, no se prometen.</h2>
       <div class="cifras">
         <div class="cifra"><b>73</b><span>frases en el conjunto de evals, con el plan del router, las herramientas usadas y el componente esperado</span></div>
-        <div class="cifra"><b>13</b><span>casos de rondas del especialista, aparte de las 73 frases</span></div>
-        <div class="cifra"><b>210</b><span>pruebas unitarias y de componentes de la demo web</span></div>
+        <div class="cifra"><b>36</b><span>casos de rondas de los diez especialistas, aparte de las 73 frases</span></div>
+        <div class="cifra"><b>226</b><span>pruebas unitarias y de componentes de la demo web</span></div>
       </div>
       <p>Las pruebas de seguridad comprueban que el modelo nunca recibe el token ni la credencial, que los montos salen del servidor y que el modelo no puede confirmar. Todo corre sin red y sin claves, con un modelo guionado. La demo web además tiene pruebas de navegador con Playwright, que no entran en <code>npm run check</code>.</p>
-      <p class="honesto"><strong>Lo que todavía no está medido:</strong> no hay resultados publicados contra modelos reales. El corredor y sus umbrales existen, pero la corrida con un modelo real queda pendiente. Tampoco hay todavía un planificador de rondas ni especialistas para las otras nueve áreas.</p>
+      <p class="honesto"><strong>Lo que todavía no está medido:</strong> no hay resultados publicados contra modelos reales. El corredor y sus umbrales existen, pero la corrida con un modelo real queda pendiente. Tampoco hay un planificador de rondas: cuándo corre cada una lo decide quien despliega. Y las consignas de los nueve especialistas que no son tesorería copian la de tesorería con el área cambiada.</p>
     </div>
   </section>
 
@@ -252,8 +267,8 @@
       <p class="etiqueta">La demo</p>
       <h2>De una frase al comprobante confirmado.</h2>
       <figure class="demo">
-        <img src="demo/web.gif" width="1200" height="760" loading="lazy" alt="Demo web: un retiro de caja que necesita a un supervisor, desde la frase hasta el sello de confirmado y las garantías">
-        <figcaption>Un retiro de caja que necesita a un supervisor: el comprobante muestra el total marcado como calculado por el servidor, el supervisor escribe su credencial y la cinta de auditoría muestra las garantías verificadas en esa sesión. Corre con el ERP sintético y un modelo guionado, sin red ni claves. La demo web también muestra al especialista de tesorería: su recomendación, el Aceptar que lleva a la tarjeta de confirmación de una transferencia y lo que recuerda.</figcaption>
+        <img src="demo/web.gif" width="1000" height="633" loading="lazy" alt="Demo web: la mesa con los diez especialistas, la recomendación de tesorería con su evidencia, la de compras, y el Aceptar que lleva a la tarjeta de confirmación de una orden de compra que confirma la persona">
+        <figcaption>La mesa con los diez especialistas: tesorería revisó al abrir la sesión y recomienda con su evidencia (cada cifra con su origen y su fecha); se abre el de compras, que recomienda una orden de compra; la persona acepta con un rol con permiso, aparece la tarjeta de confirmación con el importe que calculó el servidor y recién cuando confirma se escribe. Corre con el ERP sintético y un modelo guionado, sin red ni claves.</figcaption>
       </figure>
     </div>
   </section>
@@ -266,7 +281,7 @@
 <pre class="cmd"><span class="c"># desde la raíz del repositorio</span>
 npm install
 npm run web:dev</pre>
-      <p>Después abrí <code>http://localhost:3000</code>. Para la terminal, <code>npm run demo</code> corre el retiro de caja completo y <code>npm run ejemplo:especialista</code> imprime las tres rondas del especialista.</p>
+      <p>Después abrí <code>http://localhost:3000</code>. Para la terminal, <code>npm run demo</code> corre el retiro de caja completo y <code>npm run ejemplo:especialista</code> imprime las tres rondas del especialista de tesorería; los otros nueve se abren desde la mesa de la demo.</p>
     </div>
   </section>
 
