@@ -37,6 +37,7 @@ import {
 } from '@agentic-erp/mcp-contract';
 import { ANOMALIA_CAJA, CUENTA_NACION, HOY, LISTA_MINORISTA, redondear5, INICIO_DATOS, MONEDA, VENTANA_ACREDITACION_DIAS, estadoDeFactura, estadoDeFacturaProveedor, generarDatos, saldoDeCuenta, saldoDeFactura, saldoDeFacturaProveedor, type Articulo, type Cliente, type Cobranza, type CambioPrecio, type CuentaBancaria, type DatosErp, type ListaPrecios, type Factura, type FacturaProveedor, type MedioCobro, type MedioPago, type MovimientoBancario, type MovimientoCaja, type TipoMovimientoBancario, type TransferenciaInterna, type NotaCredito, type OrdenCompra, type PagoProveedor, type Proveedor } from './datos.js';
 import { NOMBRES_DIA, diaDeSemana, diasEntre, esFecha, rango, sumarDias } from './fechas.js';
+import { ayudantesEvidencia, idRecomendacion } from './deteccion.js';
 import { ROLES_AUTORIZADORES, ROLES_POR_ESCRITURA } from './permisos.js';
 
 /** Error de negocio con código del contrato. El servidor MCP lo convierte en `isError`. */
@@ -1424,14 +1425,9 @@ export class ErpSintetico {
    * de acreditación) y `pesos_sin_uso` (media, solo aconseja). El id lleva la fecha de la consulta: cada día emite ids nuevos.
    */
   sugerirRecomendacionesTesoreria(): SalidaRecomendaciones {
-    const consulta = this.reloj().toISOString().slice(0, 10).replaceAll('-', '');
-    const id = (situacion: string, referencia: string): string => `rec_${consulta}_${situacion}_${referencia}`;
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
     const actualizadoEn = `${HOY}T08:00:00.000Z`;
-    const ev = (origen: string) => ({
-      moneda: (etiqueta: string, centavos: number, moneda: string): RecomendacionServidor['evidencia'][number] => ({ etiqueta, valor: { tipo: 'moneda', valor: dineroEn(centavos, moneda).monto, moneda }, fuente: { origen, actualizado_en: actualizadoEn } }),
-      cantidad: (etiqueta: string, n: number): RecomendacionServidor['evidencia'][number] => ({ etiqueta, valor: { tipo: 'cantidad', valor: String(n) }, fuente: { origen, actualizado_en: actualizadoEn } }),
-      fecha: (etiqueta: string, f: string): RecomendacionServidor['evidencia'][number] => ({ etiqueta, valor: { tipo: 'fecha', valor: f }, fuente: { origen, actualizado_en: actualizadoEn } }),
-    });
+    const ev = ayudantesEvidencia(actualizadoEn);
     const out: RecomendacionServidor[] = [];
 
     // Depósitos de caja que el banco acreditó con otro importe o todavía no acreditó.
