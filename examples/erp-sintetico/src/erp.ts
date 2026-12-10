@@ -205,6 +205,8 @@ const ROL_PREPARACION_RECOMENDADO = 'gerente';
 const cantidadSugerida = (a: Pick<Articulo, 'existencia' | 'minimo'>): number => a.minimo * 2 - a.existencia;
 /** Tope de recomendaciones por situación en las tools `sugerir_recomendaciones_<area>`: las más graves, para no inundar. */
 const MAX_RECOMENDACIONES_POR_SITUACION = 3;
+/** Un artículo cuya existencia cubre menos días de demanda que esto se considera con cobertura baja. */
+const UMBRAL_COBERTURA_DIAS = 3;
 const ver = (tool: string, args: Obj): AccionRecomendada => ({ tipo: 'ver', etiqueta: 'Ver el detalle', tool, args, rol: ROL_LECTURA_RECOMENDADO });
 
 /** Cómo se llama cada área en la tabla de alertas (la persona sabe a quién pedirle qué). */
@@ -650,6 +652,50 @@ export class ErpSintetico {
     const a = this.datos.articulos.find((x) => x.id === id);
     if (!a) throw new ErrorErp('NO_ENCONTRADO', `No existe el artículo ${String(id)}.`, 'Buscá el artículo por nombre y probá de nuevo.');
     return a;
+  }
+
+  /**
+   * Situaciones de stock que merecen un consejo (ADR-005): la EXISTENCIA de hoy, sin hablar de órdenes de compra. `sin_existencia` (alta: existencia
+   * cero) y `cobertura_baja` (media: la existencia cubre menos de `UMBRAL_COBERTURA_DIAS` días de la demanda diaria del artículo; los que no tienen
+   * existencia salen solo como `sin_existencia`). Hasta `MAX_RECOMENDACIONES_POR_SITUACION` por situación, las más graves. Destino: la ficha del artículo.
+   */
+  sugerirRecomendacionesStock(): SalidaRecomendaciones {
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
+    const ev = ayudantesEvidencia(`${HOY}T08:00:00.000Z`)('ERP sintético: stock');
+    const ver = { etiqueta: 'Ver la ficha del artículo', tool: 'obtener_articulo' };
+    const out: RecomendacionServidor[] = [];
+
+    const sin = this.datos.articulos.filter((a) => a.existencia === 0).sort((x, y) => x.id.localeCompare(y.id)).slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const a of sin) {
+      out.push({
+        recomendacion_id: id('sin_existencia', a.id),
+        especialista: 'stock',
+        prioridad: 'alta',
+        situacion: 'sin_existencia',
+        titulo: `${a.nombre} no tiene existencia`,
+        evidencia: [ev.cantidad('Existencia', a.existencia), ev.cantidad('Mínimo', a.minimo), ev.cantidad('Demanda diaria promedio, en unidades', a.demanda)],
+        accion: { ...ver, args: { articulo_id: a.id } },
+      });
+    }
+
+    const cobertura = (a: Articulo): number => a.existencia / a.demanda;
+    const poca = this.datos.articulos
+      .filter((a) => a.existencia > 0 && a.demanda > 0 && cobertura(a) < UMBRAL_COBERTURA_DIAS)
+      .sort((x, y) => cobertura(x) - cobertura(y) || x.id.localeCompare(y.id))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const a of poca) {
+      out.push({
+        recomendacion_id: id('cobertura_baja', a.id),
+        especialista: 'stock',
+        prioridad: 'media',
+        situacion: 'cobertura_baja',
+        titulo: `${a.nombre} tiene existencia para muy pocos días`,
+        evidencia: [ev.cantidad('Existencia', a.existencia), ev.cantidad('Demanda diaria promedio, en unidades', a.demanda), ev.cantidad('Días de cobertura', Math.round(cobertura(a) * 10) / 10), ev.cantidad('Cobertura mínima, en días', UMBRAL_COBERTURA_DIAS)],
+        accion: { ...ver, args: { articulo_id: a.id } },
+      });
+    }
+
+    return { recomendaciones: out.sort((a, b) => ORDEN_PRIORIDAD[a.prioridad] - ORDEN_PRIORIDAD[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
   }
 
   // ------------------------------------------------------------------ compras

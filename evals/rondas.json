@@ -573,6 +573,102 @@
      "orden_demorada"
     ]
    }
+  },
+  {
+   "id": "ron-sto-01",
+   "descripcion": "Recomienda el artículo sin existencia; el destino registrado es una lectura (obtener_articulo).",
+   "especialista": "stock",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "stock",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_stock",
+     "args": {}
+    },
+    {
+     "mostrar": "sin_existencia",
+     "consejo": "Conviene mirar de inmediato el artículo que se quedó sin existencia.",
+     "motivo": "No hay unidades para vender hoy."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "sin_existencia",
+    "destino": "obtener_articulo"
+   }
+  },
+  {
+   "id": "ron-sto-02",
+   "descripcion": "Recomienda el artículo con cobertura baja; el destino registrado es una lectura (obtener_articulo).",
+   "especialista": "stock",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "stock",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_stock",
+     "args": {}
+    },
+    {
+     "mostrar": "cobertura_baja",
+     "consejo": "Conviene mirar el artículo cuya existencia no alcanza para muchos días.",
+     "motivo": "Con la demanda de siempre, lo que queda se agota enseguida."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "cobertura_baja",
+    "destino": "obtener_articulo"
+   }
+  },
+  {
+   "id": "ron-sto-03",
+   "descripcion": "Las dos situaciones de stock fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "stock",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "stock",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "sin_existencia",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_2",
+      "situacion": "cobertura_baja",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "sin_existencia",
+     "cobertura_baja"
+    ]
+   }
   }
  ]
 }

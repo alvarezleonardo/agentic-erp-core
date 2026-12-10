@@ -71,9 +71,15 @@ export const DEFINICION_COMPRAS: DefinicionEspecialista = definirEspecialista({
   titulo: 'Compras',
   consigna: 'Revisá las situaciones de compras que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
 });
+/** Especialista de stock (existencia): plantilla `ronda_stock`, versión 1. */
+export const DEFINICION_STOCK: DefinicionEspecialista = definirEspecialista({
+  nombre: 'stock',
+  titulo: 'Stock',
+  consigna: 'Revisá las situaciones de stock que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
+});
 
 /** Catálogo de especialistas del ejemplo, inmutable. Para sumar un área: una entrada nueva con `definirEspecialista`. */
-export const ESPECIALISTAS: readonly DefinicionEspecialista[] = Object.freeze([DEFINICION_TESORERIA, DEFINICION_COMPRAS]);
+export const ESPECIALISTAS: readonly DefinicionEspecialista[] = Object.freeze([DEFINICION_TESORERIA, DEFINICION_COMPRAS, DEFINICION_STOCK]);
 
 /** El especialista del catálogo con ese nombre. Falla con un error claro si no existe. */
 export function obtenerEspecialista(nombre: string, catalogo: readonly DefinicionEspecialista[] = ESPECIALISTAS): DefinicionEspecialista {

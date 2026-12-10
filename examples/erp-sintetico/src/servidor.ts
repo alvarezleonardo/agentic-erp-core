@@ -108,6 +108,13 @@ export const TOOLS: DefTool[] = [
     manejar: (a, _c, erp) => ({ ...erp.obtenerArticulo(a['articulo_id']) }),
   },
   {
+    nombre: 'sugerir_recomendaciones_stock',
+    descripcion:
+      'Situaciones de stock que merecen un consejo, detectadas con reglas del servidor: artículos sin existencia y artículos cuya existencia cubre muy pocos días de demanda. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesStock() }),
+  },
+  {
     nombre: 'preparar_ajuste_stock',
     descripcion: 'Prepara el ajuste de la existencia de un artículo (conteo físico, rotura, hallazgo). No cambia nada hasta que la persona confirma. Indicá existencia_nueva o variacion, y el motivo.',
     esquema: entrada({ articulo_id: { type: 'string' }, existencia_nueva: { type: 'integer', minimum: 0 }, variacion: { type: 'integer' }, motivo: { type: 'string', minLength: 3, maxLength: 120 } }, ['articulo_id', 'motivo']),

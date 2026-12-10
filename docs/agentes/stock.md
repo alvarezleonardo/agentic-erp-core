@@ -38,3 +38,12 @@ Si falta el motivo, el agente lo pide en un formulario y no lo inventa (`FormCar
 > ajustá el stock del escritorio gamer a 3 por conteo
 
 Si no hay ningún artículo con ese nombre, avisa que no lo encontró (`ErrorNotice`) y no prepara nada.
+
+## Especialista
+
+El área tiene un especialista de existencias (`stock`) que corre su ronda por su cuenta, sin persona y de solo lectura, con la herramienta `sugerir_recomendaciones_stock`. Detecta dos situaciones, con hasta tres recomendaciones por situación:
+
+- `sin_existencia`: un artículo con existencia cero (prioridad alta).
+- `cobertura_baja`: un artículo con existencia cuya cobertura, existencia dividida por su demanda diaria promedio, es menor a 3 días (prioridad media; el que no tiene existencia sale solo como `sin_existencia`).
+
+Al aceptar, se abre la ficha del artículo (`obtener_articulo`): no prepara nada. El especialista habla de lo que falta hoy y no de órdenes de compra, que son tema del especialista de compras. Su memoria es propia: lo que la persona descarta no vuelve a recomendarse durante el plazo de silencio.
