@@ -16,6 +16,8 @@ export interface AlmacenEspecialistas {
 }
 
 const ID_VALIDO = /^[A-Za-z0-9_-]{1,64}$/;
+/** Patrón del nombre de un especialista (y del tenant) para el almacén. */
+export const PATRON_ID_ESPECIALISTA = ID_VALIDO;
 
 function validarClave(tenant: string, especialista: string): void {
   if (!ID_VALIDO.test(tenant)) throw new Error(`tenant inválido para el almacén de especialistas: "${tenant}"`);
