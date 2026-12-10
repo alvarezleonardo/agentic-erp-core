@@ -49,6 +49,8 @@ export class ProveedorDeSesion implements LlmProvider {
    * persona (`llamadasRonda`, `peticionesRonda`, `herramientasPedidasRonda`); las garantias auditan las dos. En modo guionado carga `guion`.
    */
   async enRonda<T>(guion: PasoGuion[] | undefined, fn: () => Promise<T>): Promise<T> {
+    // El guion activo es unico: la sesion serializa los pedidos (`SesionWeb.ejecutar`); si igual llegaran dos, es un error de programacion.
+    if (this.rondaEnCurso) throw new Error('Ya hay una ronda en curso en esta sesion: las rondas van de a una.');
     this.rondaEnCurso = true;
     if (guion && !this.real) this.cargarGuion(guion);
     try {

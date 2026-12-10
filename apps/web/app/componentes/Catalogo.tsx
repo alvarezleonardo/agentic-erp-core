@@ -32,7 +32,7 @@ export function Catalogo({ ejemplos }: { ejemplos: Ejemplo[] }) {
       <header className="mb-8">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Componentes de GenUI</h1>
         <p className="mt-2 max-w-prose text-base text-tenue">
-          Los diez componentes del contrato, dibujados por el mismo renderer que usa la aplicación. Nueve sobres salen de correr una frase del catálogo de guiones en el servidor, con los datos del ERP sintético. El décimo, Recommendation, sale de la ronda del especialista de tesorería, que el servidor corre solo con el modelo guionado y sin red, y así está rotulado. No hay datos escritos a mano.
+          Los diez componentes del contrato, dibujados por el mismo renderer que usa la aplicación. Nueve sobres salen de correr una frase del catálogo de guiones en el servidor, con los datos del ERP sintético. El décimo, Recommendation, sale de la ronda de un especialista (aquí, el de tesorería; hay diez, uno por área), que el servidor corre solo con el modelo guionado y sin red, y así está rotulado. No hay datos escritos a mano.
         </p>
         <p className="mt-4 max-w-prose rounded-lg border border-trazo bg-superficie px-4 py-3 text-sm shadow-tarjeta" role="note">
           <span className="font-semibold">En esta página las acciones no ejecutan nada.</span> Los botones solo muestran qué mensaje saldría hacia el servidor. El token de confirmación no llega a esta página.

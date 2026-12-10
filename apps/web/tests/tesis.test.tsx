@@ -22,7 +22,7 @@ const sesion = {
   modoReal: { disponible: false, activo: false },
 } as unknown as RespuestaCrearSesion;
 
-const estado = (cambios: Partial<EstadoApp> = {}): EstadoApp => ({ fase: 'lista', sesion, turnos: [], mesa: MESA_VACIA, traza: [], avisosMesa: [], ocupado: false, puedeReenviar: false, generacion: 1, parte: { estado: 'cargando' }, accionesHechas: [], ...cambios });
+const estado = (cambios: Partial<EstadoApp> = {}): EstadoApp => ({ fase: 'lista', sesion, turnos: [], mesa: MESA_VACIA, traza: [], avisosMesa: [], ocupado: false, puedeReenviar: false, generacion: 1, parte: { estado: 'cargando' }, accionesHechas: [], especialistas: {}, especialistaActivo: 'tesoreria', especialistasOcupados: [], revisandoTodos: false, avisosEspecialista: {}, ...cambios });
 const controladorFalso = () => ({ iniciarRecorrido: vi.fn().mockResolvedValue(undefined), enviarDesdeComponente: vi.fn(), accionarDesdeParte: vi.fn().mockResolvedValue(undefined), reintentarRevision: vi.fn().mockResolvedValue(undefined), reloj: Date.now }) as unknown as Controlador & { iniciarRecorrido: ReturnType<typeof vi.fn> };
 const aviso = (id: string, prioridad: AvisoParte['prioridad'], area: string): AvisoParte => ({ id, prioridad, titulo: `Titulo ${id}`, porQue: 'Porque si', area, referencia: `ref-${id}`, acciones: [] });
 

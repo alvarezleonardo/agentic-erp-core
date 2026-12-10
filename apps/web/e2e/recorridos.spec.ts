@@ -135,6 +135,29 @@ test.describe('recorridos de la aplicacion', () => {
     await expect(page.locator('[data-turno][data-estado="error"]')).toHaveCount(0);
   });
 
+  test('un toque en una opcion que ya se ve no se pierde aunque la relectura de garantias del turno anterior tarde', async ({ page }) => {
+    // Causa de la intermitencia: la aclaracion se dibuja apenas llegan los sobres, pero la pantalla seguia "ocupada" hasta que volvia la lectura
+    // de garantias; un toque en esa ventana se descartaba en silencio y nunca llegaba el aviso. Se frena esa lectura para provocar la ventana.
+    await abrir(page);
+    await page.route('**/api/sesion/*/garantias', async (ruta) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await ruta.continue();
+    });
+    const caja = page.getByRole('combobox', { name: /Escribí un pedido/ });
+    const frase = await page.evaluate(async () => {
+      const r = await fetch('/api/sesion', { method: 'POST' });
+      const c = (await r.json()) as { guiones: { id: string; texto: string }[] };
+      return c.guiones.find((g) => g.id === 'sto-05')!.texto;
+    });
+    await caja.fill(frase);
+    await caja.press('Escape');
+    await caja.press('Enter');
+    const opcion = page.locator('[data-componente="Clarification"] button').first();
+    await expect(opcion).toBeVisible();
+    await opcion.click();
+    await expect(page.locator('[data-aviso="GUION_TERMINADO"]')).toContainText('termina acá', { timeout: 5_000 });
+  });
+
   test('si la sesion se reinicia en el servidor, avisa, crea otra sola y reintenta la frase', async ({ page }) => {
     await abrir(page);
     let fallo = false;

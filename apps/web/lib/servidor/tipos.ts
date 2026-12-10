@@ -82,16 +82,29 @@ export interface MemoriaVista {
 
 /**
  * Como termino la ultima ronda del especialista:
+ * - `sin_revisar`: todavia no corrio ninguna ronda en esta sesion (los especialistas, salvo tesoreria, corren a pedido).
  * - `revisando`: la ronda todavia corre (solo con modelo real).
  * - `recomendacion`: hay una recomendacion pendiente (`recomendacion`).
  * - `resuelta`: la recomendacion de la ronda ya se acepto o se descarto (`desenlace`).
  * - `sin_situaciones`: el calculo del servidor no encontro nada. `silenciadas`: todo lo que encontro lo descarto la persona hace poco.
  * - `sin_novedades`: el modelo dijo que no habia nada para avisar. `memoria_borrada`: la persona borro la memoria. `error`: la ronda no pudo completarse.
  */
-export type EstadoEspecialista = 'revisando' | 'recomendacion' | 'resuelta' | 'sin_situaciones' | 'silenciadas' | 'sin_novedades' | 'memoria_borrada' | 'error';
+export type EstadoEspecialista = 'sin_revisar' | 'revisando' | 'recomendacion' | 'resuelta' | 'sin_situaciones' | 'silenciadas' | 'sin_novedades' | 'memoria_borrada' | 'error';
+
+/** Un especialista del catalogo, tal como lo lista la API: el nombre (clave de las rutas y de la memoria) y el titulo para mostrar. */
+export interface EspecialistaListado {
+  nombre: string;
+  titulo: string;
+}
 
 export interface VistaEspecialista {
+  /** Nombre del especialista en el catalogo (`tesoreria`, `compras`...). */
+  nombre: string;
+  /** Titulo para mostrar (`Tesorería`). */
+  titulo: string;
   estado: EstadoEspecialista;
+  /** Solo en `recomendacion`: prioridad de la recomendacion pendiente. */
+  prioridad?: PrioridadAviso;
   /** Cuantas veces corrio la ronda en esta sesion. */
   rondas: number;
   /** Con que modelo corre: el guion de la demo o un modelo real (solo en local). */
@@ -110,7 +123,7 @@ export interface VistaEspecialista {
   traza?: EventoTraza[];
 }
 
-/** Respuesta de `POST /api/sesion/[id]/especialista/ronda` y de `GET` / `DELETE` de `/especialista` y `/especialista/memoria`. */
+/** Respuesta de `GET /api/sesion/[id]/especialista/[nombre]`, de `POST .../[nombre]/ronda` y de `DELETE .../[nombre]/memoria`. */
 export interface RespuestaEspecialista {
   especialista: VistaEspecialista;
 }
@@ -133,7 +146,9 @@ export interface RespuestaCrearSesion {
   limiteDeMensajes: number;
   /** Revision automatica del dia (`alertas_del_dia`), corrida al crear la sesion. */
   parte: ParteDelDia;
-  /** Ronda del especialista de tesoreria, corrida por el servidor al abrir la sesion (sin persona, sin contar como mensaje). */
+  /** Los especialistas del catalogo, en orden. Salen del catalogo del ejemplo, no de una lista de la web. */
+  especialistas: EspecialistaListado[];
+  /** Ronda del especialista de tesoreria, corrida por el servidor al abrir la sesion (sin persona, sin contar como mensaje). Los demas corren a pedido. */
   especialista: VistaEspecialista;
 }
 
