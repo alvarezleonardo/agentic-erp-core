@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>agentic-erp-core: AI agents on top of your ERP, and a person makes the call</title>
-<meta name="description" content="Open source TypeScript core for putting AI specialists on an ERP without letting the model touch money or confirm anything. The model proposes, the person decides.">
+<title>agentic-erp-core: open source framework for AI agents on top of an ERP</title>
+<meta name="description" content="Open source TypeScript framework for putting AI agents on an ERP over MCP: an orchestrator, per-area agents, operations a person confirms, a closed catalog of screens, autonomous rounds with memory and audit traces.">
 <meta name="theme-color" content="#e7ecf1">
 <link rel="canonical" href="https://alvarezleonardo.github.io/agentic-erp-core/en/">
 <link rel="alternate" hreflang="es" href="https://alvarezleonardo.github.io/agentic-erp-core/">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="agentic-erp-core">
 <meta property="og:title" content="agentic-erp-core: the model proposes, the person decides">
-<meta property="og:description" content="AI specialists on an ERP that work on their own in read-only rounds, remember what you accepted and what you rejected, and advise with evidence the server provides.">
+<meta property="og:description" content="Open source TypeScript framework for putting AI agents on an ERP over MCP: an orchestrator, per-area agents, operations a person confirms, a closed catalog of screens, autonomous rounds with memory and audit traces.">
 <meta property="og:url" content="https://alvarezleonardo.github.io/agentic-erp-core/en/">
 <meta property="og:image" content="https://alvarezleonardo.github.io/agentic-erp-core/img/social.png">
 <meta property="og:image:width" content="1200">
@@ -23,7 +23,7 @@
 <meta property="og:locale:alternate" content="es_AR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="agentic-erp-core: the model proposes, the person decides">
-<meta name="twitter:description" content="Open source core for putting AI agents on an ERP without taking the decision away from the person.">
+<meta name="twitter:description" content="Open source TypeScript framework for putting AI agents on an ERP over MCP: an orchestrator, per-area agents, operations a person confirms, a closed catalog of screens, autonomous rounds with memory and audit traces.">
 <meta name="twitter:image" content="https://alvarezleonardo.github.io/agentic-erp-core/img/social.png">
 <link rel="icon" href="../img/icono.svg" type="image/svg+xml">
 <script>document.documentElement.classList.add("js")</script>
@@ -36,6 +36,7 @@
   <div class="barra">
     <a class="marca" href="#contenido">agentic-erp-core</a>
     <nav aria-label="Main">
+      <a href="#capacidades">Framework</a>
       <a href="#equipo">Specialists</a>
       <a href="#principios">Principles</a>
       <a href="#pruebas">Tests</a>
@@ -123,6 +124,48 @@
       </div>
     </div>
   </div>
+
+  <section id="capacidades">
+    <div class="caja">
+      <p class="etiqueta">What the framework brings</p>
+      <h2>The pieces around the model, already built.</h2>
+      <p class="lead">The core knows nothing about your ERP: it talks to it over MCP. What it brings is everything needed around the model so it can work without taking the decision.</p>
+      <div class="capacidades">
+        <div class="panel">
+          <h3>Orchestrator and per-area agents</h3>
+          <p>A single entry point. It routes with rules and, if those are not enough, with the model. Each agent has its own prompt, its tools and the components it may show.</p>
+        </div>
+        <div class="panel">
+          <h3>Propose and confirm</h3>
+          <p>The model prepares the operation and a person confirms it from the screen. The confirmation token never goes through the model and a double tap does not run twice. When needed, a reason or a supervisor's approval is requested.</p>
+        </div>
+        <div class="panel">
+          <h3>Closed-catalog screens</h3>
+          <p>Ten components with a versioned contract, which the model picks and whose figures the server fills in.</p>
+        </div>
+        <div class="panel">
+          <h3>Permissions and sessions</h3>
+          <p>Roles per tool, checked before calling and again on the server. The session is saved and can be resumed in another process.</p>
+        </div>
+        <div class="panel">
+          <h3>Autonomous rounds and specialists</h3>
+          <p>Read-only runs started by the server, with a step cap and a spend cap (when the provider reports cost), versioned templates and a memory of what was accepted or dismissed.</p>
+        </div>
+        <div class="panel">
+          <h3>Direct mode</h3>
+          <p>One tool and its arguments, without going through the model, for what needs no interpretation.</p>
+        </div>
+        <div class="panel">
+          <h3>Audit and observability</h3>
+          <p>Every intent leaves a trace with secrets redacted, exportable to OpenTelemetry.</p>
+        </div>
+        <div class="panel">
+          <h3>Evaluations</h3>
+          <p>Sample phrases and round cases that run on every change with a scripted model.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <section class="banda" id="equipo">
     <div class="caja">
