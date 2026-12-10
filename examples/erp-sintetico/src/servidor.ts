@@ -88,6 +88,13 @@ export const TOOLS: DefTool[] = [
     esquema: entrada({ desde: FECHA, hasta: FECHA, orden: { enum: ['ingresos', 'unidades', 'margen'] }, limite: { type: 'integer', minimum: 1, maximum: 50 } }, ['desde', 'hasta']),
     manejar: (a, _c, erp) => ({ ...erp.rankingProductos(a['desde'], a['hasta'], a['orden'], a['limite']) }),
   },
+  {
+    nombre: 'sugerir_recomendaciones_ventas',
+    descripcion:
+      'Situaciones de ventas que merecen un consejo, detectadas con reglas del servidor: los días recientes cuyas ventas cayeron muy por debajo de lo habitual para ese día de la semana. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la lectura que ayuda a mirarla. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesVentas() }),
+  },
   // ---- stock
   {
     nombre: 'buscar_articulos',
@@ -156,6 +163,13 @@ export const TOOLS: DefTool[] = [
     descripcion: 'Arqueos de caja de un período con lo esperado, lo contado y la diferencia.',
     esquema: entrada({ desde: FECHA, hasta: FECHA }, ['desde', 'hasta']),
     manejar: (a, _c, erp) => ({ ...erp.listarArqueos(a['desde'], a['hasta']) }),
+  },
+  {
+    nombre: 'sugerir_recomendaciones_caja',
+    descripcion:
+      'Situaciones de caja que merecen un consejo, detectadas con reglas del servidor: los arqueos recientes que cerraron con faltante o sobrante. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la lectura que ayuda a mirarla. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesCaja() }),
   },
   {
     nombre: 'preparar_movimiento_caja',
@@ -375,6 +389,13 @@ export const TOOLS: DefTool[] = [
     descripcion: 'Lista priorizada (alta, media, baja) de lo que hay que mirar hoy: anomalías de ventas y caja, depósitos sin acreditar o con diferencia, facturas de proveedor por vencer, clientes excedidos o con deuda vieja, artículos bajo el mínimo y márgenes bajos. Cada alerta dice por qué y qué área la resuelve.',
     esquema: entrada({}),
     manejar: (_a, _c, erp) => ({ ...erp.alertasDelDia() }),
+  },
+  {
+    nombre: 'sugerir_recomendaciones_gestion',
+    descripcion:
+      'Las alertas más importantes del día entre todas las áreas, como recomendaciones: cada una trae su código, su prioridad, el área de origen en el título, su evidencia con origen y fecha y, si hay una lectura para mirarla, la etiqueta de la acción. Gestión no prepara nada: solo prioriza. Devuelve una lista vacía si no hay alertas. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesGestion() }),
   },
 ];
 

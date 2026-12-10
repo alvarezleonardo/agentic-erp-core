@@ -25,8 +25,8 @@ const evento = (especialista: string, tipo: EventoRecomendacion['tipo'] = 'emiti
 });
 
 describe('catálogo de especialistas', () => {
-  it('trae tesorería y no se puede modificar', () => {
-    expect(ESPECIALISTAS.map((e) => e.nombre)).toEqual(['tesoreria']);
+  it('incluye tesorería y no se puede modificar', () => {
+    expect(ESPECIALISTAS.map((e) => e.nombre)).toContain('tesoreria');
     expect(obtenerEspecialista('tesoreria')).toBe(DEFINICION_TESORERIA);
     expect(Object.isFrozen(ESPECIALISTAS)).toBe(true);
     expect(Object.isFrozen(DEFINICION_TESORERIA)).toBe(true);

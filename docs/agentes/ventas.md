@@ -6,11 +6,15 @@ Playbook: [`agentes/ventas/playbook.md`](../../examples/erp-sintetico/src/agente
 
 ## Tools
 
-Todas de lectura: `listar_metricas`, `consultar_metrica`, `serie_metrica`, `resumen_ventas`, `ranking_productos`, `detectar_anomalias`. No tiene `preparar_*` ni `confirmar_*`.
+Todas de lectura: `listar_metricas`, `consultar_metrica`, `serie_metrica`, `resumen_ventas`, `ranking_productos`, `detectar_anomalias`. Para el especialista, `sugerir_recomendaciones_ventas`. No tiene `preparar_*` ni `confirmar_*`.
 
 ## Componentes
 
-`KpiTiles`, `DataTable`, `TrendChart`, más los comunes (`Clarification`, `ErrorNotice`, `StatusToast`).
+`KpiTiles`, `DataTable`, `TrendChart`, `Recommendation` (solo en la ronda del especialista), más los comunes (`Clarification`, `ErrorNotice`, `StatusToast`).
+
+## Especialista
+
+Corre rondas de solo lectura sobre `sugerir_recomendaciones_ventas`, que usa la misma detección de anomalías de ventas (`detectar_anomalias`). Detecta una situación, `caida_de_ventas`: un día de los últimos 14 (contando hoy) cuyas ventas quedaron por debajo del 60 % de la mediana de ese mismo día de la semana en las cuatro semanas anteriores. La prioridad es alta por debajo del 40 % y media entre el 40 % y el 60 %. Emite como máximo las tres más graves (primero la prioridad, después la mayor caída), con evidencia (vendido, mediana y fecha). Con los datos de ejemplo emite una: la caída del 24/03/2026 (552,00 contra 2.213,50 esperados). Ventas no escribe: al aceptar, la persona va a `resumen_ventas` de ese día por artículo. No recomienda los picos de ventas.
 
 ## Qué le podés pedir
 

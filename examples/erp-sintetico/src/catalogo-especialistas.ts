@@ -65,8 +65,27 @@ export const DEFINICION_TESORERIA: DefinicionEspecialista = definirEspecialista(
 /** Plantilla de la ronda de tesorería. Si se cambia el texto o las variables, sube `version`. */
 export const PLANTILLA_RONDA_TESORERIA: PlantillaRonda = DEFINICION_TESORERIA.plantilla;
 
+/** Especialista de caja: plantilla `ronda_caja`, versión 1. */
+export const DEFINICION_CAJA: DefinicionEspecialista = definirEspecialista({
+  nombre: 'caja',
+  titulo: 'Caja',
+  consigna: 'Revisá las situaciones de caja que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
+});
+/** Especialista de ventas: plantilla `ronda_ventas`, versión 1. */
+export const DEFINICION_VENTAS: DefinicionEspecialista = definirEspecialista({
+  nombre: 'ventas',
+  titulo: 'Ventas',
+  consigna: 'Revisá las situaciones de ventas que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
+});
+/** Especialista de gestión: plantilla `ronda_gestion`, versión 1. No tiene datos propios: prioriza las alertas de las demás áreas. */
+export const DEFINICION_GESTION: DefinicionEspecialista = definirEspecialista({
+  nombre: 'gestion',
+  titulo: 'Gestión',
+  consigna: 'Revisá las situaciones de gestión que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
+});
+
 /** Catálogo de especialistas del ejemplo, inmutable. Para sumar un área: una entrada nueva con `definirEspecialista`. */
-export const ESPECIALISTAS: readonly DefinicionEspecialista[] = Object.freeze([DEFINICION_TESORERIA]);
+export const ESPECIALISTAS: readonly DefinicionEspecialista[] = Object.freeze([DEFINICION_TESORERIA, DEFINICION_CAJA, DEFINICION_VENTAS, DEFINICION_GESTION]);
 
 /** El especialista del catálogo con ese nombre. Falla con un error claro si no existe. */
 export function obtenerEspecialista(nombre: string, catalogo: readonly DefinicionEspecialista[] = ESPECIALISTAS): DefinicionEspecialista {

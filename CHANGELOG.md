@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ### Agregado
 
 - `examples/erp-sintetico`: base genérica de los especialistas por área (ADR-005, decisión 16), sin agregar especialistas nuevos. Catálogo `ESPECIALISTAS` (inmutable) con `DefinicionEspecialista`, `definirEspecialista` y `obtenerEspecialista`; `correrRondaEspecialista(nombre, ...)` (`correrRondaTesoreria` queda como envoltorio y la plantilla `ronda_tesoreria` v1 produce el mismo texto); `ServicioEspecialistas` anota la memoria de cualquier especialista del catálogo e ignora los demás, y `fijarSilencio` acepta el especialista; ayudantes de detección reutilizables (`ayudantesEvidencia`, `idRecomendacion` con tope de 64 caracteres). Prueba permanente: cada especialista del catálogo tiene agente con su herramienta de detección y el componente `Recommendation`.
+- `examples/erp-sintetico`: especialistas de caja, ventas y gestión (ADR-005): `sugerir_recomendaciones_caja` (`arqueo_con_diferencia`), `sugerir_recomendaciones_ventas` (`caida_de_ventas`) y `sugerir_recomendaciones_gestion` (las tres alertas más importantes de `alertas_del_dia`, con `tipo` y `evidencia` tipada nuevos en cada alerta), sus entradas en `ESPECIALISTAS`, el componente `Recommendation` en cada agente y seis casos de evaluación de rondas (`ron-caj-*`, `ron-ven-*`, `ron-ges-*`).
 
 ## [0.4.0] - 2026-12-09
 
