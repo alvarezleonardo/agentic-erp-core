@@ -188,34 +188,9 @@ flowchart TB
 
 El modelo ve únicamente el camino superior. La flecha de confirmación sale de la pantalla, no del modelo.
 
-El mismo armado, de izquierda a derecha y con los caminos que el diagrama anterior no muestra: la confirmación va aparte (línea gruesa), las rondas autónomas entran directo al agente sin pasar por el enrutador, y todo deja trazas. Los colores son los del sitio: verde, la persona; ámbar con borde discontinuo, lo que redacta el modelo; azul, lo que calcula y guarda el servidor.
+El mismo armado, dibujado como en el sitio, con los caminos que el diagrama anterior no muestra: la confirmación va aparte (línea gruesa verde), las rondas autónomas entran directo al agente sin pasar por el enrutador, y todo deja trazas. Los colores son los de la leyenda de la imagen: verde, lo que decide la persona; ámbar con borde discontinuo, lo que redacta el modelo; azul, lo que calcula y guarda el servidor.
 
-```mermaid
-flowchart LR
-    PE["Persona y pantalla<br/>escribe, acepta o confirma"]
-    OR["Orquestador<br/>un solo punto de entrada"]
-    EN["Enrutador<br/>reglas y modelo"]
-    AG["Agente de área<br/>modelo, hasta 15 herramientas"]
-    HE["Herramientas<br/>lecturas y preparar_*"]
-    MC["Servidor MCP del ERP<br/>fuente de verdad: calcula y guarda"]
-    CO["Compositor<br/>valida contra el catálogo cerrado; cifras del servidor"]
-    CF["Confirmador<br/>verifica token y vigencia"]
-    RO["Ronda<br/>la inicia el servidor, solo lectura"]
-    ME["Memoria del especialista<br/>qué se aceptó o descartó"]
-    TR["Trazas de auditoría<br/>con los secretos tachados, exportables a OpenTelemetry"]
-    PE --> OR --> EN --> AG --> HE --> MC
-    AG --> CO --> PE
-    PE ==>|"confirmar_*: el token no pasa por el modelo"| CF
-    CF ==> MC
-    RO --> AG
-    RO -.- ME
-    classDef persona fill:#dcfce7,stroke:#166534,color:#1f2937
-    classDef modelo fill:#ffedd5,stroke:#b45309,color:#1f2937,stroke-dasharray:6 4
-    classDef servidor fill:#dbeafe,stroke:#1d4ed8,color:#1f2937
-    class PE persona
-    class AG modelo
-    class OR,EN,HE,MC,CO,CF,RO,ME,TR servidor
-```
+![Arquitectura de agentic-erp-core: la persona y la pantalla mandan el mensaje al orquestador, luego al enrutador y al agente de área, que usa herramientas contra el servidor MCP del ERP; el compositor valida el resultado y lo devuelve a la pantalla. La confirmación va aparte, de la pantalla al confirmador y al servidor, sin pasar por el modelo. Las rondas que inicia el servidor entran directo al agente y las trazas de auditoría cruzan todo.](docs/img/arquitectura.es.svg)
 
 ## Agentes por área
 
