@@ -4,6 +4,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
 ### Agregado
 
 - `@agentic-erp/core`: la definición de especialistas pasa del ejemplo al núcleo (ADR-005, decisión 16): `DefinicionEspecialista`, `definirEspecialista` (valida el nombre), `FOCO_POR_DEFECTO`, `crearCatalogoEspecialistas` (congelado, sin nombres repetidos) y `obtenerEspecialista(nombre, catalogo)`.

@@ -1,6 +1,6 @@
 {
   "name": "@agentic-erp/example-erp-sintetico",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "description": "Servidor MCP de ejemplo con datos sintéticos deterministas de un ERP genérico (ventas, stock, compras, caja) y sus agentes.",
@@ -42,11 +42,11 @@
     "plantilla": "tsx src/plantilla-ronda.ts"
   },
   "dependencies": {
-    "@agentic-erp/core": "0.4.0",
-    "@agentic-erp/indicadores": "0.4.0",
-    "@agentic-erp/llm": "0.4.0",
-    "@agentic-erp/mcp-client": "0.4.0",
-    "@agentic-erp/mcp-contract": "0.4.0",
+    "@agentic-erp/core": "0.5.0",
+    "@agentic-erp/indicadores": "0.5.0",
+    "@agentic-erp/llm": "0.5.0",
+    "@agentic-erp/mcp-client": "0.5.0",
+    "@agentic-erp/mcp-contract": "0.5.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "ajv": "8.20.0"
   }

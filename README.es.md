@@ -11,7 +11,7 @@ Un núcleo open source para poner agentes de IA sobre un sistema de gestión sin
 [![CI](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
-[![Versión 0.4.0](https://img.shields.io/badge/versi%C3%B3n-0.4.0-informational.svg)](CHANGELOG.md)
+[![Versión 0.5.0](https://img.shields.io/badge/versi%C3%B3n-0.5.0-informational.svg)](CHANGELOG.md)
 
 ![Demo web: la mesa con los diez especialistas, el de tesorería recomienda con su evidencia, se abre el de compras y recomienda una orden de compra, la persona acepta como supervisor, aparece la tarjeta de confirmación con el importe calculado por el servidor y confirma](docs/demo/web.gif)
 

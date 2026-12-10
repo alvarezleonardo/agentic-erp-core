@@ -11,7 +11,7 @@ An open source core for putting AI agents on top of a business management system
 [![CI](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml/badge.svg)](https://github.com/alvarezleonardo/agentic-erp-core/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
-[![Version 0.4.0](https://img.shields.io/badge/version-0.4.0-informational.svg)](CHANGELOG.md)
+[![Version 0.5.0](https://img.shields.io/badge/version-0.5.0-informational.svg)](CHANGELOG.md)
 
 ![Web demo: the mesa with the ten specialists, the treasury specialist recommends with its evidence, the purchasing specialist is opened and recommends a purchase order, the person accepts as supervisor, the confirmation card appears with the amount computed by the server and they confirm](docs/demo/web.gif)
 
