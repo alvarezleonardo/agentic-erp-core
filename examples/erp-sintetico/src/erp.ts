@@ -203,6 +203,8 @@ const ROL_LECTURA_RECOMENDADO = 'lectura';
 const ROL_PREPARACION_RECOMENDADO = 'gerente';
 /** Cantidad que sugiere el servidor para reponer un artículo bajo el mínimo: llegar al doble del mínimo. */
 const cantidadSugerida = (a: Pick<Articulo, 'existencia' | 'minimo'>): number => a.minimo * 2 - a.existencia;
+/** Tope de recomendaciones por situación en las tools `sugerir_recomendaciones_<area>`: las más graves, para no inundar. */
+const MAX_RECOMENDACIONES_POR_SITUACION = 3;
 const ver = (tool: string, args: Obj): AccionRecomendada => ({ tipo: 'ver', etiqueta: 'Ver el detalle', tool, args, rol: ROL_LECTURA_RECOMENDADO });
 
 /** Cómo se llama cada área en la tabla de alertas (la persona sabe a quién pedirle qué). */
@@ -705,6 +707,71 @@ export class ErpSintetico {
       filas,
       total_filas: filas.length,
     };
+  }
+
+  /**
+   * Situaciones de compras que merecen un consejo (ADR-005): la REPOSICIÓN, qué pedir y a quién. `reposicion_sin_orden` (alta si no queda
+   * existencia, media si queda algo): artículo bajo su mínimo sin ninguna orden de compra pendiente; la cantidad y el costo salen de `sugerirCompra`
+   * y el destino es `preparar_orden_compra` al proveedor del artículo, con esa cantidad. `orden_demorada` (media): orden pendiente que superó el
+   * plazo de su proveedor; el destino es la lectura de las órdenes pendientes. Hasta `MAX_RECOMENDACIONES_POR_SITUACION` por situación.
+   */
+  sugerirRecomendacionesCompras(): SalidaRecomendaciones {
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
+    const ev = ayudantesEvidencia(`${HOY}T08:00:00.000Z`);
+    const out: RecomendacionServidor[] = [];
+    const pendientes = this.datos.ordenes.filter((o) => o.estado === 'pendiente');
+
+    // Bajo el mínimo y sin orden pendiente: pedir lo que sugiere el servidor, al proveedor del artículo.
+    const enOrden = new Set(pendientes.flatMap((o) => o.lineas.map((l) => l.articulo_id)));
+    const origenReposicion = ev('ERP sintético: compra sugerida');
+    const reponer = this.sugerirCompra(undefined)
+      .filas.filter((f) => !enOrden.has(String(f['articulo_id'])))
+      .sort((x, y) => Number(Number(x['existencia']) !== 0) - Number(Number(y['existencia']) !== 0) || String(x['articulo_id']).localeCompare(String(y['articulo_id'])))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const f of reponer) {
+      const existencia = Number(f['existencia']);
+      const sugerida = Number(f['sugerida']);
+      const proveedor = this.datos.proveedores.find((p) => p.id === f['proveedor_id']);
+      out.push({
+        recomendacion_id: id('reposicion_sin_orden', String(f['articulo_id'])),
+        especialista: 'compras',
+        prioridad: existencia === 0 ? 'alta' : 'media',
+        situacion: 'reposicion_sin_orden',
+        titulo: `${String(f['nombre'])} está bajo el mínimo y no tiene orden de compra pendiente`,
+        evidencia: [
+          origenReposicion.cantidad('Existencia', existencia),
+          origenReposicion.cantidad('Mínimo', Number(f['minimo'])),
+          origenReposicion.cantidad('Cantidad sugerida', sugerida),
+          origenReposicion.moneda('Costo estimado', centavosDeDinero(f['costo_estimado'] as Dinero), MONEDA),
+          ...(proveedor ? [origenReposicion.cantidad(`Plazo de entrega de ${proveedor.nombre}, en días`, proveedor.plazo_dias)] : []),
+        ],
+        accion: { etiqueta: 'Preparar la orden de compra', tool: 'preparar_orden_compra', args: { proveedor_id: String(f['proveedor_id']), items: [{ articulo_id: String(f['articulo_id']), cantidad: sugerida }] } },
+      });
+    }
+
+    // Orden pendiente que superó el plazo de entrega de su proveedor.
+    const origenOrdenes = ev('ERP sintético: órdenes de compra');
+    const demoradas = pendientes
+      .flatMap((o) => {
+        const prov = this.datos.proveedores.find((p) => p.id === o.proveedor_id);
+        const prevista = prov ? sumarDias(o.fecha, prov.plazo_dias) : undefined;
+        return prov && prevista && HOY > prevista ? [{ o, prov, prevista }] : [];
+      })
+      .sort((x, y) => x.prevista.localeCompare(y.prevista) || x.o.id.localeCompare(y.o.id))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const { o, prov, prevista } of demoradas) {
+      out.push({
+        recomendacion_id: id('orden_demorada', o.id),
+        especialista: 'compras',
+        prioridad: 'media',
+        situacion: 'orden_demorada',
+        titulo: `La orden ${o.id} a ${prov.nombre} superó el plazo de entrega`,
+        evidencia: [origenOrdenes.fecha('Fecha de la orden', o.fecha), origenOrdenes.cantidad('Plazo del proveedor, en días', prov.plazo_dias), origenOrdenes.fecha('Entrega prevista', prevista), origenOrdenes.cantidad('Días de demora', diasEntre(prevista, HOY) - 1), origenOrdenes.moneda('Total de la orden', totalOrden(o), MONEDA)],
+        accion: { etiqueta: 'Ver las órdenes pendientes', tool: 'listar_ordenes_compra', args: { estado: 'pendiente' } },
+      });
+    }
+
+    return { recomendaciones: out.sort((a, b) => ORDEN_PRIORIDAD[a.prioridad] - ORDEN_PRIORIDAD[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
   }
 
   // ------------------------------------------------------------------ caja

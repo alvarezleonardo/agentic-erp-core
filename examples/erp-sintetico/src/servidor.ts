@@ -129,6 +129,13 @@ export const TOOLS: DefTool[] = [
     manejar: (a, _c, erp) => ({ ...erp.sugerirCompra(a['proveedor_id']) }),
   },
   {
+    nombre: 'sugerir_recomendaciones_compras',
+    descripcion:
+      'Situaciones de compras que merecen un consejo, detectadas con reglas del servidor: artículos bajo el mínimo sin orden de compra pendiente (con la cantidad y el proveedor que calcula el servidor) y órdenes pendientes que superaron el plazo de entrega de su proveedor. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesCompras() }),
+  },
+  {
     nombre: 'preparar_orden_compra',
     descripcion: 'Prepara una orden de compra a UN proveedor con sus líneas (articulo_id y cantidad). El servidor calcula los precios y el total. No se emite hasta que la persona confirma.',
     esquema: entrada(
