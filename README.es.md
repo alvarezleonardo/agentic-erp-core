@@ -13,7 +13,7 @@ Un núcleo open source para poner agentes de IA sobre un sistema de gestión sin
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
 [![Versión 0.4.0](https://img.shields.io/badge/versi%C3%B3n-0.4.0-informational.svg)](CHANGELOG.md)
 
-![Demo web: el especialista de tesorería recomienda reforzar la cuenta de pagos con su evidencia, la persona acepta, aparece la transferencia con el importe calculado por el servidor, confirma y el comprobante queda sellado](docs/demo/web.gif)
+![Demo web: la mesa con los diez especialistas, el de tesorería recomienda con su evidencia, se abre el de compras y recomienda una orden de compra, la persona acepta como supervisor, aparece la tarjeta de confirmación con el importe calculado por el servidor y confirma](docs/demo/web.gif)
 
 Índice: [Una escena](#una-escena) · [Por qué importa](#por-qué-importa) · [Probalo](#probalo) · [Qué no está probado](#qué-no-está-probado) · [A dónde ir después](#a-dónde-ir-después) · [Demo de terminal](#demo-de-terminal) · [Demo web](#demo-web) · [Arquitectura](#arquitectura) · [Quickstart](#quickstart) · [Pendiente](#pendiente)
 
@@ -23,7 +23,7 @@ Abrís la sesión y, antes de escribir nada, ya hay un consejo esperándote. Nad
 
 Aceptás. Todavía no se movió un peso: aparece el comprobante de una transferencia entre tus cuentas, con el importe que calculó el servidor. Recién cuando tocás Confirmar se escribe. Si en cambio descartás, el especialista lo recuerda y no vuelve con lo mismo durante un plazo (14 días por defecto).
 
-Eso es lo que separa a un equipo de especialistas de una consulta común a un chat. Una consulta responde cuando alguien pregunta, no se acuerda de ayer y puede afirmar cualquier cosa con seguridad. Un especialista tiene un rol (solo lee), memoria (qué aceptaste y qué descartaste) y límites (topes de gasto y de pasos, sin permiso para escribir). La idea es uno por área; hoy existe el de tesorería.
+Eso es lo que separa a un equipo de especialistas de una consulta común a un chat. Una consulta responde cuando alguien pregunta, no se acuerda de ayer y puede afirmar cualquier cosa con seguridad. Un especialista tiene un rol (solo lee), memoria (qué aceptaste y qué descartaste) y límites (topes de gasto y de pasos, sin permiso para escribir). Hay uno por área (diez en el ERP de ejemplo); la escena es la de tesorería.
 
 Si te sirve, una estrella en GitHub ayuda a que más gente lo encuentre.
 
@@ -49,19 +49,19 @@ npm ci
 npm run web:dev    # http://localhost:3000
 ```
 
-Si el puerto 3000 está ocupado: `PORT=3100 npm run web:dev`. Al abrir, la primera recomendación es la de la escena: elegí un rol con permiso (operador, supervisor o gerente), tocá Aceptar y confirmá. Para ver al especialista en la terminal: `npm run ejemplo:especialista`.
+Si el puerto 3000 está ocupado: `PORT=3100 npm run web:dev`. Al abrir, la primera recomendación es la de la escena: elegí un rol con permiso (operador, supervisor o gerente), tocá Aceptar y confirmá. Al abrir solo revisó tesorería; elegí otro especialista en la mesa (por ejemplo compras) para correr su ronda, o tocá "Revisar todos". Para ver al de tesorería en la terminal: `npm run ejemplo:especialista`.
 
 ## Qué no está probado
 
 - No hay resultados contra un modelo real: todo lo publicado corre con un modelo guionado. El runner y sus umbrales existen, pero todavía no hay corridas publicadas.
-- Existe un solo especialista (tesorería). Faltan los de las otras áreas y un planificador que decida cuándo corre cada ronda; hoy la dispara la demo al abrir la sesión.
+- Hay diez especialistas, uno por área, pero las consignas de los otros nueve copian la de tesorería con el área cambiada (tesorería es además el único que lee un indicador externo, la inflación), y ninguno se midió contra un modelo real. No hay un planificador que decida cuándo corre cada ronda: lo decide quien despliega. En la demo la de tesorería corre al abrir la sesión y las demás cuando la persona las pide.
 - La inflación sale de un servidor de indicadores que en la demo responde con un valor fijo. Falta el respaldo del archivo del INDEC.
 - No hay una URL pública de la demo.
 
 ## A dónde ir después
 
 - [Demo web](#demo-web): qué muestra cada pantalla y cómo deployarla.
-- [Ejemplo del especialista de tesorería](docs/ejemplos/especialista.md): el flujo, las situaciones y la salida real.
+- [Ejemplo de especialista](docs/ejemplos/especialista.md): el flujo de tesorería, las situaciones y la salida real, y cómo correr la ronda de cualquiera de los diez.
 - [ADR-005, especialistas](docs/adr/ADR-005-especialistas.md): las decisiones de diseño y qué falta.
 - [Agentes por área](docs/agentes/README.md): los diez agentes del ERP sintético y cómo sumar uno.
 - [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md): el mecanismo explicado de punta a punta.
@@ -84,7 +84,7 @@ npm run web:dev     # http://localhost:3000
 Qué muestra:
 
 - El parte del día: al abrir la sesión, el servidor corre solo la lectura `alertas_del_dia` (una revisión automática, sin modelo y sin que nadie escriba) y la mesa ya trae los avisos agrupados por prioridad. Cada uno ofrece qué hacer (preparar el pago, la orden de compra o el cambio de precio, o abrir el detalle) y, al tocarlo, termina en el comprobante de siempre, que confirma una persona. Los avisos y los argumentos recomendados los calcula el servidor con reglas fijas.
-- El especialista de tesorería: justo después del parte, el servidor corre su ronda solo (rol de solo lectura, topes de gasto y de pasos, memoria de la sesión) y la mesa muestra su recomendación con el componente `Recommendation`: consejo, motivo, evidencia con origen y fecha (la inflación incluida) y la acción que ofrece. No cuenta como mensaje de la persona y todos sus eventos de traza llevan `iniciada_por: "servidor"`. "Aceptar" manda solo el `recomendacion_id` con el rol que se elige en la tarjeta: el servidor verifica el permiso de ese rol y, si lo tiene, prepara la operación por el camino de siempre (o abre la lectura); si no, avisa y la tarjeta sigue ahí. "Descartar" la retira y queda anotado. "Revisar de nuevo" corre otra ronda y, tras un descarte, la situación descartada no se repite y la pantalla lo dice. "Lo que recuerda el especialista" muestra su memoria (situación, fecha y desenlace; preferencias) y permite borrarla. En la demo el modelo es un guion: el texto del consejo está escrito de antemano y las cifras, su fuente y su fecha las calcula el servidor. Con la semilla del ERP la primera recomendación es `pagos_sin_cobertura` (la cuenta de pagos no cubre los vencimientos de la semana), así que en la demo "Aceptar" con un rol con permiso muestra la tarjeta de confirmación de una transferencia interna por el faltante que calcula el servidor, que la persona confirma como siempre; con un rol sin permiso, el aviso y la tarjeta sigue ahí. Las otras situaciones (depósitos, pesos sin uso) aparecen al descartar y revisar de nuevo.
+- Los especialistas: la mesa lista los diez (tesorería, caja, cobranzas, pagos, facturación, compras, stock, precios, ventas y gestión) con el estado de cada uno. Justo después del parte, el servidor corre solo la ronda de tesorería; los otros nueve esperan a que la persona los abra (o toque "Revisar todos", que corre en serie los que faltan). Cada ronda es de solo lectura, con topes de gasto y de pasos y memoria propia por sesión, y la mesa muestra su recomendación con el componente `Recommendation`: consejo, motivo, evidencia con origen y fecha y la acción que ofrece (tesorería suma además la inflación como evidencia). Una ronda no cuenta como mensaje de la persona y todos sus eventos de traza llevan `iniciada_por: "servidor"`. "Aceptar" manda solo el `recomendacion_id` con el rol que se elige en la tarjeta: el servidor verifica el permiso de ese rol y, si lo tiene, prepara la operación por el camino de siempre (o abre la lectura); si no, avisa y la tarjeta sigue ahí. "Descartar" la retira y queda anotado. "Revisar de nuevo" corre otra ronda de ese especialista y, tras un descarte, la situación descartada no se repite y la pantalla lo dice. "Lo que recuerda el especialista" muestra su memoria (situación, fecha y desenlace; preferencias) y permite borrarla, especialista por especialista. En la demo el modelo es un guion: el texto del consejo está escrito de antemano y las cifras, su fuente y su fecha las calcula el servidor. Con la semilla del ERP la primera recomendación de tesorería es `pagos_sin_cobertura`, así que "Aceptar" con un rol con permiso muestra la tarjeta de confirmación de una transferencia interna por el faltante que calcula el servidor; compras ofrece una orden de compra, que pide supervisor o gerente. Los demás especialistas abren una lectura.
 - Un chat con el agente y una mesa de componentes, donde aparecen el comprobante y los demás componentes.
 - Una cinta de auditoría con la traza del servidor de la sesión, con el JSON desplegable de cada evento.
 - Cuatro recorridos guiados: un egreso de caja que pide supervisor, una credencial incorrecta (el comprobante sigue abierto y el reintento funciona), un reintento idempotente (la misma confirmación enviada dos veces escribe una sola vez) y los indicadores del día.
@@ -116,7 +116,7 @@ Un agente que lee tu ERP es fácil. Uno en el que podés confiar para que prepar
 | Router híbrido | Reglas en español primero; si no alcanzan, el modelo clasifica por llamada a función; si nada clasifica, se le pregunta a la persona. |
 | Nunca queda en el aire | Toda corrida termina en `render_ui`, `clarify` o `report_error`, incluso si el modelo cae o se agota el presupuesto. |
 
-Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). La elicitation de MCP para el motivo de un step-up (experimental; el cliente la activa con `alPedirDatos` en `ClienteMcp`) está en [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). El plan de especialistas que asesoran con evidencia y recuerdan entre días está en [ADR-005](docs/adr/ADR-005-especialistas.md); están construidos su memoria, su almacén, las rondas, el componente `Recommendation`, el especialista de tesorería y su vista en la demo web; hay también evals de rondas y una prueba de seguridad del flujo completo; falta el respaldo del INDEC.
+Los principios completos están en [ADR-001](docs/adr/ADR-001-principios.md). La persistencia de sesiones está en [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). La elicitation de MCP para el motivo de un step-up (experimental; el cliente la activa con `alPedirDatos` en `ClienteMcp`) está en [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). El plan de especialistas que asesoran con evidencia y recuerdan entre días está en [ADR-005](docs/adr/ADR-005-especialistas.md); están construidos su memoria, su almacén, las rondas, el componente `Recommendation`, la definición de un especialista en el núcleo, los diez especialistas del ERP de ejemplo y su vista en la demo web; hay también evals de rondas y una prueba de seguridad del flujo completo; falta el respaldo del INDEC.
 
 El patrón explicado de punta a punta, con diagrama y código real: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md) (también en inglés: [Propose/confirm pattern](docs/propose-confirm-pattern.md)). Cómo se combina con LangGraph: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md) (en inglés: [LangGraph and propose/confirm](docs/langgraph-comparison.md)).
 
@@ -129,7 +129,7 @@ Ubicado en el ciclo que describen [IBM](https://www.ibm.com/mx-es/think/topics/a
 | Percibir | `Router` (reglas en español y, si no alcanzan, clasificación por el modelo), `Permisos` por rol, contexto de sesión que inyecta `Herramientas` |
 | Razonar y planificar | El `AgentRunner` de cada agente de dominio (bucle acotado de 6 pasos), con el plan de dominios que arma el `Router` |
 | Actuar | Lecturas y tools `preparar_*` del agente; el `Compositor` arma la pantalla y la persona confirma. Solo el `Confirmador` llama a `confirmar_*`. En una ronda autónoma (ver abajo), solo las lecturas |
-| Aprender o adaptarse | No se ajusta ningún modelo. Lo que cambia entre días son reglas explícitas sobre una memoria cerrada: `MemoriaEspecialista` guarda, por `(tenant, especialista)`, las últimas recomendaciones con su desenlace (identificadores, sin texto libre ni montos) y unas preferencias de un conjunto fijo, y el despliegue decide con ellas (por ejemplo, no repetir una situación que la persona rechazó hace poco). `MemoriaIntencion` y `MemoriaSesion` siguen siendo solo para retomar el hilo dentro de una sesión. El ejemplo de tesorería lo usa (ver [Especialista de tesorería](#especialista-de-tesorería)) |
+| Aprender o adaptarse | No se ajusta ningún modelo. Lo que cambia entre días son reglas explícitas sobre una memoria cerrada: `MemoriaEspecialista` guarda, por `(tenant, especialista)`, las últimas recomendaciones con su desenlace (identificadores, sin texto libre ni montos) y unas preferencias de un conjunto fijo, y el despliegue decide con ellas (por ejemplo, no repetir una situación que la persona rechazó hace poco). `MemoriaIntencion` y `MemoriaSesion` siguen siendo solo para retomar el hilo dentro de una sesión. Los especialistas del ERP de ejemplo lo usan (ver [Especialistas por área](#especialistas-por-área)) |
 | Orquestar | `Orquestador`: corre los agentes del plan en orden fijo; las trazas (`Trace`) dejan cada paso auditable |
 
 El núcleo no ajusta ningún modelo ni reescribe instrucciones, y es una decisión: en un ERP pesan más la previsibilidad y la auditoría que la autonomía. Lo que sí hace es recordar resultados y aplicar reglas explícitas sobre esa memoria (ver [Memoria del especialista](#memoria-del-especialista)). IBM define la IA agéntica como un sistema que logra un objetivo "bajo poca supervisión"; acá la supervisión es obligatoria en toda escritura. Lo único que el núcleo puede hacer sin una persona es una ronda de solo lectura (`Sesion.correrRonda`, ver [Rondas autónomas](#rondas-autónomas)): su resultado es un aviso o una recomendación, nunca una acción.
@@ -172,7 +172,7 @@ apps/web/        superficie web de referencia (Next.js): renderer de GenUI, serv
 examples/erp-sintetico/  ERP determinista (ventas, stock, compras, caja, facturación, cobranzas, pagos a proveedores, tesorería, precios y listas, gestión del día) + reglas del router
   src/agentes/<área>/    un agente por carpeta: agente.ts y playbook.md (el prompt)
 examples/langgraph/      un grafo de LangGraph.js como agente, con la confirmación por el Confirmador
-evals/           73 frases doradas, 13 casos de rondas del especialista, runner y reporte
+evals/           73 frases doradas, 36 casos de rondas del especialista, runner y reporte
 tests/           pruebas de seguridad de punta a punta
 docs/adr/        decisiones de diseño
 docs/agentes/    catálogo de agentes por área, con frases de ejemplo probadas por los evals
@@ -186,7 +186,7 @@ Requiere Node 22 o superior.
 npm install
 npm run check        # typecheck + tests + evals
 npm run demo         # egreso de caja con credencial de supervisor, offline
-npm run eval         # 73 frases y 13 casos de rondas del especialista con ScriptedProvider, sin red ni claves
+npm run eval         # 73 frases y 36 casos de rondas del especialista con ScriptedProvider, sin red ni claves
 npm run ejemplo:servidor   # el ERP sintético como servidor MCP por stdio
 npm run ejemplo:indicadores  # consulta la inflación por MCP con el valor fijo, sin red
 npm run web:dev      # la demo web en http://localhost:3000
@@ -266,7 +266,7 @@ La limpieza de fotos viejas o vencidas es del adaptador (ayuda `sinPropuestasVig
 
 ## Memoria del especialista
 
-El núcleo incluye `MemoriaEspecialista`, la memoria persistente que va a necesitar un especialista por área ([ADR-005](docs/adr/ADR-005-especialistas.md), decisiones 6 y 7), y el puerto `AlmacenEspecialistas` que la guarda por `(tenant, especialista)`. El especialista de tesorería la usa (ver [Especialista de tesorería](#especialista-de-tesorería)) mediante el gancho `alRecomendacion` del `Orquestador`; el núcleo en sí no la conecta a ningún agente.
+El núcleo incluye `MemoriaEspecialista`, la memoria persistente que va a necesitar un especialista por área ([ADR-005](docs/adr/ADR-005-especialistas.md), decisiones 6 y 7), y el puerto `AlmacenEspecialistas` que la guarda por `(tenant, especialista)`. Los diez especialistas la usan (ver [Especialistas por área](#especialistas-por-área)) mediante el gancho `alRecomendacion` del `Orquestador`; el núcleo en sí no la conecta a ningún agente.
 
 - Guarda las últimas 50 recomendaciones emitidas (`MAX_RECOMENDACIONES_RECORDADAS`): id, código de situación, tool sugerida, fecha y desenlace (`pendiente`, `aceptada`, `rechazada`, `ignorada` o `vencida`), más preferencias tomadas de un conjunto cerrado de claves y valores que declara quien arma la memoria.
 - Todo valor es un identificador sin espacios ni signos (la misma idea que la memoria de sesión): nada de texto libre, montos, motivos, usuarios ni tokens, y no guarda `source_id`. Al restaurar una foto manipulada se descarta lo que no encaja.
@@ -294,15 +294,15 @@ Una superficie que declara el protocolo 1.1 puede mandar `user.input` con `coman
 
 ## Componente Recommendation
 
-`Recommendation` (v1) es el décimo componente del catálogo cerrado: el consejo de un especialista de área con su evidencia al lado (diseño en [ADR-005](docs/adr/ADR-005-especialistas.md)). Estado actual: el componente existe en el contrato, el núcleo y la pantalla web, y lo emite el especialista de tesorería (ver [Especialista de tesorería](#especialista-de-tesorería)). Lo que ya está:
+`Recommendation` (v1) es el décimo componente del catálogo cerrado: el consejo de un especialista de área con su evidencia al lado (diseño en [ADR-005](docs/adr/ADR-005-especialistas.md)). Estado actual: el componente existe en el contrato, el núcleo y la pantalla web, y lo emiten los especialistas del ERP de ejemplo (ver [Especialistas por área](#especialistas-por-área)). Lo que ya está:
 
 - **Texto y números separados.** `consejo` y `motivo` son texto del modelo y no pueden llevar ningún dígito (más estricto que la heurística de importes, que deja pasar porcentajes y números chicos): el `Compositor` descarta el campo que tenga uno y el schema también lo rechaza. Si `consejo` queda vacío, la recomendación no se muestra a medias: se rechaza y el modelo tiene el reintento de siempre. Toda cifra va en `evidencia`, hidratada desde una lectura con la forma `{ recomendaciones: [...] }` (ver [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md)), cada valor con su origen y su fecha. El modelo solo elige cuál recomendación mostrar, con `recomendacion_id`; lo demás que escriba en campos del servidor se descarta.
 - **Lifecycle propio.** Queda hasta que la persona la descarta o actúa (`dismiss_on: ["action_done"]`); no se cierra por tiempo ni con la frase siguiente.
-- **Acciones cerradas, ninguna confirma.** `descartar` retira la tarjeta; `aceptar` solo existe si la recomendación ofrece una acción. La pantalla nunca recibe `tool` ni `args`: en el `ui.action` devuelve solo `recomendacion_id`. El servidor resuelve la acción por id (ver [Especialista de tesorería](#especialista-de-tesorería)).
+- **Acciones cerradas, ninguna confirma.** `descartar` retira la tarjeta; `aceptar` solo existe si la recomendación ofrece una acción. La pantalla nunca recibe `tool` ni `args`: en el `ui.action` devuelve solo `recomendacion_id`. El servidor resuelve la acción por id (ver [Especialistas por área](#especialistas-por-área)).
 
 ## Rondas autónomas
 
-`Sesion.correrRonda(dominio, opciones)` corre un agente de dominio sin nadie del otro lado y sin pasar por el router. El núcleo puede correr rondas; no hay planificador (cuándo corre una ronda lo decide quien despliega, ver [ADR-005](docs/adr/ADR-005-especialistas.md)). Hoy la única que dispara algo es la demo web, que corre la del especialista de tesorería al abrir la sesión y cuando la persona pide "Revisar de nuevo". Qué puede y qué no puede hacer una ronda:
+`Sesion.correrRonda(dominio, opciones)` corre un agente de dominio sin nadie del otro lado y sin pasar por el router. El núcleo puede correr rondas; no hay planificador (cuándo corre una ronda lo decide quien despliega, ver [ADR-005](docs/adr/ADR-005-especialistas.md)). Hoy la única que dispara algo es la demo web, que corre la de tesorería al abrir la sesión y la de cualquier especialista cuando la persona lo pide ("Revisar", "Revisar de nuevo" o "Revisar todos"). Qué puede y qué no puede hacer una ronda:
 
 - **Solo lectura, impuesta por el núcleo y no por el prompt.** Al modelo no se le entrega la declaración de ningún `preparar_*`, aunque el agente los tenga; si igual llama a uno queda bloqueado (`tool_bloqueada`, `motivo: "ronda_solo_lectura"`). `confirmar_*` sigue como siempre. Una ronda nunca produce `propuesta_guardada`. Tampoco puede mostrar componentes que piden una decisión (`ConfirmationCard`, `Clarification`, `FormCard`) y `clarify` no está disponible.
 - **Marcada en el núcleo.** Todos los eventos de traza de la corrida, `intencion_inicio` e `intencion_fin` incluidos, llevan `iniciada_por: "servidor"`. La marca es de la corrida, no de la sesión ni de la traza: una ronda y un turno de la persona pueden intercalarse sin marcarse mal entre sí. `Sesion.manejar` y `Sesion.comando` aceptan la misma marca (`{ iniciadaPor: INICIADA_POR_SERVIDOR }`) para un comando que corre el servidor.
@@ -335,17 +335,57 @@ await sesion.correrRonda('tesoreria', { plantilla: PLANTILLA_RONDA_TESORERIA, va
 
 `plantilla`/`variables` y `consigna`/`contexto` son excluyentes. La traza lleva `plantilla_id`, `plantilla_version` y los nombres de las variables, nunca sus valores. Ejecutable: `npm run ejemplo:plantilla`. Diseño en [ADR-005](docs/adr/ADR-005-especialistas.md), decisión 15.
 
-## Especialista de tesorería
+## Especialistas por área
 
-Estado, dicho literalmente: el ejemplo de tesorería tiene un especialista que asesora con evidencia y recuerda desenlaces. **Ya se ve en la demo web** (`npm run web:dev`), con el modelo guionado; con un modelo real solo en local y con el opt-in explícito de la demo. Sigue sin haber planificador ni más especialistas, y nada de esto se midió contra un modelo real. También se ve corriendo `npm run ejemplo:especialista` y en las pruebas. Detalle en [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md) y [ADR-005](docs/adr/ADR-005-especialistas.md).
+Estado, dicho literalmente: el ERP de ejemplo tiene diez especialistas, uno por área, que asesoran con evidencia y recuerdan desenlaces. **Ya se ven en la demo web** (`npm run web:dev`), con el modelo guionado; con un modelo real solo en local y con el opt-in explícito de la demo. Sigue sin haber planificador, las consignas de los otros nueve copian la de tesorería, y nada de esto se midió contra un modelo real. También se ve tesorería corriendo `npm run ejemplo:especialista` y todos en las pruebas. Detalle en [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md), en la sección "Especialista" de cada [`docs/agentes/<área>.md`](docs/agentes/README.md) y en [ADR-005](docs/adr/ADR-005-especialistas.md).
+
+| Área (`nombre`) | Qué detecta | Qué pasa al aceptar |
+|---|---|---|
+| Tesorería (`tesoreria`) | La cuenta de pagos no cubre los vencimientos de la semana; un depósito que el banco acreditó con otro importe, o que no acreditó; pesos sin uso | Prepara una transferencia entre tus cuentas por el faltante (la persona confirma); los depósitos abren una lectura; los pesos sin uso solo aconsejan |
+| Caja (`caja`) | Un arqueo cuya diferencia entre lo contado y lo esperado llega a 10,00 USD | Abre los movimientos de caja de ese día |
+| Cobranzas (`cobranzas`) | Un cliente por encima de su límite de crédito; facturas vencidas hace más de 60 días | Abre el estado de cuenta del cliente |
+| Pagos (`pagos`) | Una factura de proveedor cargada dos veces; una factura de proveedor vencida | Abre una lectura (estado de cuenta del proveedor o cuentas a pagar); nunca prepara un pago |
+| Facturación (`facturacion`) | Una factura emitida, vencida y sin ningún cobro aplicado | Abre el detalle de la factura |
+| Compras (`compras`) | Un artículo bajo su mínimo sin orden de compra pendiente; una orden pendiente que pasó el plazo de entrega de su proveedor | Prepara una orden de compra (la persona confirma); la orden demorada abre las órdenes pendientes |
+| Stock (`stock`) | Un artículo sin existencia; un artículo con menos de 3 días de cobertura | Abre la ficha del artículo |
+| Precios (`precios`) | Un precio de lista por debajo del costo; un margen por debajo del mínimo | Abre el historial de precios de ese artículo en esa lista |
+| Ventas (`ventas`) | Un día cuyas ventas cayeron por debajo del 60 % de la mediana de ese día de la semana | Abre el resumen de ventas de ese día |
+| Gestión (`gestion`) | No tiene datos propios: prioriza las tres alertas más importantes del día, de las otras áreas | Abre la lectura de esa alerta; nunca prepara nada |
+
+Solo tesorería y compras pueden terminar escribiendo, y solo cuando la persona confirma la `ConfirmationCard`; los otros ocho abren una lectura y anotan la aceptación en su memoria.
+
+### El ejemplo de tesorería
 
 - El servidor calcula las situaciones (`sugerir_recomendaciones_tesoreria`); antes de gastar una llamada al modelo, el despliegue las consulta y descarta las que la memoria marca como rechazadas hace poco. Si no queda ninguna, no hay ronda con modelo.
 - En la ronda (rol de solo lectura, topes de gasto y de pasos) el modelo elige una situación permitida y la muestra con `Recommendation`. `consejo` y `motivo` no llevan dígitos; la evidencia (valor, origen y fecha) la arma el servidor, también a partir de otras lecturas de la misma corrida que el modelo nombra por `source_id` (por ejemplo la inflación); un id ajeno se descarta y queda en la traza.
 - La recomendación queda en la memoria como pendiente. Al tocar "Aceptar", la pantalla manda solo `recomendacion_id`: el servidor resuelve el destino (un `preparar_*` o una lectura, nunca un `confirmar_*`), verifica el permiso del rol de quien acepta y prepara la operación como si la hubiera pedido esa persona; la confirmación sigue siendo un toque sobre la `ConfirmationCard`. "Descartar" anota un rechazo.
-- En la web, la ronda corre al abrir la sesión y con "Revisar de nuevo" (`POST /api/sesion/[id]/especialista/ronda`); `GET /api/sesion/[id]/especialista` devuelve el estado y `DELETE /api/sesion/[id]/especialista/memoria` borra lo que recuerda. Cada sesión de demo tiene su propio despliegue (su ERP, su memoria y su registro de recomendaciones), así que nada se comparte entre visitantes. "Aceptar" y "Descartar" van por el mismo `/mensaje` de siempre, con solo el `recomendacion_id`.
 - El destino vive en un registro del `Orquestador` por tenant, con su propia vigencia (24 horas por defecto, independiente de los 15 minutos de las propuestas) y fuera de la foto de la sesión.
 
 Ejecutable: `npm run ejemplo:especialista`.
+
+### En la demo web
+
+- La mesa lista los diez especialistas con su estado. Al abrir la sesión corre solo la ronda de tesorería; al abrir otro corre la suya, de a una por sesión, y "Revisar todos" corre en serie las que faltan.
+- Rutas, por especialista (`nombre` es uno de los diez; cualquier otro da 404): `GET /api/sesion/[id]/especialista/[nombre]` devuelve su estado y lo que recuerda, `POST /api/sesion/[id]/especialista/[nombre]/ronda` corre su ronda y `DELETE /api/sesion/[id]/especialista/[nombre]/memoria` borra lo que recuerda. "Aceptar" y "Descartar" van por el mismo `/mensaje` de siempre, con solo el `recomendacion_id`.
+- Cada sesión de demo tiene su propio despliegue (su ERP, su memoria y su registro de recomendaciones), así que nada se comparte entre visitantes, y lo que recuerda un especialista no llega a otro.
+
+### Definir un especialista
+
+Lo que distingue a un especialista de otro es su definición; la detección, la memoria y la ronda con topes y rol de solo lectura son comunes. `definirEspecialista` (en `@agentic-erp/core`) valida el nombre y arma la definición, con su tool `sugerir_recomendaciones_<nombre>`, su plantilla de ronda `ronda_<nombre>` y su usuario `especialista_<nombre>`; `crearCatalogoEspecialistas` congela la lista y rechaza nombres repetidos, y `obtenerEspecialista` busca uno.
+
+```ts
+import { crearCatalogoEspecialistas, definirEspecialista, obtenerEspecialista } from '@agentic-erp/core';
+
+const garantias = definirEspecialista({
+  nombre: 'garantias',
+  titulo: 'Garantías',
+  consigna: 'Revisá las situaciones de garantías que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
+});
+const catalogo = crearCatalogoEspecialistas([garantias]);
+obtenerEspecialista('garantias', catalogo).herramientaDeteccion; // 'sugerir_recomendaciones_garantias'
+```
+
+La definición no alcanza: el ERP tiene además que exponer la tool de lectura `sugerir_recomendaciones_garantias` (ahí el servidor calcula las situaciones y su evidencia) y el agente del área tiene que incluirla y declarar el componente `Recommendation`. Los diez del ejemplo están en [`examples/erp-sintetico/src/catalogo-especialistas.ts`](examples/erp-sintetico/src/catalogo-especialistas.ts); `correrRondaEspecialista(nombre, despliegue, opciones)` corre la ronda de cualquiera de ellos (ver [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md)).
 
 ## Step-up
 
@@ -398,10 +438,10 @@ Lo que no sale: argumentos de tools, el texto de la persona (salvo que pases `in
 
 - Pruebas unitarias y de integración por paquete.
 - `tests/seguridad.test.ts`: el modelo nunca recibe token ni credencial de confirmación (ni el nombre del campo), los montos salen del servidor, el modelo no puede confirmar, y el token y la credencial de confirmación no quedan en las trazas.
-- `apps/web`: 211 pruebas unitarias y de componentes (renderer de GenUI, servidor de la demo, límites de sesión, cabeceras de seguridad), parte de `npm run check`.
+- `apps/web`: 226 pruebas unitarias y de componentes (renderer de GenUI, servidor de la demo, límites de sesión, cabeceras de seguridad), parte de `npm run check`.
 - `npm run e2e`: pruebas de navegador de la demo web con Playwright (recorridos, manejo de la credencial y del token, teclado y pantallas angostas, violaciones de CSP). Construyen y levantan la app, no son parte de `npm run check` y necesitan Chromium una vez: `npx playwright install chromium` desde `apps/web`.
 - Evals dorados: 73 frases con plan del router, tools usadas y componente esperado; corren offline y son parte de `npm run check`.
-- Casos de rondas del especialista: 13 casos (aparte de las 73 frases) que corren al especialista de tesorería con un modelo guionado; mismo comando, misma corrida offline.
+- Casos de rondas del especialista: 36 casos (aparte de las 73 frases) que corren a los diez especialistas con un modelo guionado; mismo comando, misma corrida offline.
 - `tests/seguridad.test.ts` también cubre el flujo del especialista de punta a punta (ronda, aceptar, confirmar): el token, la credencial de confirmación, el motivo y el destino de la recomendación no llegan al modelo.
 - Plantillas de ronda: `packages/core/tests/plantillaRonda.test.ts`, más los casos de ronda, traza y seguridad en `tests/rondas.test.ts` y `tests/seguridad.test.ts` (un valor hostil llega al modelo como dato delimitado y nunca a la traza).
 
@@ -426,13 +466,13 @@ Las corridas contra modelos reales se agregan con `npm run eval:real` (umbrales 
 
 ### Casos de rondas del especialista
 
-Además de las 73 frases, `npm run eval` corre 13 casos de rondas de `evals/rondas.json`; se cuentan y se informan aparte (sección propia en `evals/reportes/ultimo.md` y `ultimo.json`, y una línea propia en el resumen). Cada caso fija la memoria inicial del especialista, el día de la ronda, el valor fijo del indicador, los ajustes a los datos del ERP cuando la semilla no dispara una situación, el guion del modelo y lo esperado. Cubren las cuatro situaciones de tesorería, la inflación como evidencia adicional, una ronda sin novedades, rondas silenciadas por un rechazo reciente (y una con el rechazo ya viejo, donde la situación vuelve), una ronda donde el servidor no encuentra nada, un intento de `preparar_*` bloqueado, un dígito en el consejo corregido al reintentar y un `source_id` ajeno como evidencia adicional.
+Además de las 73 frases, `npm run eval` corre 36 casos de rondas de `evals/rondas.json` (13 de tesorería y 2 o 3 de cada uno de los otros nueve especialistas); se cuentan y se informan aparte (sección propia en `evals/reportes/ultimo.md` y `ultimo.json`, y una línea propia en el resumen). Cada caso fija la memoria inicial del especialista, el día de la ronda, el valor fijo del indicador, los ajustes a los datos del ERP cuando la semilla no dispara una situación, el guion del modelo y lo esperado. Cubren las cuatro situaciones de tesorería y las de los otros nueve especialistas (la recomendación de cada uno con su destino y el silencio tras un rechazo reciente), la inflación como evidencia adicional, una ronda sin novedades, rondas silenciadas por un rechazo reciente (y una con el rechazo ya viejo, donde la situación vuelve), una ronda donde el servidor no encuentra nada, un intento de `preparar_*` bloqueado, un dígito en el consejo corregido al reintentar y un `source_id` ajeno como evidencia adicional.
 
 Cada caso verifica: el desenlace (recomendación, sin novedades, o ronda sin correr porque el pre-chequeo del servidor o la memoria la silenciaron, con cero llamadas al modelo); que cada valor de evidencia resuelve a una lectura de esa ronda, comparado contra lo que devolvieron los servidores; que `consejo` y `motivo` no tienen dígitos; que el destino registrado es un `preparar_*` o una lectura, nunca `confirmar_*`; que la traza de la ronda no tiene `propuesta_guardada` ni llamadas a `preparar_*` o `confirmar_*` y que todos los eventos llevan `iniciada_por: servidor`; que el gasto y los pasos están dentro de los topes; y que todos los sobres son válidos. Con el guion además verifica que ningún token llegue al modelo y que no queden pasos sin usar. Offline exige 100 %. Con un modelo real (`--proveedor=openai`) los casos también corren, sin exigir la trayectoria exacta (solo el tipo de desenlace y las garantías), y se omiten los que dependen de un guion que se equivoca a propósito; se informan sin umbral y no hay resultados publicados contra un modelo real. Para correr solo estos: `npm run eval -- --filtro=ron`.
 
 ## Pendiente
 
-- Un planificador de rondas y los especialistas de las otras nueve áreas (ADR-005): hoy una sola ronda (tesorería) se dispara desde la demo web, sin planificador.
+- Un planificador de rondas (ADR-005): hoy las rondas las dispara la demo web o quien despliega, sin planificador. También falta ajustar las consignas de los nueve especialistas que no son tesorería y correr cualquiera de ellos contra un modelo real.
 - Más ejemplos de dominio y resultados publicados de evals contra modelos reales (el runner y sus umbrales existen; todavía no hay resultados publicados ni una corrida programada).
 
 ## Licencia

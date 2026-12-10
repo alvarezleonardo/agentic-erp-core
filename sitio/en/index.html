@@ -142,13 +142,28 @@
         <div class="panel">
           <h3>A specialist per area</h3>
           <ul>
-            <li><strong>Role:</strong> a read-only round triggered by the deployment, with spend and step caps. Today there is one: treasury.</li>
+            <li><strong>Role:</strong> a read-only round triggered by the deployment, with spend and step caps. There are ten, one per area.</li>
             <li><strong>Memory:</strong> it keeps what it recommended and whether you accepted or rejected it. A recently rejected situation does not come back (7, 14 or 30 days of silence, 14 by default).</li>
             <li><strong>Evidence:</strong> every value arrives with origin and date, set by the server. It can also use data from outside the ERP, such as the monthly inflation from the central bank.</li>
             <li><strong>Limits:</strong> it has no write tools. If you accept, the server prepares the operation with the role of whoever accepted, and the person confirms it.</li>
           </ul>
         </div>
       </div>
+
+      <h3 class="areas-titulo">The ten in the example and what each one reviews</h3>
+      <ul class="areas">
+          <li><strong>Treasury</strong><span>Whether the payments account covers the week's due dates, and deposits the bank did not credit or credited for a different amount.</span></li>
+          <li><strong>Cash</strong><span>Cash counts whose difference between counted and expected reaches 10.00 USD.</span></li>
+          <li><strong>Collections</strong><span>Customers over their credit limit and invoices overdue for more than 60 days.</span></li>
+          <li><strong>Payments</strong><span>Supplier invoices loaded twice and overdue supplier invoices.</span></li>
+          <li><strong>Invoicing</strong><span>Issued invoices that are overdue with no collection applied.</span></li>
+          <li><strong>Purchasing</strong><span>Items below their minimum with no pending purchase order, and orders past their lead time.</span></li>
+          <li><strong>Stock</strong><span>Items with no stock or with less than 3 days of coverage.</span></li>
+          <li><strong>Pricing</strong><span>List prices below cost and margins below the minimum.</span></li>
+          <li><strong>Sales</strong><span>Days whose sales fell below 60 % of what is usual for that weekday.</span></li>
+          <li><strong>Management</strong><span>No data of its own: it prioritizes the three most important alerts of the day, from the other areas.</span></li>
+      </ul>
+      <p class="areas-nota">Treasury and purchasing can end up preparing a write that the person confirms; the other eight open a read.</p>
 
       <div class="ronda">
       <div class="escena">
@@ -238,11 +253,11 @@
       <h2>The guarantees are verified, not promised.</h2>
       <div class="cifras">
         <div class="cifra"><b>73</b><span>phrases in the eval set, with the router plan, the tools used and the expected component</span></div>
-        <div class="cifra"><b>13</b><span>specialist round cases, separate from the 73 phrases</span></div>
-        <div class="cifra"><b>210</b><span>unit and component tests for the web demo</span></div>
+        <div class="cifra"><b>36</b><span>round cases for the ten specialists, separate from the 73 phrases</span></div>
+        <div class="cifra"><b>226</b><span>unit and component tests for the web demo</span></div>
       </div>
       <p>The security tests check that the model never receives the token or the credential, that amounts come from the server and that the model cannot confirm. Everything runs with no network and no keys, with a scripted model. The web demo also has browser tests with Playwright, which are not part of <code>npm run check</code>.</p>
-      <p class="honesto"><strong>What is not measured yet:</strong> there are no published results against real models. The runner and its thresholds exist, but the run with a real model is still pending. There is also no round scheduler yet, and no specialists for the other nine areas.</p>
+      <p class="honesto"><strong>What is not measured yet:</strong> there are no published results against real models. The runner and its thresholds exist, but the run with a real model is still pending. There is also no round scheduler: when each round runs is up to whoever deploys. And the prompts of the nine specialists that are not treasury copy treasury's with the area changed.</p>
     </div>
   </section>
 
@@ -251,8 +266,8 @@
       <p class="etiqueta">The demo</p>
       <h2>From a sentence to the confirmed receipt.</h2>
       <figure class="demo">
-        <img src="../demo/web.gif" width="1200" height="760" loading="lazy" alt="Web demo: a cash withdrawal that needs a supervisor, from the sentence to the confirmed stamp and the guarantees">
-        <figcaption>A cash withdrawal that needs a supervisor: the receipt shows the total marked as computed by the server, the supervisor types their credential and the audit tape shows the guarantees checked for that session. It runs on the synthetic ERP with a scripted model, no network or keys. The web demo also shows the treasury specialist: its recommendation, the Accept that leads to the confirmation card for a transfer, and what it remembers.</figcaption>
+        <img src="../demo/web.gif" width="1000" height="633" loading="lazy" alt="Web demo: the mesa with the ten specialists, the treasury recommendation with its evidence, the purchasing one, and the Accept that leads to the confirmation card for a purchase order that the person confirms">
+        <figcaption>The mesa with the ten specialists: treasury reviewed when the session opened and recommends with its evidence (every figure with its origin and date); the purchasing specialist is opened and recommends a purchase order; the person accepts with a role that has permission, the confirmation card appears with the amount the server computed, and only when they confirm is anything written. It runs on the synthetic ERP with a scripted model, no network or keys.</figcaption>
       </figure>
     </div>
   </section>
@@ -265,7 +280,7 @@
 <pre class="cmd"><span class="c"># from the repository root</span>
 npm install
 npm run web:dev</pre>
-      <p>Then open <code>http://localhost:3000</code>. For the terminal, <code>npm run demo</code> runs the full cash withdrawal and <code>npm run ejemplo:especialista</code> prints the specialist's three rounds.</p>
+      <p>Then open <code>http://localhost:3000</code>. For the terminal, <code>npm run demo</code> runs the full cash withdrawal and <code>npm run ejemplo:especialista</code> prints the treasury specialist's three rounds; the other nine open from the demo's mesa.</p>
     </div>
   </section>
 

@@ -13,7 +13,7 @@ An open source core for putting AI agents on top of a business management system
 [![Node >=22](https://img.shields.io/badge/node-%3E%3D22-339933.svg)](.nvmrc)
 [![Version 0.4.0](https://img.shields.io/badge/version-0.4.0-informational.svg)](CHANGELOG.md)
 
-![Web demo: the treasury specialist recommends reinforcing the payments account with its evidence, the person accepts, the transfer appears with the amount computed by the server, they confirm and the receipt gets its stamp](docs/demo/web.gif)
+![Web demo: the mesa with the ten specialists, the treasury specialist recommends with its evidence, the purchasing specialist is opened and recommends a purchase order, the person accepts as supervisor, the confirmation card appears with the amount computed by the server and they confirm](docs/demo/web.gif)
 
 > Note: the documentation under `docs/` (ADRs, agent catalog) and the code identifiers (`preparar_*`, `confirmar_*`, `Confirmador`, `Orquestador`...) are in Spanish, and so is the demo UI. The propose/confirm pattern page is available in English: [docs/propose-confirm-pattern.md](docs/propose-confirm-pattern.md).
 
@@ -25,7 +25,7 @@ You open the session and, before typing anything, there is already advice waitin
 
 You accept. Not a cent has moved yet: a receipt appears for a transfer between your own accounts, with the amount the server computed. Only when you tap Confirm is it written. If you dismiss it instead, the specialist remembers and does not come back with the same thing for a while (14 days by default).
 
-That is what separates a team of specialists from an ordinary chat query. A query answers when someone asks, does not remember yesterday and can state anything with confidence. A specialist has a role (it only reads), memory (what you accepted and what you dismissed) and limits (spend and step caps, no permission to write). The idea is one per area; today there is the treasury one.
+That is what separates a team of specialists from an ordinary chat query. A query answers when someone asks, does not remember yesterday and can state anything with confidence. A specialist has a role (it only reads), memory (what you accepted and what you dismissed) and limits (spend and step caps, no permission to write). There is one per area (ten in the example ERP); the scene is the treasury one.
 
 If it is useful to you, a star on GitHub helps more people find it.
 
@@ -51,19 +51,19 @@ npm ci
 npm run web:dev    # http://localhost:3000
 ```
 
-If port 3000 is taken: `PORT=3100 npm run web:dev`. When it opens, the first recommendation is the one in the scene: pick a role with permission (operador, supervisor or gerente), tap Aceptar and confirm. To see the specialist in the terminal: `npm run ejemplo:especialista`.
+If port 3000 is taken: `PORT=3100 npm run web:dev`. When it opens, the first recommendation is the one in the scene: pick a role with permission (operador, supervisor or gerente), tap Aceptar and confirm. On open only treasury has reviewed; pick another specialist in the mesa (for example purchasing) to run its round, or tap "Revisar todos". To see the treasury specialist in the terminal: `npm run ejemplo:especialista`.
 
 ## What is not proven
 
 - There are no results against a real model: everything published runs with a scripted model. The runner and its thresholds exist, but there are no published runs yet.
-- There is a single specialist (treasury). The ones for the other areas are missing, and so is a scheduler that decides when each round runs; today the demo triggers it when the session opens.
+- There are ten specialists, one per area, but the prompts of the other nine copy treasury's with the area changed (treasury is also the only one that reads an external indicator, inflation), and no specialist was measured against a real model. There is no scheduler that decides when each round runs: that is up to whoever deploys. In the demo the treasury round runs when the session opens and the rest run when the person asks.
 - Inflation comes from an indicators server that in the demo answers with a fixed value. The INDEC fallback is missing.
 - There is no public URL for the demo.
 
 ## Where to go next
 
 - [Web demo](#web-demo): what each screen shows and how to deploy it.
-- [Treasury specialist example](docs/ejemplos/especialista.md) (in Spanish): the flow, the situations and the real output.
+- [Specialist example](docs/ejemplos/especialista.md) (in Spanish): the treasury flow, the situations and the real output, and how to run the round of any of the ten.
 - [ADR-005, specialists](docs/adr/ADR-005-especialistas.md) (in Spanish): the design decisions and what is missing.
 - [Agents by area](docs/agentes/README.md) (in Spanish): the ten agents of the synthetic ERP and how to add one.
 - [Propose/confirm pattern](docs/propose-confirm-pattern.md): the mechanism explained end to end.
@@ -86,7 +86,7 @@ npm run web:dev     # http://localhost:3000
 What it shows:
 
 - The day's report ("Parte del día"): when a session opens, the server runs the `alertas_del_dia` read on its own (an automatic review, with no model and nobody typing) and the mesa already holds the notices grouped by priority. Each one offers what to do (prepare the payment, the purchase order or the price change, or open the detail) and, once tapped, ends in the usual receipt that a person confirms. The notices and the recommended arguments are computed by the server with fixed rules.
-- The treasury specialist: right after the report, the server runs its round on its own (read-only role, spend and step caps, per-session memory) and the mesa shows its recommendation with the `Recommendation` component: advice, reason, evidence with origin and date (inflation included) and the action it offers. It does not count as a message from the person and all its trace events carry `iniciada_por: "servidor"`. "Accept" sends only the `recomendacion_id`, with the role chosen on the card: the server checks that role's permission and, if it has it, prepares the operation the usual way (or opens the read); if not, it shows a notice and the card stays. "Dismiss" withdraws it and records it. "Revisar de nuevo" runs another round and, after a dismissal, the dismissed situation is not repeated and the screen says so. "What the specialist remembers" shows its memory (situation, date and outcome; preferences) and lets you delete it. In the demo the model is a script: the advice text is written beforehand and the figures, their source and their date are computed by the server. With the ERP seed the first recommendation is `pagos_sin_cobertura` (the payments account does not cover this week's due dates), so in the demo "Accept" with a role that has permission shows the confirmation card of an internal transfer for the shortfall the server computes, which the person confirms as usual; with a role without permission, the notice shows and the card stays. The other situations (deposits, idle pesos) appear after dismissing and running "Revisar de nuevo".
+- The specialists: the mesa lists the ten (treasury, cash, collections, payments, invoicing, purchasing, stock, pricing, sales and management) with the state of each one. Right after the report the server runs the treasury round on its own; the other nine wait until the person opens them (or taps "Revisar todos", which runs the missing ones one after the other). Each round is read-only, with spend and step caps and its own memory per session, and the mesa shows its recommendation with the `Recommendation` component: advice, reason, evidence with origin and date and the action it offers (treasury also brings inflation as evidence). A round does not count as a message from the person and all its trace events carry `iniciada_por: "servidor"`. "Accept" sends only the `recomendacion_id`, with the role chosen on the card: the server checks that role's permission and, if it has it, prepares the operation the usual way (or opens the read); if not, it shows a notice and the card stays. "Dismiss" withdraws it and records it. "Revisar de nuevo" runs another round of that specialist and, after a dismissal, the dismissed situation is not repeated and the screen says so. "What the specialist remembers" shows its memory (situation, date and outcome; preferences) and lets you delete it, specialist by specialist. In the demo the model is a script: the advice text is written beforehand and the figures, their source and their date are computed by the server. With the ERP seed the first treasury recommendation is `pagos_sin_cobertura`, so "Accept" with a role that has permission shows the confirmation card of an internal transfer for the shortfall the server computes; purchasing offers a purchase order, which needs a supervisor or a manager. The other specialists open a read.
 - A chat with the agent and a component table (the "mesa") where the receipt and the other components appear.
 - An audit tape with the server trace of the session, one expandable JSON per event.
 - Four guided walkthroughs: a cash withdrawal that needs a supervisor, a wrong credential (the receipt stays open and the retry works), an idempotent retry (the same confirmation sent twice writes once) and the day's KPIs.
@@ -118,7 +118,7 @@ An agent that reads your ERP is easy. One you can trust to prepare a supplier or
 | Hybrid router | Spanish rules first; if they are not enough, the model classifies through a function call; if nothing classifies, the person is asked. |
 | Never left hanging | Every run ends in `render_ui`, `clarify` or `report_error`, even if the model goes down or the budget runs out. |
 
-The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). MCP elicitation for the step-up reason (experimental; the client opts in with `alPedirDatos` in `ClienteMcp`) is in [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). The plan for specialists that advise with evidence and remember between days is in [ADR-005](docs/adr/ADR-005-especialistas.md); its memory, store, rounds, the `Recommendation` component, the treasury specialist and its view in the web demo are built; there are also round evals and a security test of the full flow; the INDEC fallback is still missing.
+The full principles are in [ADR-001](docs/adr/ADR-001-principios.md). Session persistence is in [ADR-003](docs/adr/ADR-003-persistencia-de-sesiones.md). MCP elicitation for the step-up reason (experimental; the client opts in with `alPedirDatos` in `ClienteMcp`) is in [ADR-004](docs/adr/ADR-004-elicitation-del-motivo.md). The plan for specialists that advise with evidence and remember between days is in [ADR-005](docs/adr/ADR-005-especialistas.md); its memory, store, rounds, the `Recommendation` component, the definition of a specialist in the core, the ten specialists of the example ERP and their view in the web demo are built; there are also round evals and a security test of the full flow; the INDEC fallback and a round scheduler are still missing.
 
 The pattern explained end to end, with a diagram and real code: [Propose/confirm pattern](docs/propose-confirm-pattern.md) (also in Spanish: [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md)). How it combines with LangGraph: [LangGraph and propose/confirm](docs/langgraph-comparison.md) (also in Spanish: [LangGraph y proponer/confirmar](docs/comparacion-langgraph.md)).
 
@@ -131,7 +131,7 @@ Placed in the loop described by [IBM](https://www.ibm.com/think/topics/agentic-a
 | Perceive | `Router` (Spanish rules and, if they are not enough, classification by the model), `Permisos` per role, session context injected by `Herramientas` |
 | Reason and plan | Each domain agent's `AgentRunner` (a bounded 6-step loop), with the domain plan built by the `Router` |
 | Act | The agent's reads and `preparar_*` tools; the `Compositor` builds the screen and the person confirms. Only the `Confirmador` calls `confirmar_*`. In an autonomous round (see below) only the reads |
-| Learn or adapt | No model is tuned. What changes between days is explicit rules over a closed memory: `MemoriaEspecialista` keeps, per `(tenant, specialist)`, the last recommendations with their outcome (identifiers, no free text or amounts) and preferences from a fixed set, and the deployment decides with them (for example, not repeating a situation the person rejected recently). `MemoriaIntencion` and `MemoriaSesion` remain only for picking the thread back up inside a session. The treasury example uses it (see [Treasury specialist](#treasury-specialist)) |
+| Learn or adapt | No model is tuned. What changes between days is explicit rules over a closed memory: `MemoriaEspecialista` keeps, per `(tenant, specialist)`, the last recommendations with their outcome (identifiers, no free text or amounts) and preferences from a fixed set, and the deployment decides with them (for example, not repeating a situation the person rejected recently). `MemoriaIntencion` and `MemoriaSesion` remain only for picking the thread back up inside a session. The example ERP's specialists use it (see [Specialists by area](#specialists-by-area)) |
 | Orchestrate | `Orquestador`: runs the plan's agents in a fixed order; the traces (`Trace`) leave every step auditable |
 
 The core tunes no model and rewrites no instructions, and that is a decision: in an ERP, predictability and auditability weigh more than autonomy. What it does is remember outcomes and apply explicit rules over that memory (see [Specialist memory](#specialist-memory)). IBM defines agentic AI as a system that reaches a goal "with limited supervision"; here, supervision is mandatory on every write. The one thing the core can do without a person is a read-only round (`Sesion.correrRonda`, see [Autonomous rounds](#autonomous-rounds)): its result is a notice or a recommendation, never an action.
@@ -174,7 +174,7 @@ apps/web/        reference web surface (Next.js): GenUI renderer, demo server, a
 examples/erp-sintetico/  deterministic ERP (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and price lists, daily operations) + router rules
   src/agentes/<area>/    one agent per folder: agente.ts and playbook.md (the prompt)
 examples/langgraph/      a LangGraph.js graph as the agent, with confirmation through the Confirmador
-evals/           73 golden phrases, 13 specialist round cases, runner and report
+evals/           73 golden phrases, 36 specialist round cases, runner and report
 tests/           end-to-end security tests
 docs/adr/        design decisions
 docs/agentes/    catalog of agents by area, with example phrases tested by the evals
@@ -188,7 +188,7 @@ Requires Node 22 or higher.
 npm install
 npm run check        # typecheck + tests + evals
 npm run demo         # cash withdrawal with a supervisor credential, offline
-npm run eval         # 73 phrases and 13 specialist round cases with ScriptedProvider, no network or keys
+npm run eval         # 73 phrases and 36 specialist round cases with ScriptedProvider, no network or keys
 npm run ejemplo:servidor   # the synthetic ERP as an MCP server over stdio
 npm run ejemplo:indicadores  # queries inflation over MCP with the fixed value, no network
 npm run web:dev      # the web demo at http://localhost:3000
@@ -268,7 +268,7 @@ Cleaning old or expired snapshots is up to the adapter (`sinPropuestasVigentes` 
 
 ## Specialist memory
 
-The core includes `MemoriaEspecialista`, the persistent memory a per-area specialist will need ([ADR-005](docs/adr/ADR-005-especialistas.md), decisions 6 and 7), and the `AlmacenEspecialistas` port that stores it by `(tenant, especialista)`. The treasury specialist uses it (see [Treasury specialist](#treasury-specialist)) through the `Orquestador`'s `alRecomendacion` hook; the core itself does not connect it to any agent.
+The core includes `MemoriaEspecialista`, the persistent memory a per-area specialist will need ([ADR-005](docs/adr/ADR-005-especialistas.md), decisions 6 and 7), and the `AlmacenEspecialistas` port that stores it by `(tenant, especialista)`. The ten specialists use it (see [Specialists by area](#specialists-by-area)) through the `Orquestador`'s `alRecomendacion` hook; the core itself does not connect it to any agent.
 
 - It keeps the last 50 recommendations issued (`MAX_RECOMENDACIONES_RECORDADAS`): id, situation code, suggested tool, date and outcome (`pendiente`, `aceptada`, `rechazada`, `ignorada` or `vencida`), plus preferences taken from a closed set of keys and values declared by whoever builds the memory.
 - Every value is an identifier with no spaces or signs (the same idea as the session memory): no free text, amounts, reasons, users or tokens, and no `source_id`. Restoring a tampered snapshot discards whatever does not fit.
@@ -296,15 +296,15 @@ A surface that declares protocol 1.1 can send `user.input` with `comando: { tool
 
 ## Recommendation component
 
-`Recommendation` (v1) is the tenth component in the closed catalog: an area specialist's advice with its evidence next to it (design in [ADR-005](docs/adr/ADR-005-especialistas.md)). Current status: the component exists in the contract, the core and the web surface, and the treasury specialist emits it (see [Treasury specialist](#treasury-specialist)). What is in place:
+`Recommendation` (v1) is the tenth component in the closed catalog: an area specialist's advice with its evidence next to it (design in [ADR-005](docs/adr/ADR-005-especialistas.md)). Current status: the component exists in the contract, the core and the web surface, and the specialists of the example ERP emit it (see [Specialists by area](#specialists-by-area)). What is in place:
 
 - **Text and numbers are separate.** `consejo` and `motivo` are the model's text and cannot contain any digit (stricter than the amount heuristic, which lets percentages and small numbers through): the `Compositor` discards a field that has one, and the schema rejects it too. If `consejo` is left empty, the recommendation is not shown half-built: it is rejected and the model gets the usual single retry. Every figure goes in `evidencia`, hydrated from a read of the form `{ recomendaciones: [...] }` (see [`CONTRACT.md`](packages/mcp-contract/CONTRACT.md)), each value with its origin and its date. The model only picks which recommendation to show, by `recomendacion_id`; anything else it writes in server fields is discarded.
 - **Its own lifecycle.** It stays until the person dismisses it or acts on it (`dismiss_on: ["action_done"]`); it does not close on a timer or on the next phrase.
-- **Closed actions, none of them confirms.** `descartar` withdraws the card; `aceptar` only exists if the recommendation offers an action. The screen never receives `tool` or `args`: it returns only `recomendacion_id` in the `ui.action`. The server resolves the action by id (see [Treasury specialist](#treasury-specialist)).
+- **Closed actions, none of them confirms.** `descartar` withdraws the card; `aceptar` only exists if the recommendation offers an action. The screen never receives `tool` or `args`: it returns only `recomendacion_id` in the `ui.action`. The server resolves the action by id (see [Specialists by area](#specialists-by-area)).
 
 ## Autonomous rounds
 
-`Sesion.correrRonda(dominio, opciones)` runs one domain agent with nobody on the other side and without going through the router. The core can run rounds; there is no scheduler (when a round runs is up to whoever deploys, see [ADR-005](docs/adr/ADR-005-especialistas.md)). Today the only thing that triggers one is the web demo, which runs the treasury specialist's round when a session opens and when the person asks to "Revisar de nuevo". What a round can and cannot do:
+`Sesion.correrRonda(dominio, opciones)` runs one domain agent with nobody on the other side and without going through the router. The core can run rounds; there is no scheduler (when a round runs is up to whoever deploys, see [ADR-005](docs/adr/ADR-005-especialistas.md)). Today the only thing that triggers one is the web demo, which runs the treasury round when a session opens and any specialist's round when the person asks for it ("Revisar", "Revisar de nuevo" or "Revisar todos"). What a round can and cannot do:
 
 - **Read-only, enforced by the core and not by the prompt.** The model is not given the declaration of any `preparar_*` tool, even if the agent has them; if it calls one anyway it is blocked (`tool_bloqueada`, `motivo: "ronda_solo_lectura"`). `confirmar_*` stays as always. A round never produces `propuesta_guardada`. It also cannot show components that ask for a decision (`ConfirmationCard`, `Clarification`, `FormCard`), and `clarify` is not available.
 - **Marked in the core.** Every trace event of the run, `intencion_inicio` and `intencion_fin` included, carries `iniciada_por: "servidor"`. The mark belongs to the run, not to the session or the trace: a round and a person's turn can be interleaved without marking each other wrong. `Sesion.manejar` and `Sesion.comando` accept the same mark (`{ iniciadaPor: INICIADA_POR_SERVIDOR }`) for a command run by the server.
@@ -337,17 +337,57 @@ await sesion.correrRonda('tesoreria', { plantilla: PLANTILLA_RONDA_TESORERIA, va
 
 `plantilla`/`variables` and `consigna`/`contexto` are mutually exclusive. The trace carries `plantilla_id`, `plantilla_version` and the variable names, never their values. Runnable: `npm run ejemplo:plantilla`. Design in [ADR-005](docs/adr/ADR-005-especialistas.md), decision 15.
 
-## Treasury specialist
+## Specialists by area
 
-Status, stated literally: the treasury example has a specialist that advises with evidence and remembers outcomes. **It already shows in the web demo** (`npm run web:dev`), with the scripted model; with a real model only locally and with the demo's explicit opt-in. There is still no scheduler and no other specialists, and none of this was measured against a real model. You can also see it by running `npm run ejemplo:especialista` and in the tests. Details in [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md) (in Spanish) and [ADR-005](docs/adr/ADR-005-especialistas.md).
+Status, stated literally: the example ERP has ten specialists, one per area, that advise with evidence and remember outcomes. **They already show in the web demo** (`npm run web:dev`), with the scripted model; with a real model only locally and with the demo's explicit opt-in. There is still no scheduler, the prompts of the other nine copy treasury's, and none of this was measured against a real model. You can also see treasury by running `npm run ejemplo:especialista` and all of them in the tests. Details in [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md) (in Spanish), in the "Specialist" section of each [`docs/agentes/<area>.md`](docs/agentes/README.md) and in [ADR-005](docs/adr/ADR-005-especialistas.md).
+
+| Area (`name`) | What it detects | On accept |
+|---|---|---|
+| Treasury (`tesoreria`) | The payments account does not cover the due dates of the week; a deposit the bank credited with a different amount, or not credited; idle pesos | Prepares an internal transfer between your own accounts for the shortfall (the person confirms); the deposits open a read; idle pesos only advise |
+| Cash (`caja`) | A cash count whose difference between counted and expected is 10.00 USD or more | Opens that day's cash movements |
+| Collections (`cobranzas`) | A customer over their credit limit; invoices overdue for more than 60 days | Opens the customer's account statement |
+| Payments (`pagos`) | A supplier invoice loaded twice; an overdue supplier invoice | Opens a read (supplier statement or payables); it never prepares a payment |
+| Invoicing (`facturacion`) | An issued, overdue invoice with no collection applied | Opens the invoice detail |
+| Purchasing (`compras`) | An item below its minimum with no pending purchase order; a pending order past its supplier's lead time | Prepares a purchase order (the person confirms); the late order opens the pending orders |
+| Stock (`stock`) | An item with no stock; an item with less than 3 days of coverage | Opens the item sheet |
+| Pricing (`precios`) | A list price below cost; a margin below the minimum | Opens that item's price history in that list |
+| Sales (`ventas`) | A day whose sales fell below 60 % of the median for that weekday | Opens that day's sales summary |
+| Management (`gestion`) | It has no data of its own: it prioritizes the three most important alerts of the day, from the other areas | Opens the read of that alert; it never prepares anything |
+
+Only treasury and purchasing can end up writing, and only after the person confirms the `ConfirmationCard`; the other eight open a read and note the acceptance in their memory.
+
+### The treasury example
 
 - The server computes the situations (`sugerir_recomendaciones_tesoreria`); before spending a model call, the deployment queries them and drops those the memory marks as recently rejected. If none is left, there is no model round.
 - In the round (read-only role, spend and step caps) the model picks an allowed situation and shows it with `Recommendation`. `consejo` and `motivo` carry no digits; the evidence (value, origin and date) is built by the server, also from other readings of the same run that the model names by `source_id` (for example inflation); a foreign id is dropped and leaves a trace event.
 - The recommendation is recorded in memory as pending. When someone taps "Accept", the screen sends only `recomendacion_id`: the server resolves the destination (a `preparar_*` or a read, never a `confirmar_*`), checks the permission of the accepting person's role and prepares the operation as if that person had asked for it; confirmation is still a tap on the `ConfirmationCard`. "Dismiss" records a rejection.
-- In the web, the round runs when the session opens and on "Revisar de nuevo" (`POST /api/sesion/[id]/especialista/ronda`); `GET /api/sesion/[id]/especialista` returns the state and `DELETE /api/sesion/[id]/especialista/memoria` deletes what it remembers. Each demo session has its own deployment (its ERP, its memory and its recommendation registry), so nothing is shared between visitors. "Accept" and "Dismiss" go through the usual `/mensaje` route, with only the `recomendacion_id`.
 - The destination lives in a per-tenant registry in the `Orquestador` with its own validity (24 hours by default, independent of the 15-minute proposal TTL), outside the session snapshot.
 
 Runnable: `npm run ejemplo:especialista`.
+
+### In the web demo
+
+- The mesa lists the ten specialists with their state. Opening the session runs only the treasury round; opening another one runs its round, one at a time per session, and "Revisar todos" runs the missing ones in series.
+- Routes, per specialist (`nombre` is one of the ten; any other name gets a 404): `GET /api/sesion/[id]/especialista/[nombre]` returns its state and what it remembers, `POST /api/sesion/[id]/especialista/[nombre]/ronda` runs its round and `DELETE /api/sesion/[id]/especialista/[nombre]/memoria` deletes what it remembers. "Accept" and "Dismiss" go through the usual `/mensaje` route, with only the `recomendacion_id`.
+- Each demo session has its own deployment (its ERP, its memory and its recommendation registry), so nothing is shared between visitors, and what one specialist remembers does not reach another.
+
+### Define a specialist
+
+What distinguishes one specialist from another is its definition; the detection, the memory and the round with caps and read-only role are common. `definirEspecialista` (in `@agentic-erp/core`) validates the name and builds the definition, with its tool name `sugerir_recomendaciones_<name>`, its round template `ronda_<name>`, and its user `especialista_<name>`; `crearCatalogoEspecialistas` freezes the list and rejects repeated names, and `obtenerEspecialista` looks one up.
+
+```ts
+import { crearCatalogoEspecialistas, definirEspecialista, obtenerEspecialista } from '@agentic-erp/core';
+
+const garantias = definirEspecialista({
+  nombre: 'garantias',
+  titulo: 'Garantías',
+  consigna: 'Revisá las situaciones de garantías que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
+});
+const catalogo = crearCatalogoEspecialistas([garantias]);
+obtenerEspecialista('garantias', catalogo).herramientaDeteccion; // 'sugerir_recomendaciones_garantias'
+```
+
+The definition is not enough: the ERP also has to expose the read-only tool `sugerir_recomendaciones_garantias` (the situations and their evidence are computed there, by the server) and the area's agent has to include it and the `Recommendation` component. The ten of the example are in [`examples/erp-sintetico/src/catalogo-especialistas.ts`](examples/erp-sintetico/src/catalogo-especialistas.ts); `correrRondaEspecialista(nombre, despliegue, opciones)` runs the round of any of them (see [`docs/ejemplos/especialista.md`](docs/ejemplos/especialista.md)).
 
 ## Step-up
 
@@ -400,10 +440,10 @@ What does not leave: tool arguments, the person's text (unless you pass `incluir
 
 - Unit and integration tests per package.
 - `tests/seguridad.test.ts`: the model never receives the token or the confirmation credential (nor the field name), amounts come from the server, the model cannot confirm, and the token and the confirmation credential do not remain in the traces.
-- `apps/web`: 211 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
+- `apps/web`: 226 unit and component tests (GenUI renderer, demo server, session limits, security headers), part of `npm run check`.
 - `npm run e2e`: browser tests of the web demo with Playwright (walkthroughs, credential and token handling, keyboard and narrow screens, CSP violations). They build and start the app, are not part of `npm run check`, and need Chromium once: `npx playwright install chromium` from `apps/web`.
 - Golden evals: 73 phrases with the router plan, tools used and expected component; they run offline and are part of `npm run check`.
-- Specialist round cases: 13 cases (separate from the 73 phrases) that run the treasury specialist with a scripted model; same command, same offline run.
+- Specialist round cases: 36 cases (separate from the 73 phrases) that run the ten specialists with a scripted model; same command, same offline run.
 - `tests/seguridad.test.ts` also covers the specialist flow end to end (round, accept, confirm): the token, the confirmation credential, the reason and the recommendation's destination never reach the model.
 - Round templates: `packages/core/tests/plantillaRonda.test.ts`, plus the round, trace and security cases in `tests/rondas.test.ts` and `tests/seguridad.test.ts` (a hostile value reaches the model as delimited data and never reaches the trace).
 
@@ -428,13 +468,13 @@ Runs against real models are added with `npm run eval:real` (see the thresholds 
 
 ### Specialist round cases
 
-Besides the 73 phrases, `npm run eval` runs 13 round cases from `evals/rondas.json`; they are counted and reported on their own (their own section in `evals/reportes/ultimo.md` and `ultimo.json`, and their own line in the summary). Each case sets the specialist's initial memory, the day of the round, the fixed value of the indicator, the adjustments to the ERP data when a situation is not triggered by the seed, the model's script and the expected outcome. They cover the four treasury situations, inflation as extra evidence, a round with no news, rounds silenced by a recent rejection (and one whose rejection is old, so the situation comes back), a round where the server finds nothing, a blocked `preparar_*` attempt, a digit in the advice corrected on retry, and a foreign `source_id` as extra evidence.
+Besides the 73 phrases, `npm run eval` runs 36 round cases from `evals/rondas.json` (13 for treasury and 2 or 3 for each of the other nine specialists); they are counted and reported on their own (their own section in `evals/reportes/ultimo.md` and `ultimo.json`, and their own line in the summary). Each case sets the specialist's initial memory, the day of the round, the fixed value of the indicator, the adjustments to the ERP data when a situation is not triggered by the seed, the model's script and the expected outcome. They cover the four treasury situations and the situations of the other nine specialists (each one's recommendation with its destination, and the silence after a recent rejection), inflation as extra evidence, a round with no news, rounds silenced by a recent rejection (and one whose rejection is old, so the situation comes back), a round where the server finds nothing, a blocked `preparar_*` attempt, a digit in the advice corrected on retry, and a foreign `source_id` as extra evidence.
 
 Each case checks: the outcome (recommendation, no news, or no round because the server's pre-check or the memory silenced it, with zero model calls); that every evidence value resolves to a read of that round, compared against what the servers returned; that `consejo` and `motivo` have no digits; that the registered destination is a `preparar_*` or a read, never `confirmar_*`; that the round's trace has no `propuesta_guardada`, no calls to `preparar_*` or `confirmar_*`, and every event is marked `iniciada_por: servidor`; that spend and steps are within the caps; and that every envelope is valid. With the script it also checks that no token reaches the model and that no script step is left unused. Offline requires 100 %. With a real model (`--proveedor=openai`) the cases run too, without requiring the exact trajectory (only the type of outcome and the guarantees), and the cases that depend on a script that misbehaves on purpose are skipped; they are reported without a threshold, and there are no published results against a real model. To run only these: `npm run eval -- --filtro=ron`.
 
 ## Pending
 
-- A scheduler for rounds and the specialists for the other nine areas (ADR-005): today a single round (treasury) is triggered from the web demo, with no scheduler.
+- A scheduler for rounds (ADR-005): today rounds are triggered from the web demo or by whoever deploys, with no scheduler. Also pending: adapting the prompts of the nine specialists beyond treasury, and running any of them against a real model.
 - More domain examples, and published results of evals against real models (the runner and its thresholds exist; there are no published results or scheduled run yet).
 
 ## License
