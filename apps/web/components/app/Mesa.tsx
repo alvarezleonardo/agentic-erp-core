@@ -5,7 +5,7 @@ import { GenUiRenderer } from '@/components/genui/GenUiRenderer';
 import { Procedencia } from '@/components/genui/Procedencia';
 import type { Controlador, EstadoApp } from '@/lib/cliente/controlador';
 import { EntradaDeComprobante } from './EntradaDeComprobante';
-import { EspecialistaTesoreria } from './EspecialistaTesoreria';
+import { Especialistas } from './Especialistas';
 import { ParteDelDia } from './ParteDelDia';
 import { mesaVacia, Tesis } from './Tesis';
 
@@ -47,7 +47,7 @@ export function Mesa({ estado, controlador, visible }: { estado: EstadoApp; cont
 
   // Lo que se pidio desde el parte y no es un comprobante (un detalle, una tabla) se trae a la vista: el parte queda plegado arriba.
   const ultimo = estado.turnos.at(-1);
-  const desdeParte = ultimo?.desdeParte === true || ultimo?.desdeEspecialista === true;
+  const desdeParte = ultimo?.desdeParte === true || ultimo?.desdeEspecialista !== undefined;
   useLayoutEffect(() => {
     if (mesa.version === versionAtendida.current) return;
     if (!visible) return;
@@ -92,9 +92,9 @@ export function Mesa({ estado, controlador, visible }: { estado: EstadoApp; cont
         </div>
       ) : null}
 
-      {estado.especialista ? (
+      {Object.keys(estado.especialistas).length > 0 ? (
         <div className="mb-5">
-          <EspecialistaTesoreria estado={estado} controlador={controlador} />
+          <Especialistas estado={estado} controlador={controlador} />
         </div>
       ) : null}
 

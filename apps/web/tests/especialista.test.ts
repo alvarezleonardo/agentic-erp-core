@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GET as especialistaRuta } from '../app/api/sesion/[id]/especialista/route';
-import { DELETE as memoriaRuta } from '../app/api/sesion/[id]/especialista/memoria/route';
-import { POST as rondaRuta } from '../app/api/sesion/[id]/especialista/ronda/route';
+import { GET as especialistaRuta } from '../app/api/sesion/[id]/especialista/[nombre]/route';
+import { DELETE as memoriaRuta } from '../app/api/sesion/[id]/especialista/[nombre]/memoria/route';
+import { POST as rondaRuta } from '../app/api/sesion/[id]/especialista/[nombre]/ronda/route';
 import { GET as garantiasRuta } from '../app/api/sesion/[id]/garantias/route';
 import { POST as mensajeRuta } from '../app/api/sesion/[id]/mensaje/route';
 import { POST as crearSesionRuta } from '../app/api/sesion/route';
@@ -20,7 +20,7 @@ afterEach(async () => {
   await reiniciarRegistro();
 });
 
-const ctxDe = (id: string) => ({ params: Promise.resolve({ id }) });
+const ctxDe = (id: string, nombre = 'tesoreria') => ({ params: Promise.resolve({ id, nombre }) });
 async function nueva(): Promise<RespuestaCrearSesion> {
   const res = await crearSesionRuta(new Request('http://web.test/api/sesion', { method: 'POST' }));
   expect(res.status).toBe(201);
@@ -30,9 +30,9 @@ const vistaDe = async (res: Response): Promise<VistaEspecialista> => {
   expect(res.status).toBe(200);
   return ((await res.json()) as RespuestaEspecialista).especialista;
 };
-const estadoDe = async (id: string): Promise<VistaEspecialista> => vistaDe(await especialistaRuta(new Request('http://web.test/e'), ctxDe(id)));
-const revisar = async (id: string): Promise<VistaEspecialista> => vistaDe(await rondaRuta(new Request('http://web.test/r', { method: 'POST' }), ctxDe(id)));
-const borrar = async (id: string): Promise<VistaEspecialista> => vistaDe(await memoriaRuta(new Request('http://web.test/m', { method: 'DELETE' }), ctxDe(id)));
+const estadoDe = async (id: string, nombre = 'tesoreria'): Promise<VistaEspecialista> => vistaDe(await especialistaRuta(new Request('http://web.test/e'), ctxDe(id, nombre)));
+const revisar = async (id: string, nombre = 'tesoreria'): Promise<VistaEspecialista> => vistaDe(await rondaRuta(new Request('http://web.test/r', { method: 'POST' }), ctxDe(id, nombre)));
+const borrar = async (id: string, nombre = 'tesoreria'): Promise<VistaEspecialista> => vistaDe(await memoriaRuta(new Request('http://web.test/m', { method: 'DELETE' }), ctxDe(id, nombre)));
 
 let n = 0;
 /** Lo que manda la pantalla al tocar Aceptar o Descartar: el identificador de la recomendacion y nada mas. */
@@ -343,21 +343,18 @@ describe('Controlador: especialista', () => {
       const metodo = init?.method ?? 'GET';
       llamadas.push({ url, metodo, ...(typeof init?.body === 'string' ? { cuerpo: init.body } : {}) });
       if (url === '/api/sesion') return crearSesionRuta(new Request('http://web.test/api/sesion', { method: 'POST' }));
-      const m = /^\/api\/sesion\/([^/]+)\/(mensaje|garantias|especialista(?:\/ronda|\/memoria)?)$/.exec(url);
+      const m = /^\/api\/sesion\/([^/]+)\/(mensaje|garantias|especialista\/[a-z]+(?:\/ronda|\/memoria)?)$/.exec(url);
       if (!m) throw new Error(`url inesperada ${url}`);
-      const ctx = ctxDe(decodeURIComponent(m[1]!));
+      const nombre = /especialista\/([a-z]+)/.exec(m[2]!)?.[1];
+      const ctx = ctxDe(decodeURIComponent(m[1]!), nombre);
       const req = (): Request => new Request(`http://web.test${url}`, { method: metodo, ...(init?.body ? { body: init.body as string } : {}) });
       switch (m[2]) {
         case 'mensaje':
           return mensajeRuta(req(), ctx);
         case 'garantias':
           return garantiasRuta(req(), ctx);
-        case 'especialista':
-          return especialistaRuta(req(), ctx);
-        case 'especialista/ronda':
-          return rondaRuta(req(), ctx);
         default:
-          return memoriaRuta(req(), ctx);
+          return m[2]!.endsWith('/ronda') ? rondaRuta(req(), ctx) : m[2]!.endsWith('/memoria') ? memoriaRuta(req(), ctx) : especialistaRuta(req(), ctx);
       }
     }) as typeof fetch;
   }
@@ -367,11 +364,11 @@ describe('Controlador: especialista', () => {
     await c.iniciar();
     const e = c.obtener();
     expect(e.error).toBeUndefined();
-    expect(e.especialista?.estado).toBe('recomendacion');
+    expect(e.especialistas['tesoreria']?.estado).toBe('recomendacion');
     expect(e.turnos).toEqual([]);
     expect(e.traza.some((ev) => ev.evento === 'recomendacion_emitida')).toBe(true);
     expect(e.traza.every((ev) => ev['iniciada_por'] === INICIADA_POR_SERVIDOR)).toBe(true);
-    expect(e.especialista).not.toHaveProperty('traza');
+    expect(e.especialistas['tesoreria']).not.toHaveProperty('traza');
   });
 
   it('aceptar manda solo el recomendacion_id con el rol elegido; si el servidor no la resuelve, la tarjeta sigue y se ve el aviso', async () => {
@@ -379,34 +376,34 @@ describe('Controlador: especialista', () => {
     const c = new Controlador({ fetch: fetchLocal(llamadas), ahora: Date.now });
     await c.iniciar();
     c.elegirRolEspecialista('gerente');
-    const r = c.obtener().especialista!.recomendacion!;
+    const r = c.obtener().especialistas['tesoreria']!.recomendacion!;
     await c.accionarRecomendacion({ v: '1.1', type: 'ui.action', message_id: 'm_ctl_1', intent_id: r.intentId, action_id: 'aceptar', recomendacion_id: r.id } as never);
     const enviado = JSON.parse(llamadas.filter((l) => l.url.endsWith('/mensaje')).at(-1)!.cuerpo!) as { rol: string; mensaje: Obj };
     expect(enviado.rol).toBe('gerente');
     expect(Object.keys(enviado.mensaje)).not.toEqual(expect.arrayContaining(['tool']));
     expect(JSON.stringify(enviado.mensaje)).not.toMatch(/"(tool|args|comando)"/);
     const e = c.obtener();
-    expect(e.turnos[0]).toMatchObject({ desdeEspecialista: true, rol: 'gerente', estado: 'listo' });
+    expect(e.turnos[0]).toMatchObject({ desdeEspecialista: 'tesoreria', rol: 'gerente', estado: 'listo' });
     expect(e.mesa.items.map((i) => i.sobre['component'])).toEqual(['ConfirmationCard']);
-    expect(e.especialista).toMatchObject({ estado: 'resuelta', desenlace: 'aceptada' });
+    expect(e.especialistas['tesoreria']).toMatchObject({ estado: 'resuelta', desenlace: 'aceptada' });
     expect(e.garantias?.todasOk).toBe(true);
   });
 
   it('descartar y revisar de nuevo: la siguiente ronda no repite y la pantalla recibe lo silenciado; borrar vacia la memoria', async () => {
     const c = new Controlador({ fetch: fetchLocal(), ahora: Date.now });
     await c.iniciar();
-    const r = c.obtener().especialista!.recomendacion!;
+    const r = c.obtener().especialistas['tesoreria']!.recomendacion!;
     await c.accionarRecomendacion({ v: '1.1', type: 'ui.action', message_id: 'm_ctl_2', intent_id: r.intentId, action_id: 'descartar', recomendacion_id: r.id } as never);
-    expect(c.obtener().especialista?.estado).toBe('resuelta');
+    expect(c.obtener().especialistas['tesoreria']?.estado).toBe('resuelta');
     const trazaAntes = c.obtener().traza.length;
     await c.revisarEspecialista();
     const e = c.obtener();
-    expect(e.especialista?.silenciadas.map((s) => s.situacion)).toEqual(['pagos_sin_cobertura']);
-    expect(e.especialista?.estado).toBe('recomendacion');
+    expect(e.especialistas['tesoreria']?.silenciadas.map((s) => s.situacion)).toEqual(['pagos_sin_cobertura']);
+    expect(e.especialistas['tesoreria']?.estado).toBe('recomendacion');
     expect(e.traza.length).toBeGreaterThan(trazaAntes);
-    expect(e.especialistaOcupado).toBe(false);
+    expect(e.especialistasOcupados).toEqual([]);
     await c.borrarMemoriaEspecialista();
-    expect(c.obtener().especialista).toMatchObject({ estado: 'memoria_borrada', memoria: { recuerdos: [] } });
+    expect(c.obtener().especialistas['tesoreria']).toMatchObject({ estado: 'memoria_borrada', memoria: { recuerdos: [] } });
   });
 
   it('si la ronda sigue en segundo plano (modelo real), consulta hasta que termina y entrega su traza una sola vez', async () => {
@@ -421,13 +418,13 @@ describe('Controlador: especialista', () => {
         const { traza, ...vista } = c.especialista;
         return Response.json({ ...c, especialista: { ...vista, estado: 'revisando', recomendacion: undefined } }, { status: 201 });
       }
-      if (url.endsWith('/especialista') && ++consultas < 3) return Response.json({ especialista: { ...((await res.json()) as RespuestaEspecialista).especialista, estado: 'revisando' } });
+      if (url.endsWith('/especialista/tesoreria') && ++consultas < 3) return Response.json({ especialista: { ...((await res.json()) as RespuestaEspecialista).especialista, estado: 'revisando' } });
       return res;
     }) as typeof fetch;
     const c = new Controlador({ fetch: falso, ahora: Date.now, esperar: async (ms) => void esperas.push(ms) });
     await c.iniciar();
-    expect(c.obtener().especialista?.estado).toBe('revisando');
-    await vi.waitFor(() => expect(c.obtener().especialista?.estado).toBe('recomendacion'));
+    expect(c.obtener().especialistas['tesoreria']?.estado).toBe('revisando');
+    await vi.waitFor(() => expect(c.obtener().especialistas['tesoreria']?.estado).toBe('recomendacion'));
     expect(consultas).toBe(3);
     expect(esperas.length).toBe(3);
   });

@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { ContractValidator, type Sesion } from '@agentic-erp/core';
 import { contextoDe, crearDespliegue, HOY, type Despliegue, type OpcionesErp } from '@ejemplo/erp-sintetico';
 import { directorioContratos } from './contratos';
-import { ESTADO_INICIAL_ESPECIALISTA, RegistroRecomendacionesDeLaDemo, type EstadoInternoEspecialista } from './especialista';
+import { RegistroRecomendacionesDeLaDemo, type EstadoInternoEspecialista } from './especialista';
 import { crearProveedorReal, estadoModoReal } from './modoReal';
 import { ProveedorDeSesion } from './proveedor';
 import { TrazaEnVivo } from './trazaEnVivo';
@@ -35,8 +35,8 @@ export class SesionWeb {
   /** Lo que se le emitio a la superficie como traza, tal cual salio. */
   trazaEmitida = '';
   ultimoUso: number;
-  /** Estado de la ronda del especialista de tesoreria de esta sesion (la memoria vive en el despliegue de la sesion, no se comparte). */
-  readonly especialista: EstadoInternoEspecialista = ESTADO_INICIAL_ESPECIALISTA();
+  /** Estado de la ronda de cada especialista de esta sesion, por nombre (la memoria vive en el despliegue de la sesion, no se comparte). Se crea a demanda: ver `estadoDe`. */
+  readonly especialistas = new Map<string, EstadoInternoEspecialista>();
   /** Registro de recomendaciones de esta sesion, si el despliegue se armo con uno que se puede vaciar. */
   registroRecomendaciones?: RegistroRecomendacionesDeLaDemo;
   cerrada = false;

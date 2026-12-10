@@ -121,8 +121,8 @@ export async function generarEjemplosCompletos(): Promise<Ejemplo[]> {
       if (!sobre) throw new Error(`Catalogo de ejemplos: ${p.fraseId} no produjo un ${p.componente}`);
       ejemplos.push({ componente: p.componente, fraseId: p.fraseId, frase: entrada.texto, rol: entrada.rol, pasos, sobre, ahoraDelServidor, origen: 'corrida' });
     }
-    // El décimo componente sale de la ronda del especialista de tesoreria, no de una frase: la corre el servidor, con el modelo guionado y sin red.
-    const ronda = await sw.ejecutar(() => correrRondaDeLaSesion(sw));
+    // El décimo componente sale de la ronda de un especialista (el de tesoreria), no de una frase: la corre el servidor, con el modelo guionado y sin red.
+    const ronda = await sw.ejecutar(() => correrRondaDeLaSesion(sw, 'tesoreria'));
     if (ronda.estado !== 'recomendacion' || !ronda.recomendacion) throw new Error(`Catalogo de ejemplos: la ronda del especialista no produjo una Recommendation (estado ${ronda.estado})`);
     ejemplos.push({ componente: 'Recommendation', fraseId: 'ronda-tesoreria', frase: '', rol: '', pasos: [], sobre: ronda.recomendacion.sobre, ahoraDelServidor, origen: 'ronda' });
     return ejemplos;
