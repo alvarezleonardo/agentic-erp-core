@@ -1,6 +1,6 @@
 # ADR-005: Especialistas por área que asesoran con evidencia, sin ejecutar
 
-- Estado: aceptado, implementado en parte. Hecho: memoria y almacén, rondas con marca de origen en el núcleo, servidor de indicadores (valor fijo y consulta real), componente `Recommendation`, y el especialista de tesorería en el núcleo y en `examples/erp-sintetico` con su ejemplo ejecutable, `docs/ejemplos/especialista.md` y los README. Hecho también: la web lo muestra (`apps/web`: ronda al abrir la sesión con el modelo guionado, aceptar y descartar por id, "Revisar de nuevo" y la vista y el borrado de la memoria). Hecho también: los casos de eval de rondas y la prueba de seguridad del flujo completo. Falta: el respaldo con el archivo de IPC del INDEC.
+- Estado: aceptado, implementado salvo el respaldo del INDEC y el planificador de rondas. Hecho: memoria y almacén, rondas con marca de origen en el núcleo, servidor de indicadores (valor fijo y consulta real), componente `Recommendation`, la definición y el catálogo de especialistas en el núcleo (decisión 16) y los diez especialistas del ERP de ejemplo, uno por área (tesorería, caja, cobranzas, pagos, facturación, compras, stock, precios, ventas y gestión), cada uno con su herramienta `sugerir_recomendaciones_<area>`, su ejemplo ejecutable (`docs/ejemplos/especialista.md`) y su sección en `docs/agentes/<area>.md`. Hecho también: la web los muestra y opera a los diez (`apps/web`: selector en la mesa, rondas a pedido y en serie con el modelo guionado, "Revisar todos", aceptar y descartar por id y la vista y el borrado de la memoria de cada uno), los casos de eval de rondas (36) y la prueba de seguridad del flujo completo. Falta: el respaldo con el archivo de IPC del INDEC y un planificador de rondas. Las consignas de los nueve especialistas que no son tesorería copian la de tesorería con el área cambiada, y nada se midió contra un modelo real.
 - Relacionada con: ADR-001, ADR-002, ADR-003
 
 ## Contexto
@@ -34,7 +34,7 @@ Se quiere dar un paso más: que cada área tenga un especialista que trabaje por
 11. **Sin red por defecto.** Las pruebas, los evals guionados y la demo usan un valor fijo del indicador guardado en el repo. La consulta real es opcional y explícita, igual que el modo con modelo real.
 12. **Contenido de terceros.** Hoy no hay tratamiento de texto no confiable en el repo; la defensa es de arquitectura (el modelo no confirma ni fija montos). En esta etapa la tool de indicadores devuelve solo números, fechas y valores de listas cerradas, nunca texto libre de la fuente, con lo cual no abre un canal de instrucciones inyectadas. Leer documentación del sistema, que sí trae texto libre, queda fuera de este ADR y necesitará uno propio.
 13. **Dónde corren.** En la demo pública las rondas corren con el modelo guionado: deterministas y sin red. Con un modelo real, solo en local y con activación explícita, igual que hoy (`apps/web/lib/servidor/modoReal.ts`, variable `AGENTIC_WEB_MODO_REAL`).
-14. **Alcance de la primera porción: un solo especialista, tesorería,** que hoy tiene 7 de las 15 tools posibles (seis de lectura, entre ellas `sugerir_recomendaciones_tesoreria` y `consultar_indicador`, y `preparar_transferencia_interna`; en una ronda solo usa las de lectura).
+14. **Alcance de la primera porción: un solo especialista, tesorería** (después se sumaron los de las otras nueve áreas, ver decisión 16 y el estado), que en esa primera porción tenía 7 de las 15 tools posibles (seis de lectura, entre ellas `sugerir_recomendaciones_tesoreria` y `consultar_indicador`, y `preparar_transferencia_interna`; en una ronda solo usa las de lectura).
 15. **Plantillas de prompt con variables para las rondas.** Cuando una ronda necesita pasarle algo variable al especialista, se usa siempre el mismo prompt: una `PlantillaRonda` inmutable (`packages/core/src/plantillaRonda.ts`), definida con `definirPlantillaRonda`, con la idea de `PromptTemplate` de LangChain pero sin dependencias y mucho más chica.
     - **Forma.** `id` (minúsculas, dígitos, guion y guion bajo), `version` (entero positivo), texto de la consigna y del contexto con marcadores `{{nombre}}` y las variables declaradas: nombre (`^[a-z][a-z0-9_]{0,31}$`), descripción, obligatoria u opcional con valor por defecto, y largo máximo. No hay condicionales, bucles ni filtros: solo sustitución.
     - **Versión entera.** Cada cambio de texto o de variables sube la versión en uno. Semver promete compatibilidad entre versiones, y para un prompt no hay una noción útil de "compatible": cualquier cambio de redacción puede mover lo que hace el modelo. Un entero se ordena y se compara sin ambigüedad y alcanza para reconstruir, desde la traza, qué texto vio el modelo.
@@ -79,13 +79,13 @@ Se quiere dar un paso más: que cada área tenga un especialista que trabaje por
 
 - Una recomendación es texto de un modelo: puede ser mala aunque la evidencia sea correcta. Por eso no ejecuta nada y muestra la evidencia al lado.
 - Si la fuente de indicadores no contesta, la recomendación puede apoyarse en un dato viejo; se marca como tal, pero el criterio de cuánta antigüedad tolerar queda para la implementación.
-- Sin probar todavía: nada de esto está implementado ni medido contra un modelo real.
+- Sin probar todavía: nada de esto está medido contra un modelo real. Con diez especialistas, la diferencia entre áreas está en las reglas del servidor, no en las consignas, que son la misma con el área cambiada.
 
 ## Qué queda afuera
 
 - Leer documentación del sistema (RAG).
 - Portar el paquete de métricas y anomalías.
-- Extender el esquema a las otras nueve áreas.
+- Extender el esquema a las otras nueve áreas. **Hecho** después de este ADR: ver la decisión 16 y el estado.
 - Un planificador de rondas.
 - Más indicadores (tipo de cambio, tasas, CER, UVA).
 - Configuración de metas y umbrales por tenant.
@@ -102,9 +102,10 @@ Un pull request por paso, en este orden:
 6. Ejemplo: especialista de tesorería de punta a punta, evals nuevos y actualización de los README. Hecho: núcleo (aceptar por id, evidencia de varias lecturas, ganchos), ejemplo, README, la web y los evals de rondas (`evals/rondas.json`).
 
 7. Plantillas de prompt con variables para las rondas, y la ronda de tesorería migrada a una (decisión 15) (hecho).
+8. Catálogo de especialistas en el núcleo (decisión 16), los especialistas de las otras nueve áreas en el ERP de ejemplo y su vista en la demo web (hecho). Queda el planificador de rondas, que decide quien despliega.
 
 ## Cómo se va a verificar
 
 - Pruebas de seguridad nuevas: una ronda nunca produce `propuesta_guardada` ni llama a `preparar_*` o `confirmar_*`; `consejo` y `motivo` no tienen dígitos; cada evidencia resuelve a una fuente de la ronda; la memoria no contiene texto libre ni montos; el gasto de la ronda respeta su tope. **Hecho:** `tests/rondas.test.ts`, `packages/core/tests/recomendaciones.test.ts`, `examples/erp-sintetico/tests/especialista.test.ts` y, para el flujo completo (ronda, aceptar, confirmar con credencial y motivo), `tests/seguridad.test.ts`: ni el token, ni la credencial de confirmación, ni el motivo, ni el destino llegan al modelo.
-- Un tipo de caso de eval nuevo, con memoria inicial, fecha de referencia y valor fijo del indicador. **Hecho:** `evals/rondas.json` y `evals/rondas.ts`, 13 casos que corren en `npm run eval` y `npm run check`, con sección propia en el reporte (las 73 frases no cambian). Con un modelo real los casos corren sin exigir la trayectoria exacta; todavía no se corrieron contra un modelo real y no hay resultados.
+- Un tipo de caso de eval nuevo, con memoria inicial, fecha de referencia y valor fijo del indicador. **Hecho:** `evals/rondas.json` y `evals/rondas.ts`, 36 casos (13 de tesorería y 2 o 3 de cada uno de los otros nueve especialistas) que corren en `npm run eval` y `npm run check`, con sección propia en el reporte (las 73 frases no cambian). Con un modelo real los casos corren sin exigir la trayectoria exacta; todavía no se corrieron contra un modelo real y no hay resultados.
 - Plantillas de ronda: `packages/core/tests/plantillaRonda.test.ts` (definición inválida, faltante, sobrante, largo, sin re-expansión, delimitadores neutralizados), `tests/rondas.test.ts` (ronda con plantilla, exclusión mutua, la traza lleva id, versión y nombres, sin valores) y `tests/seguridad.test.ts` (un valor hostil llega como dato delimitado y no abre tools ni pasa a la traza).
