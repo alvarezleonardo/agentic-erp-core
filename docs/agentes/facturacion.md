@@ -54,3 +54,11 @@ Falta el motivo, así que el agente lo pide (`FormCard`) en lugar de inventarlo.
 > qué le emitimos a Gómez Hnos. en marzo
 
 Esta frase no la resuelve una regla del router sino el modelo, que la manda al área de facturación. Ve las facturas de ese cliente en el mes (`DataTable`).
+
+## Especialista
+
+El área tiene un especialista (`facturacion`) que corre una ronda por su cuenta, sin persona y de solo lectura. El servidor detecta la situación con una regla fija (`sugerir_recomendaciones_facturacion`, hasta tres recomendaciones) y el modelo la muestra con una `Recommendation`; las cifras de la evidencia las calcula el servidor.
+
+- `factura_sin_cobro`: factura emitida, vencida y sin ningún cobro aplicado (una nota de crédito no cuenta como cobro). Mira por factura, no por cliente: de eso se ocupa cobranzas. Salen las más atrasadas primero; prioridad alta si lleva más de 30 días vencida, media si no. Lleva al detalle de la factura (`obtener_factura`).
+
+Al aceptar, la recomendación solo abre esa lectura y anota la aceptación en la memoria; no prepara ninguna nota de crédito ni registra nada.

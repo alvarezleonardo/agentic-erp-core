@@ -25,7 +25,7 @@ const evento = (especialista: string, tipo: EventoRecomendacion['tipo'] = 'emiti
 });
 
 describe('catálogo de especialistas', () => {
-  it('incluye tesorería y no se puede modificar', () => {
+  it('trae tesorería y no se puede modificar', () => {
     expect(ESPECIALISTAS.map((e) => e.nombre)).toContain('tesoreria');
     expect(obtenerEspecialista('tesoreria')).toBe(DEFINICION_TESORERIA);
     expect(Object.isFrozen(ESPECIALISTAS)).toBe(true);
@@ -88,8 +88,8 @@ describe('memoria de cualquier especialista del catálogo', () => {
 
   it('con el catálogo por defecto, un especialista que todavía no está se ignora', async () => {
     const servicio = new ServicioEspecialistas();
-    await servicio.alRecomendacion(evento('stock'));
-    expect((await servicio.cargar('demo', 'stock')).recomendaciones).toEqual([]);
+    await servicio.alRecomendacion(evento('logistica'));
+    expect((await servicio.cargar('demo', 'logistica')).recomendaciones).toEqual([]);
   });
 
   it('fijarSilencio actúa sobre el especialista pedido y por defecto sobre tesorería', async () => {

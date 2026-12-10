@@ -115,6 +115,13 @@ export const TOOLS: DefTool[] = [
     manejar: (a, _c, erp) => ({ ...erp.obtenerArticulo(a['articulo_id']) }),
   },
   {
+    nombre: 'sugerir_recomendaciones_stock',
+    descripcion:
+      'Situaciones de stock que merecen un consejo, detectadas con reglas del servidor: artículos sin existencia y artículos cuya existencia cubre muy pocos días de demanda. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesStock() }),
+  },
+  {
     nombre: 'preparar_ajuste_stock',
     descripcion: 'Prepara el ajuste de la existencia de un artículo (conteo físico, rotura, hallazgo). No cambia nada hasta que la persona confirma. Indicá existencia_nueva o variacion, y el motivo.',
     esquema: entrada({ articulo_id: { type: 'string' }, existencia_nueva: { type: 'integer', minimum: 0 }, variacion: { type: 'integer' }, motivo: { type: 'string', minLength: 3, maxLength: 120 } }, ['articulo_id', 'motivo']),
@@ -134,6 +141,13 @@ export const TOOLS: DefTool[] = [
     descripcion: 'Qué comprar: los artículos bajo el mínimo con la cantidad sugerida y su costo estimado, opcionalmente de un solo proveedor.',
     esquema: entrada({ proveedor_id: { type: 'string' } }),
     manejar: (a, _c, erp) => ({ ...erp.sugerirCompra(a['proveedor_id']) }),
+  },
+  {
+    nombre: 'sugerir_recomendaciones_compras',
+    descripcion:
+      'Situaciones de compras que merecen un consejo, detectadas con reglas del servidor: artículos bajo el mínimo sin orden de compra pendiente (con la cantidad y el proveedor que calcula el servidor) y órdenes pendientes que superaron el plazo de entrega de su proveedor. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesCompras() }),
   },
   {
     nombre: 'preparar_orden_compra',
@@ -210,6 +224,13 @@ export const TOOLS: DefTool[] = [
     manejar: (a, c, erp) => ({ ...erp.prepararNotaCredito(a, c) }),
   },
   { nombre: 'confirmar_nota_credito', descripcion: 'Confirma una nota de crédito preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('nota_credito', a, c, pm)) }) },
+  {
+    nombre: 'sugerir_recomendaciones_facturacion',
+    descripcion:
+      'Situaciones de facturación que merecen un consejo, detectadas con reglas del servidor: facturas emitidas, vencidas y sin ningún cobro aplicado, las más atrasadas primero. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesFacturacion() }),
+  },
   // ---- clientes y cobranzas
   {
     nombre: 'estado_cuenta_cliente',
@@ -236,6 +257,13 @@ export const TOOLS: DefTool[] = [
     manejar: (a, c, erp) => ({ ...erp.prepararCobranza(a, c) }),
   },
   { nombre: 'confirmar_cobranza', descripcion: 'Confirma una cobranza preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('cobranza', a, c, pm)) }) },
+  {
+    nombre: 'sugerir_recomendaciones_cobranzas',
+    descripcion:
+      'Situaciones de cobranzas que merecen un consejo, detectadas con reglas del servidor: clientes que superaron su límite de crédito y clientes con deuda vencida de más de 60 días. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesCobranzas() }),
+  },
   // ---- pagos a proveedores
   {
     nombre: 'buscar_proveedores',
@@ -283,6 +311,13 @@ export const TOOLS: DefTool[] = [
     manejar: (a, c, erp) => ({ ...erp.prepararPagoProveedor(a, c) }),
   },
   { nombre: 'confirmar_pago_proveedor', descripcion: 'Confirma un pago a proveedor preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('pago_proveedor', a, c, pm)) }) },
+  {
+    nombre: 'sugerir_recomendaciones_pagos',
+    descripcion:
+      'Situaciones de pagos a proveedores que merecen un consejo, detectadas con reglas del servidor: facturas de proveedor cargadas más de una vez y facturas vencidas con saldo por pagar. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesPagos() }),
+  },
   // ---- tesorería y bancos
   {
     nombre: 'listar_cuentas_bancarias',
@@ -353,6 +388,13 @@ export const TOOLS: DefTool[] = [
     descripcion: 'Artículos cuyo margen (precio menos costo, sobre el precio) en alguna lista está por debajo de un mínimo, del peor al mejor; incluye los que están bajo el costo. Sin margen_minimo_pct usa el mínimo configurado del ERP.',
     esquema: entrada({ margen_minimo_pct: { type: ['string', 'number'], description: 'Margen mínimo en porcentaje, por ejemplo 15.' }, lista: { type: 'string' } }),
     manejar: (a, _c, erp) => ({ ...erp.articulosMargenBajo(a) }),
+  },
+  {
+    nombre: 'sugerir_recomendaciones_precios',
+    descripcion:
+      'Situaciones de precios que merecen un consejo, detectadas con reglas del servidor: precios de lista por debajo del costo y márgenes por debajo del mínimo configurado. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. No propone ningún precio nuevo. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesPrecios() }),
   },
   {
     nombre: 'preparar_cambio_precio',

@@ -67,3 +67,12 @@ La búsqueda de «escritorio» encuentra más de un artículo (el escritorio aju
 > a cuánto sale cada cosa para los revendedores
 
 Esta frase no la resuelve una regla del router sino el modelo, que la manda al área de precios. Ve la lista Distribuidores con sus precios, costos y márgenes (`DataTable`).
+
+## Especialista
+
+El área tiene un especialista de márgenes (`precios`) que corre su ronda por su cuenta, sin persona y de solo lectura, con la herramienta `sugerir_recomendaciones_precios`. Usa el mismo cálculo y el mismo margen mínimo que `articulos_margen_bajo` y detecta dos situaciones, con hasta tres recomendaciones por situación (las de peor margen):
+
+- `precio_bajo_costo`: el precio de una lista está por debajo del costo del artículo (prioridad alta).
+- `margen_bajo`: el margen queda por debajo del mínimo (prioridad media). Un precio bajo el costo sale solo como la situación anterior.
+
+Al aceptar, se abre el historial de precios de ese artículo en esa lista (`historial_precios`): no propone ningún precio nuevo, eso lo decide una persona. Su memoria es propia: lo que la persona descarta no vuelve a recomendarse durante el plazo de silencio.
