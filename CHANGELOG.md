@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+### Cambiado
+
+- Sitio (español e inglés): título y descripciones centrados en el framework, y sección nueva `#capacidades` con las ocho piezas del núcleo (orquestador, proponer y confirmar, catálogo cerrado, permisos y sesiones, rondas, modo directo, auditoría y evaluaciones), con su enlace en la navegación.
+
 ## [0.5.0] - 2026-12-10
 
 ### Agregado

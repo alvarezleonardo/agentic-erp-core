@@ -125,6 +125,9 @@ section { padding: var(--e8) 0; }
 .areas span { color: var(--tenue); font-size: var(--t-s); overflow-wrap: anywhere; }
 .areas-nota { color: var(--tenue); max-width: 44rem; margin: var(--e4) 0 var(--e6); }
 .principios { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.capacidades { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.capacidades .panel h3 { margin-top: 0; }
+.capacidades .panel p { margin: 0; color: var(--tenue); }
 .principio { border-top: 6px solid var(--servidor); padding-top: var(--e3); }
 .principio.m { border-top-style: dashed; border-top-color: var(--modelo); }
 .principio.p { border-top-color: var(--persona); }
