@@ -188,7 +188,7 @@ flowchart TB
 
 El modelo ve únicamente el camino superior. La flecha de confirmación sale de la pantalla, no del modelo.
 
-El mismo armado, de izquierda a derecha y con los caminos que el diagrama anterior no muestra: la confirmación va aparte (línea gruesa), las rondas autónomas entran directo al agente sin pasar por el enrutador, y todo deja trazas. Borde discontinuo: lo que redacta el modelo; amarillo: la persona; gris: lo que calcula y rotula el servidor.
+El mismo armado, de izquierda a derecha y con los caminos que el diagrama anterior no muestra: la confirmación va aparte (línea gruesa), las rondas autónomas entran directo al agente sin pasar por el enrutador, y todo deja trazas. Los colores son los del sitio: verde, la persona; ámbar con borde discontinuo, lo que redacta el modelo; azul, lo que calcula y guarda el servidor.
 
 ```mermaid
 flowchart LR
@@ -209,9 +209,9 @@ flowchart LR
     CF ==> MC
     RO --> AG
     RO -.- ME
-    classDef persona fill:#fef3c7,stroke:#b45309,color:#1f2937
-    classDef modelo fill:#dbeafe,stroke:#1d4ed8,color:#1f2937,stroke-dasharray:6 4
-    classDef servidor fill:#e5e7eb,stroke:#4b5563,color:#1f2937
+    classDef persona fill:#dcfce7,stroke:#166534,color:#1f2937
+    classDef modelo fill:#ffedd5,stroke:#b45309,color:#1f2937,stroke-dasharray:6 4
+    classDef servidor fill:#dbeafe,stroke:#1d4ed8,color:#1f2937
     class PE persona
     class AG modelo
     class OR,EN,HE,MC,CO,CF,RO,ME,TR servidor

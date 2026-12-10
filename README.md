@@ -190,7 +190,7 @@ flowchart TB
 
 The model only sees the upper path. The confirmation arrow comes from the screen, not from the model.
 
-The same setup, left to right, with the paths the previous diagram leaves out: confirmation goes a separate way (thick line), autonomous rounds enter the agent directly without the router, and everything leaves traces. Dashed border: what the model writes; yellow: the person; grey: what the server computes and labels.
+The same setup, left to right, with the paths the previous diagram leaves out: confirmation goes a separate way (thick line), autonomous rounds enter the agent directly without the router, and everything leaves traces. The colors match the site: green for the person; amber with a dashed border for what the model writes; blue for what the server computes and stores.
 
 ```mermaid
 flowchart LR
@@ -211,9 +211,9 @@ flowchart LR
     CF ==> MC
     RO --> AG
     RO -.- ME
-    classDef persona fill:#fef3c7,stroke:#b45309,color:#1f2937
-    classDef modelo fill:#dbeafe,stroke:#1d4ed8,color:#1f2937,stroke-dasharray:6 4
-    classDef servidor fill:#e5e7eb,stroke:#4b5563,color:#1f2937
+    classDef persona fill:#dcfce7,stroke:#166534,color:#1f2937
+    classDef modelo fill:#ffedd5,stroke:#b45309,color:#1f2937,stroke-dasharray:6 4
+    classDef servidor fill:#dbeafe,stroke:#1d4ed8,color:#1f2937
     class PE persona
     class AG modelo
     class OR,EN,HE,MC,CO,CF,RO,ME,TR servidor
