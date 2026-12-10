@@ -58,3 +58,12 @@ Faltan el medio y el importe, así que el agente los pide (`FormCard`) en lugar 
 > qué nos adeuda el Taller Mecánico Ibarra
 
 Esta frase no la resuelve una regla del router sino el modelo, que la manda al área de cobranzas. Ve el estado de cuenta (`DetailCard`).
+
+## Especialista
+
+El área tiene un especialista (`cobranzas`) que corre una ronda por su cuenta, sin persona y de solo lectura. El servidor detecta las situaciones con reglas fijas (`sugerir_recomendaciones_cobranzas`, hasta tres por situación) y el modelo elige una y la muestra con una `Recommendation`; las cifras de la evidencia las calcula el servidor.
+
+- `cliente_excedido` (prioridad alta): un cliente de cuenta corriente cuya deuda abierta supera su límite de crédito. Salen primero los que más se exceden.
+- `deuda_muy_vencida`: facturas vencidas con más de 60 días desde su emisión (la misma antigüedad que usa `listar_deudores`). Prioridad alta si esa deuda es la mitad o más del saldo pendiente del cliente; si no, media.
+
+Las dos miran por cliente y llevan al estado de cuenta (`estado_cuenta_cliente`): cobrar pide el medio y el importe, que decide la persona. Al aceptar, la recomendación solo abre esa lectura y anota la aceptación en la memoria; no prepara ni registra ningún cobro. Si la persona la descarta, esa situación no se vuelve a recomendar por unos días.

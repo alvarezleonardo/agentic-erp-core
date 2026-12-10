@@ -132,6 +132,12 @@ const UMBRAL_MOTIVO_PAGO_PROVEEDOR = 500_000; // 5000.00: pagos desde acá piden
 const UMBRAL_PESOS_SIN_USO = 500_000_000;
 /** Ventana de vencimientos que mira la cobertura de la cuenta de pagos, en días. */
 const DIAS_COBERTURA_PAGOS = 7;
+/** Cobranzas: la deuda vencida con más de estos días desde la emisión de la factura (la antigüedad de `listar_deudores`) es «muy vencida». */
+const DIAS_DEUDA_MUY_VENCIDA = 60;
+/** Cobranzas: la deuda muy vencida es de prioridad alta cuando llega a esta parte del saldo pendiente del cliente: 1 de cada 2 (50 %). */
+const FRACCION_MUY_VENCIDA_ALTA = 2;
+/** Facturación: una factura sin ningún cobro es de prioridad alta cuando lleva más de estos días vencida. */
+const DIAS_FACTURA_SIN_COBRO_ALTA = 30;
 const UMBRAL_STEP_UP_TRANSFERENCIA = 500_000; // 5000.00: transferencias internas desde acá piden un supervisor
 const UMBRAL_VARIACION_PRECIO_PCT = 15; // un cambio de precio de más de 15 % (hacia arriba o abajo) pide un supervisor
 const UMBRAL_CAMBIO_MASIVO = 5; // un cambio de más de 5 artículos pide un supervisor
@@ -1016,6 +1022,35 @@ export class ErpSintetico {
     };
   }
 
+  /**
+   * Situaciones de facturación que merecen un consejo (ADR-005: detectar es cálculo), por FACTURA (cobranzas mira por cliente). Hay una sola:
+   * - `factura_sin_cobro`: factura emitida, vencida y sin ningún cobro aplicado (una nota de crédito no cuenta como cobro). Prioridad alta si lleva
+   *   más de `DIAS_FACTURA_SIN_COBRO_ALTA` días vencida; si no, media. Salen las `MAX_RECOMENDACIONES_POR_SITUACION` más atrasadas (a igual fecha, la de más
+   *   saldo). Destino: `obtener_factura`. El id lleva la fecha de la consulta: cada día emite ids nuevos.
+   */
+  sugerirRecomendacionesFacturacion(): SalidaRecomendaciones {
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
+    const ev = ayudantesEvidencia(`${HOY}T08:00:00.000Z`)('ERP sintético: facturas de venta');
+    const sinCobro = this.datos.facturas
+      .filter((f) => f.estado === 'emitida' && f.cobrado === 0 && this.vencida(f))
+      .sort((x, y) => x.vencimiento.localeCompare(y.vencimiento) || saldoDeFactura(y) - saldoDeFactura(x) || x.id.localeCompare(y.id))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    const out: RecomendacionServidor[] = sinCobro.map((f) => {
+      const dias = diasEntre(f.vencimiento, HOY) - 1;
+      return {
+        recomendacion_id: id('factura_sin_cobro', f.id),
+        especialista: 'facturacion',
+        prioridad: dias > DIAS_FACTURA_SIN_COBRO_ALTA ? 'alta' : 'media',
+        situacion: 'factura_sin_cobro',
+        titulo: `La factura ${this.etiquetaFactura(f)} de ${this.nombreCliente(f.cliente_id)} está vencida y no tiene ningún cobro`,
+        evidencia: [ev.moneda('Saldo de la factura', saldoDeFactura(f), MONEDA), ev.fecha('Emisión', f.fecha), ev.fecha('Vencimiento', f.vencimiento), ev.cantidad('Días vencida', dias)],
+        accion: { etiqueta: 'Ver la factura', tool: 'obtener_factura', args: { factura_id: f.id } },
+      };
+    });
+    const orden = { alta: 0, media: 1, baja: 2 } as const;
+    return { recomendaciones: out.sort((a, b) => orden[a.prioridad] - orden[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
+  }
+
   /** Facturado = facturas del período que no están anuladas. Una factura anulada no cuenta, ni ella ni su nota de crédito. */
   private facturasVigentes(desde: string, hasta: string): Factura[] {
     return this.datos.facturas.filter((f) => f.fecha >= desde && f.fecha <= hasta && f.estado !== 'anulada');
@@ -1211,6 +1246,68 @@ export class ErpSintetico {
   }
 
 
+  /**
+   * Situaciones de cobranzas que merecen un consejo (ADR-005: detectar es cálculo), por cliente y con tope de `MAX_RECOMENDACIONES_POR_SITUACION`
+   * por situación. El destino es siempre `estado_cuenta_cliente`: cobrar pide el medio y el importe, que dice la persona. Las situaciones:
+   * - `cliente_excedido` (alta): la deuda abierta supera su límite de crédito (`estadoCliente`). Primero el que más se excede.
+   * - `deuda_muy_vencida` (alta si lo muy vencido es la mitad o más del saldo pendiente; si no, media): facturas vencidas con más de
+   *   `DIAS_DEUDA_MUY_VENCIDA` días desde la emisión, la antigüedad que usa `listar_deudores`. Primero el que más debe en esa franja.
+   * Un mismo cliente puede estar en las dos. El id lleva la fecha de la consulta: cada día emite ids nuevos.
+   */
+  sugerirRecomendacionesCobranzas(): SalidaRecomendaciones {
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
+    const ev = ayudantesEvidencia(`${HOY}T08:00:00.000Z`)('ERP sintético: cuentas a cobrar');
+    const out: RecomendacionServidor[] = [];
+
+    const excedidos = this.datos.clientes
+      .filter((c) => this.estadoCliente(c) === 'limite_excedido')
+      .map((c) => ({ c, saldo: this.saldoCliente(c.id) }))
+      .sort((x, y) => y.saldo - y.c.limite_credito - (x.saldo - x.c.limite_credito) || x.c.id.localeCompare(y.c.id))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const { c, saldo } of excedidos) {
+      out.push({
+        recomendacion_id: id('cliente_excedido', c.id),
+        especialista: 'cobranzas',
+        prioridad: 'alta',
+        situacion: 'cliente_excedido',
+        titulo: `${c.nombre} superó su límite de crédito`,
+        evidencia: [ev.moneda('Saldo pendiente', saldo, MONEDA), ev.moneda('Límite de crédito', c.limite_credito, MONEDA), ev.moneda('Exceso sobre el límite', saldo - c.limite_credito, MONEDA), ev.cantidad('Facturas con saldo', this.facturasConSaldo(c.id).length)],
+        accion: { etiqueta: 'Ver el estado de cuenta del cliente', tool: 'estado_cuenta_cliente', args: { cliente_id: c.id } },
+      });
+    }
+
+    const atrasados = this.datos.clientes
+      .map((c) => {
+        const viejas = this.facturasConSaldo(c.id).filter((f) => this.vencida(f) && this.antiguedad(f) > DIAS_DEUDA_MUY_VENCIDA);
+        return { c, viejas, muyVencido: sumarCentavos(viejas.map((f) => saldoDeFactura(f))) };
+      })
+      .filter((x) => x.viejas.length > 0)
+      .sort((x, y) => y.muyVencido - x.muyVencido || x.c.id.localeCompare(y.c.id))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const { c, viejas, muyVencido } of atrasados) {
+      const saldo = this.saldoCliente(c.id);
+      const masVieja = viejas[0]!; // facturasConSaldo va de la más vieja a la más nueva
+      out.push({
+        recomendacion_id: id('deuda_muy_vencida', c.id),
+        especialista: 'cobranzas',
+        prioridad: muyVencido * FRACCION_MUY_VENCIDA_ALTA >= saldo ? 'alta' : 'media',
+        situacion: 'deuda_muy_vencida',
+        titulo: `${c.nombre} tiene deuda vencida de más de ${DIAS_DEUDA_MUY_VENCIDA} días`,
+        evidencia: [
+          ev.moneda(`Vencido de más de ${DIAS_DEUDA_MUY_VENCIDA} días`, muyVencido, MONEDA),
+          ev.moneda('Saldo pendiente', saldo, MONEDA),
+          ev.cantidad(`Facturas vencidas de más de ${DIAS_DEUDA_MUY_VENCIDA} días`, viejas.length),
+          ev.cantidad('Antigüedad de la factura más vieja, en días', this.antiguedad(masVieja)),
+          ev.fecha('Emisión de la factura más vieja', masVieja.fecha),
+        ],
+        accion: { etiqueta: 'Ver el estado de cuenta del cliente', tool: 'estado_cuenta_cliente', args: { cliente_id: c.id } },
+      });
+    }
+
+    const orden = { alta: 0, media: 1, baja: 2 } as const;
+    return { recomendaciones: out.sort((a, b) => orden[a.prioridad] - orden[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
+  }
+
   // ------------------------------------------------------------------ proveedores y pagos (cuentas a pagar)
 
   private proveedor(id: unknown): Proveedor {
@@ -1369,6 +1466,69 @@ export class ErpSintetico {
       filas: pagos.map((x) => ({ pago_id: x.id, numero: x.numero, fecha: x.fecha, proveedor: this.nombreProveedor(x.proveedor_id), medio: ETIQUETA_MEDIO_PAGO[x.medio], importe: dinero(x.importe), estado_bancario: x.estado_bancario, facturas: x.imputaciones.length })),
       total_filas: pagos.length,
     };
+  }
+
+  /**
+   * Situaciones de pagos a proveedores que merecen un consejo (ADR-005: detectar es cálculo). El destino es siempre una lectura: pagar pide el medio
+   * de pago (efectivo o transferencia), que solo decide una persona, así que ninguna recomendación prepara un pago. Con tope de
+   * `MAX_RECOMENDACIONES_POR_SITUACION` por situación. Las situaciones:
+   * - `factura_duplicada` (alta): otra factura abierta del mismo proveedor con el mismo número e importe (`duplicadasDe`); se recomienda por la copia más
+   *   nueva. Destino: `estado_cuenta_proveedor`, que marca las posibles duplicadas.
+   * - `pago_vencido` (alta): factura vencida con saldo, primero la que venció antes. Una posible duplicada no entra acá: no se sugiere pagarla.
+   *   Destino: `listar_cuentas_a_pagar` del proveedor, solo vencidas.
+   * El id lleva la fecha de la consulta: cada día emite ids nuevos.
+   */
+  sugerirRecomendacionesPagos(): SalidaRecomendaciones {
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
+    const ev = ayudantesEvidencia(`${HOY}T08:00:00.000Z`)('ERP sintético: cuentas a pagar');
+    const out: RecomendacionServidor[] = [];
+    const abiertas = this.cuentasAbiertas();
+    const masNueva = (x: FacturaProveedor, y: FacturaProveedor): number => y.fecha.localeCompare(x.fecha) || y.id.localeCompare(x.id);
+
+    // Una carga doble: de cada grupo de copias abiertas se recomienda por la más nueva, la sospechosa.
+    const copias = abiertas
+      .map((f) => ({ f, grupo: [f, ...this.duplicadasDe(f)].sort(masNueva) }))
+      .filter((x) => x.grupo.length > 1 && x.grupo[0] === x.f)
+      .sort((a, b) => b.f.fecha.localeCompare(a.f.fecha) || a.f.id.localeCompare(b.f.id))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const { f, grupo } of copias) {
+      const original = grupo[grupo.length - 1]!;
+      out.push({
+        recomendacion_id: id('factura_duplicada', f.id),
+        especialista: 'pagos',
+        prioridad: 'alta',
+        situacion: 'factura_duplicada',
+        titulo: `La factura ${this.etiquetaFacturaProveedor(f)} de ${this.nombreProveedor(f.proveedor_id)} está cargada más de una vez`,
+        evidencia: [
+          ev.moneda('Importe de cada copia', f.importe, MONEDA),
+          ev.cantidad('Copias abiertas', grupo.length),
+          ev.moneda('Lo que se pagaría de más', sumarCentavos(grupo.slice(0, -1).map((x) => saldoDeFacturaProveedor(x))), MONEDA),
+          ev.fecha('Fecha de la factura original', original.fecha),
+          ev.fecha('Fecha de la copia', f.fecha),
+        ],
+        accion: { etiqueta: 'Ver el estado de cuenta del proveedor', tool: 'estado_cuenta_proveedor', args: { proveedor_id: f.proveedor_id } },
+      });
+    }
+
+    // Vencidas con saldo, salvo las posibles duplicadas. Primero la que lleva más días vencida; a igual fecha, la de más saldo.
+    const vencidas = abiertas
+      .filter((f) => f.vencimiento < HOY && this.duplicadasDe(f).length === 0)
+      .sort((x, y) => x.vencimiento.localeCompare(y.vencimiento) || saldoDeFacturaProveedor(y) - saldoDeFacturaProveedor(x) || x.id.localeCompare(y.id))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const f of vencidas) {
+      out.push({
+        recomendacion_id: id('pago_vencido', f.id),
+        especialista: 'pagos',
+        prioridad: 'alta',
+        situacion: 'pago_vencido',
+        titulo: `La factura ${this.etiquetaFacturaProveedor(f)} de ${this.nombreProveedor(f.proveedor_id)} está vencida y tiene saldo por pagar`,
+        evidencia: [ev.moneda('Saldo de la factura', saldoDeFacturaProveedor(f), MONEDA), ev.fecha('Vencimiento', f.vencimiento), ev.cantidad('Días vencida', diasEntre(f.vencimiento, HOY) - 1)],
+        accion: { etiqueta: 'Ver las facturas vencidas del proveedor', tool: 'listar_cuentas_a_pagar', args: { proveedor_id: f.proveedor_id, solo_vencidas: true } },
+      });
+    }
+
+    const orden = { alta: 0, media: 1, baja: 2 } as const;
+    return { recomendaciones: out.sort((a, b) => orden[a.prioridad] - orden[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
   }
 
   /** Reparte un pago entre las facturas dadas, empezando por la que vence primero. No cambia nada. */

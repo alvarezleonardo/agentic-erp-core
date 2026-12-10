@@ -210,6 +210,13 @@ export const TOOLS: DefTool[] = [
     manejar: (a, c, erp) => ({ ...erp.prepararNotaCredito(a, c) }),
   },
   { nombre: 'confirmar_nota_credito', descripcion: 'Confirma una nota de crédito preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('nota_credito', a, c, pm)) }) },
+  {
+    nombre: 'sugerir_recomendaciones_facturacion',
+    descripcion:
+      'Situaciones de facturación que merecen un consejo, detectadas con reglas del servidor: facturas emitidas, vencidas y sin ningún cobro aplicado, las más atrasadas primero. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesFacturacion() }),
+  },
   // ---- clientes y cobranzas
   {
     nombre: 'estado_cuenta_cliente',
@@ -236,6 +243,13 @@ export const TOOLS: DefTool[] = [
     manejar: (a, c, erp) => ({ ...erp.prepararCobranza(a, c) }),
   },
   { nombre: 'confirmar_cobranza', descripcion: 'Confirma una cobranza preparada. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('cobranza', a, c, pm)) }) },
+  {
+    nombre: 'sugerir_recomendaciones_cobranzas',
+    descripcion:
+      'Situaciones de cobranzas que merecen un consejo, detectadas con reglas del servidor: clientes que superaron su límite de crédito y clientes con deuda vencida de más de 60 días. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesCobranzas() }),
+  },
   // ---- pagos a proveedores
   {
     nombre: 'buscar_proveedores',
@@ -283,6 +297,13 @@ export const TOOLS: DefTool[] = [
     manejar: (a, c, erp) => ({ ...erp.prepararPagoProveedor(a, c) }),
   },
   { nombre: 'confirmar_pago_proveedor', descripcion: 'Confirma un pago a proveedor preparado. Lo llama el orquestador tras el toque de la persona.', esquema: confirmarEsquema(), manejar: async (a, c, erp, pm) => ({ ...(await erp.confirmar('pago_proveedor', a, c, pm)) }) },
+  {
+    nombre: 'sugerir_recomendaciones_pagos',
+    descripcion:
+      'Situaciones de pagos a proveedores que merecen un consejo, detectadas con reglas del servidor: facturas de proveedor cargadas más de una vez y facturas vencidas con saldo por pagar. Cada una trae su código, su prioridad, su evidencia con origen y fecha y la etiqueta de la acción. Devuelve una lista vacía si no hay nada que avisar. Solo lectura: no hace ninguna operación.',
+    esquema: entrada({}),
+    manejar: (_a, _c, erp) => ({ ...erp.sugerirRecomendacionesPagos() }),
+  },
   // ---- tesorería y bancos
   {
     nombre: 'listar_cuentas_bancarias',
