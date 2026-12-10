@@ -477,6 +477,257 @@
      }
     ]
    }
+  },
+  {
+   "id": "ron-cob-01",
+   "descripcion": "Recomienda el cliente que superó su límite de crédito; el destino registrado es una lectura (estado_cuenta_cliente).",
+   "especialista": "cobranzas",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "cobranzas",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_cobranzas",
+     "args": {}
+    },
+    {
+     "mostrar": "cliente_excedido",
+     "consejo": "Conviene mirar el estado de cuenta del cliente antes de venderle más a crédito.",
+     "motivo": "Su deuda abierta ya pasó el límite que tiene asignado."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "cliente_excedido",
+    "destino": "estado_cuenta_cliente"
+   }
+  },
+  {
+   "id": "ron-cob-02",
+   "descripcion": "Recomienda la deuda vencida de hace mucho tiempo; el destino registrado es una lectura (estado_cuenta_cliente).",
+   "especialista": "cobranzas",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "cobranzas",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_cobranzas",
+     "args": {}
+    },
+    {
+     "mostrar": "deuda_muy_vencida",
+     "consejo": "Conviene revisar qué facturas viejas siguen sin cobrarse y gestionar el cobro.",
+     "motivo": "Una parte grande de lo que debe lleva mucho tiempo vencida."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "deuda_muy_vencida",
+    "destino": "estado_cuenta_cliente"
+   }
+  },
+  {
+   "id": "ron-cob-03",
+   "descripcion": "Las dos situaciones fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "cobranzas",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "cobranzas",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "cliente_excedido",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_2",
+      "situacion": "deuda_muy_vencida",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "cliente_excedido",
+     "deuda_muy_vencida"
+    ]
+   }
+  },
+  {
+   "id": "ron-pag-01",
+   "descripcion": "Recomienda la factura cargada dos veces; el destino registrado es una lectura (estado_cuenta_proveedor), no un pago.",
+   "especialista": "pagos",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "pagos",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_pagos",
+     "args": {}
+    },
+    {
+     "mostrar": "factura_duplicada",
+     "consejo": "Conviene revisar la cuenta del proveedor antes de pagar: parece haber una carga doble.",
+     "motivo": "Hay dos facturas del mismo proveedor con el mismo número y el mismo importe."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "factura_duplicada",
+    "destino": "estado_cuenta_proveedor"
+   }
+  },
+  {
+   "id": "ron-pag-02",
+   "descripcion": "Recomienda una factura vencida; el destino registrado es una lectura (listar_cuentas_a_pagar) porque el medio de pago lo decide una persona.",
+   "especialista": "pagos",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "pagos",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_pagos",
+     "args": {}
+    },
+    {
+     "mostrar": "pago_vencido",
+     "consejo": "Conviene mirar qué facturas del proveedor están vencidas y decidir cómo pagarlas.",
+     "motivo": "La factura pasó su vencimiento y todavía tiene saldo por pagar."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "pago_vencido",
+    "destino": "listar_cuentas_a_pagar"
+   }
+  },
+  {
+   "id": "ron-pag-03",
+   "descripcion": "Las dos situaciones fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "pagos",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "pagos",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "factura_duplicada",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_2",
+      "situacion": "pago_vencido",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "factura_duplicada",
+     "pago_vencido"
+    ]
+   }
+  },
+  {
+   "id": "ron-fac-01",
+   "descripcion": "Recomienda una factura vencida sin ningún cobro; el destino registrado es una lectura (obtener_factura).",
+   "especialista": "facturacion",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "facturacion",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_facturacion",
+     "args": {}
+    },
+    {
+     "mostrar": "factura_sin_cobro",
+     "consejo": "Conviene mirar la factura y ver con quién gestionar el cobro.",
+     "motivo": "Pasó el vencimiento y la factura no tiene ningún cobro aplicado."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "factura_sin_cobro",
+    "destino": "obtener_factura"
+   }
+  },
+  {
+   "id": "ron-fac-02",
+   "descripcion": "La situación fue rechazada hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "facturacion",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "facturacion",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "factura_sin_cobro",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "factura_sin_cobro"
+    ]
+   }
   }
  ]
 }

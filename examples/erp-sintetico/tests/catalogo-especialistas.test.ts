@@ -25,8 +25,9 @@ const evento = (especialista: string, tipo: EventoRecomendacion['tipo'] = 'emiti
 });
 
 describe('catálogo de especialistas', () => {
-  it('trae tesorería y no se puede modificar', () => {
-    expect(ESPECIALISTAS.map((e) => e.nombre)).toEqual(['tesoreria']);
+  it('trae tesorería primero, cobranzas, pagos y facturación, y no se puede modificar', () => {
+    expect(ESPECIALISTAS[0]).toBe(DEFINICION_TESORERIA);
+    expect(ESPECIALISTAS.map((e) => e.nombre)).toEqual(expect.arrayContaining(['tesoreria', 'cobranzas', 'pagos', 'facturacion']));
     expect(obtenerEspecialista('tesoreria')).toBe(DEFINICION_TESORERIA);
     expect(Object.isFrozen(ESPECIALISTAS)).toBe(true);
     expect(Object.isFrozen(DEFINICION_TESORERIA)).toBe(true);

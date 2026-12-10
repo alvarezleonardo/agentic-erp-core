@@ -62,3 +62,12 @@ Con rol de operador, el servidor rechaza la operación y el agente lo informa (`
 > cómo estamos con Logística Andina
 
 Esta frase no la resuelve una regla del router sino el modelo, que la manda al área de pagos. Ve el estado de cuenta del proveedor (`DetailCard`).
+
+## Especialista
+
+El área tiene un especialista (`pagos`) que corre una ronda por su cuenta, sin persona y de solo lectura. El servidor detecta las situaciones con reglas fijas (`sugerir_recomendaciones_pagos`, hasta tres por situación) y el modelo elige una y la muestra con una `Recommendation`; las cifras de la evidencia las calcula el servidor.
+
+- `factura_duplicada` (prioridad alta): otra factura abierta del mismo proveedor con el mismo número e importe. Se recomienda por la copia más nueva y la evidencia trae lo que se pagaría de más. Lleva a `estado_cuenta_proveedor`, que marca las posibles duplicadas.
+- `pago_vencido` (prioridad alta): factura de proveedor vencida con saldo por pagar, las que vencieron antes primero. Una posible duplicada no entra: no se sugiere pagarla. Lleva a `listar_cuentas_a_pagar` del proveedor, solo vencidas.
+
+Ninguna prepara un pago: `preparar_pago_proveedor` pide el medio (efectivo o transferencia), que solo decide una persona. Al aceptar, la recomendación abre la lectura y anota la aceptación en la memoria; el pago lo pide la persona después, con su rol de supervisor o gerente y la confirmación de siempre.
