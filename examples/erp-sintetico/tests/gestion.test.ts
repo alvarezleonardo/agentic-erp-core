@@ -202,7 +202,7 @@ describe('por el servidor MCP, el agente y el modo directo', () => {
     const agente = REGISTRO_AGENTES.todos().find((a) => a.nombre === 'gestion')!;
     const existentes = new Set(TOOLS.map((t) => t.nombre));
     for (const t of agente.tools) expect(existentes.has(t), t).toBe(true);
-    expect(agente.tools).toEqual(['cierre_del_dia', 'resumen_gestion', 'alertas_del_dia']);
+    expect(agente.tools).toEqual(['cierre_del_dia', 'resumen_gestion', 'alertas_del_dia', 'sugerir_recomendaciones_gestion']);
     expect(agente.tools.some((t) => t.startsWith('confirmar_') || t.startsWith('preparar_'))).toBe(false);
     expect(agente.componentes).not.toContain('ConfirmationCard');
     expect(agente.tools.length).toBeLessThanOrEqual(15);

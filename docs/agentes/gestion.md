@@ -10,13 +10,18 @@ Todas de lectura, abiertas a todos los roles. No tiene `preparar_*` ni `confirma
 
 - `cierre_del_dia`: un día (por defecto hoy). Ventas contra el mismo día de la semana anterior, caja (apertura, ingresos, egresos, saldo esperado y, si hubo arqueo, lo contado y la diferencia), cobranzas y pagos del día, saldo de cada cuenta bancaria a esa fecha y los pendientes para mañana.
 - `resumen_gestion`: un período (por defecto el mes en curso hasta hoy). Ventas y margen bruto, facturado, cobrado, pagado, deuda vencida de clientes, deuda vencida con proveedores y la posición de tesorería por moneda: el disponible en USD y los bancos en ARS, que no se suman.
+- `sugerir_recomendaciones_gestion`: para el especialista; las tres alertas más importantes como recomendaciones.
 - `alertas_del_dia`: lista priorizada (alta, media, baja). Cada fila trae el porqué, la referencia (el código o el número para pedir el detalle) y el área que la resuelve.
 
 Para no duplicar lógica, estas tools llaman a las funciones de las otras áreas: `consultarMetrica` y `detectarAnomalias` de ventas y caja, `resumenFacturacion`, `listarDeudores`, `listarCuentasAPagar`, el cruce de depósitos de tesorería, `posicionTesoreria` y `articulosMargenBajo`. La cifra que ve la persona acá es la misma que ve en el área de origen.
 
 ## Componentes
 
-`KpiTiles` (el resumen), `DataTable` (las alertas) y `DetailCard` (el cierre), más los comunes (`Clarification`, `ErrorNotice`, `StatusToast`). No tiene `ConfirmationCard`.
+`KpiTiles` (el resumen), `DataTable` (las alertas) y `DetailCard` (el cierre), `Recommendation` (solo en la ronda del especialista), más los comunes (`Clarification`, `ErrorNotice`, `StatusToast`). No tiene `ConfirmationCard`.
+
+## Especialista
+
+Gestión no tiene datos propios: su especialista prioriza entre áreas. `sugerir_recomendaciones_gestion` toma las tres alertas más importantes de `alertas_del_dia` (ya ordenadas por prioridad; no se repite ninguna regla) y las devuelve como recomendaciones. El código de situación es el tipo de alerta (`caida_de_ventas`, `arqueo_con_diferencia`, `deposito_con_diferencia`, `facturas_vencidas`, `limite_excedido` y así), el título nombra el área de origen, la evidencia son los valores de la alerta con origen y fecha, y el destino es la primera acción de lectura de la alerta. Gestión nunca sugiere un `preparar_*`: si la alerta solo trae una acción de preparar, la recomendación va sin acción y la resuelve el área de origen. Con los datos de ejemplo emite tres, todas de prioridad alta: el faltante de caja del 28/03/2026, la caída de ventas del 24/03/2026 y el depósito del 12/03/2026 acreditado con diferencia.
 
 ## Cómo se arman las alertas
 

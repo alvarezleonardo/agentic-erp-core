@@ -1016,6 +1016,197 @@
      "factura_sin_cobro"
     ]
    }
+  },
+  {
+   "id": "ron-caj-01",
+   "descripcion": "Caja recomienda el arqueo con faltante; el destino registrado es una lectura (listar_movimientos_caja).",
+   "especialista": "caja",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "caja",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_caja",
+     "args": {}
+    },
+    {
+     "mostrar": "arqueo_con_diferencia",
+     "consejo": "Conviene revisar los movimientos de ese día para entender de dónde sale el faltante.",
+     "motivo": "El arqueo no coincide con lo que la caja debería tener."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "arqueo_con_diferencia",
+    "destino": "listar_movimientos_caja"
+   }
+  },
+  {
+   "id": "ron-caj-02",
+   "descripcion": "El arqueo con diferencia fue rechazado hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "caja",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "caja",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "arqueo_con_diferencia",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "arqueo_con_diferencia"
+    ]
+   }
+  },
+  {
+   "id": "ron-ven-01",
+   "descripcion": "Ventas recomienda la caída de ventas; el destino registrado es una lectura (resumen_ventas).",
+   "especialista": "ventas",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "ventas",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_ventas",
+     "args": {}
+    },
+    {
+     "mostrar": "caida_de_ventas",
+     "consejo": "Conviene mirar qué artículos explican la caída de ese día antes de sacar conclusiones.",
+     "motivo": "Las ventas de ese día quedaron muy por debajo de lo habitual para un día igual."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "caida_de_ventas",
+    "destino": "resumen_ventas"
+   }
+  },
+  {
+   "id": "ron-ven-02",
+   "descripcion": "La caída de ventas fue rechazada hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "ventas",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "ventas",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "caida_de_ventas",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "caida_de_ventas"
+    ]
+   }
+  },
+  {
+   "id": "ron-ges-01",
+   "descripcion": "Gestión prioriza la alerta de caída de ventas entre las de todas las áreas; el destino es la lectura de la alerta, nunca un preparar_*.",
+   "especialista": "gestion",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "gestion",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_gestion",
+     "args": {}
+    },
+    {
+     "mostrar": "caida_de_ventas",
+     "consejo": "Conviene que ventas revise lo que pasó ese día; es una de las alertas más importantes de hoy.",
+     "motivo": "La alerta viene de ventas y está entre las de mayor prioridad del día."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "caida_de_ventas",
+    "destino": "resumen_ventas"
+   }
+  },
+  {
+   "id": "ron-ges-02",
+   "descripcion": "Las tres alertas que priorizaba gestión fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "gestion",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "gestion",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "arqueo_con_diferencia",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_2",
+      "situacion": "caida_de_ventas",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_3",
+      "situacion": "deposito_con_diferencia",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "arqueo_con_diferencia",
+     "caida_de_ventas",
+     "deposito_con_diferencia"
+    ]
+   }
   }
  ]
 }
