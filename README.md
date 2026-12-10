@@ -4,7 +4,7 @@
 
 > **The agent proposes, the person decides.**
 
-An open source core for putting AI agents on top of a business management system without taking the decision away from the person. TypeScript, MIT license.
+An open source TypeScript framework for putting AI agents on top of an ERP over MCP, without taking the decision away from the person. It brings an orchestrator, per-area agents, propose and confirm, a closed catalog of screens, autonomous rounds with memory and audit traces. MIT license.
 
 **[Project site](https://alvarezleonardo.github.io/agentic-erp-core/en/)**: what it is and why it matters, in two minutes.
 
@@ -17,7 +17,41 @@ An open source core for putting AI agents on top of a business management system
 
 > Note: the documentation under `docs/` (ADRs, agent catalog) and the code identifiers (`preparar_*`, `confirmar_*`, `Confirmador`, `Orquestador`...) are in Spanish, and so is the demo UI. The propose/confirm pattern page is available in English: [docs/propose-confirm-pattern.md](docs/propose-confirm-pattern.md).
 
-Contents: [A scene](#a-scene) · [Why it matters](#why-it-matters) · [Try it](#try-it) · [What is not proven](#what-is-not-proven) · [Where to go next](#where-to-go-next) · [Terminal demo](#terminal-demo) · [Web demo](#web-demo) · [Architecture](#architecture) · [Quickstart](#quickstart) · [Pending](#pending)
+Contents: [What the framework brings](#what-the-framework-brings) · [How it fits with agent frameworks](#how-it-fits-with-agent-frameworks) · [A scene](#a-scene) · [Why it matters](#why-it-matters) · [Try it](#try-it) · [What is not proven](#what-is-not-proven) · [Where to go next](#where-to-go-next) · [Terminal demo](#terminal-demo) · [Web demo](#web-demo) · [Architecture](#architecture) · [Quickstart](#quickstart) · [Pending](#pending)
+
+## What the framework brings
+
+The core knows nothing about your ERP: it talks to it over MCP. What it brings is everything needed around the model so it can work without taking the decision.
+
+- **[Orchestrator and per-area agents](#architecture)**: A single entry point. It routes with rules and, if those are not enough, with the model. Each agent has its own prompt, its tools and the components it may show.
+- **[Propose and confirm](#step-up)**: The model prepares the operation and a person confirms it from the screen. The confirmation token never goes through the model and a double tap does not run twice. When needed, a reason or a supervisor's approval is requested.
+- **[Closed-catalog screens](#recommendation-component)**: Ten components with a versioned contract, which the model picks and whose figures the server fills in.
+- **[Permissions and sessions](#session-persistence)**: Roles per tool, checked before calling and again on the server. The session is saved and can be resumed in another process.
+- **[Autonomous rounds and specialists](#autonomous-rounds)**: Read-only runs started by the server, with a step cap and a spend cap (when the provider reports cost), versioned templates and a memory of what was accepted or dismissed.
+- **[Direct mode](#direct-mode)**: One tool and its arguments, without going through the model, for what needs no interpretation.
+- **[Audit and observability](#audit)**: Every intent leaves a trace with secrets redacted, exportable to OpenTelemetry.
+- **[Evaluations](#eval-results)**: Sample phrases and round cases that run on every change with a scripted model.
+
+## How it fits with agent frameworks
+
+It does not replace an agent engine. It handles the part that cannot fail in a business system: who confirms, with which amounts, and what gets recorded. The same patterns as agent frameworks, with the confirmation kept outside the model:
+
+| Pattern | In agentic-erp-core |
+|---|---|
+| Tool calling | Area agents with tools from the MCP server, up to 15 per agent |
+| Routing | Router with rules and, if they are not enough, the model |
+| Orchestrator and workers | One orchestrator and one agent per area |
+| Human-in-the-loop | Propose and confirm: the model prepares, a person confirms |
+| State and memory | Sessions that can be resumed and memory per specialist |
+| MCP | Contract, client and an example server |
+| Evaluation | Example phrases and round cases that run on every change with a scripted model |
+| RAG | Not included |
+
+Status with each framework:
+
+- **LangGraph and LangChain**: they combine. There is a runnable example ([examples/langgraph](examples/langgraph/README.md)) and a [documented comparison](docs/langgraph-comparison.md). The graph can be the agent while the confirmation still goes through the `Confirmador`, and neither the token nor the confirmation credential enters the graph state.
+- **MCP**: native. It is the contract an ERP's MCP server meets, with its conformance check; there is a client (stdio, HTTP and in-memory) and an example server over stdio on a synthetic ERP.
+- **CrewAI, AG2, BeeAI and LlamaIndex**: there is no example yet. The confirmation contract does not depend on the agent engine.
 
 ## A scene
 
@@ -103,7 +137,7 @@ Known limit: sessions live in the memory of one instance. With several instances
 
 An agent that reads your ERP is easy; one you can trust to move money is not. The principles in [ADR-001](docs/adr/ADR-001-principios.md) solve it with mechanisms and tests, not with trust in the model: writes are split into `preparar_*` (prepare) and `confirmar_*` (confirm) and only the person confirms, amounts are set by the server, the model never sees the confirmation token or credential, and every run ends in a final directive. With [ADR-002](docs/adr/ADR-002-un-orquestador.md), coverage of a whole ERP comes from one orchestrator with scoped domain agents, not from a swarm that delegates work among themselves.
 
-In short: a TypeScript framework to add an agent layer on top of any ERP exposed through MCP. One orchestrator with scoped agents (at most 15 tools each, never a swarm), a hybrid rules+LLM router, and a hard propose/confirm split: the model only calls `preparar_*` tools, the server computes every amount, confirmation tokens and supervisor credentials never reach the model, and every run ends in `render_ui`, `clarify` or `report_error`. Supervisor step-up (credential and reason) travels from the screen to the server, never through the model. It ships with a synthetic ERP with ten area agents (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and a daily close), a terminal demo (`npm run demo`, offline, scripted LLM), a golden eval set (73 phrases) that runs offline with a scripted LLM and can also run against a real model with a spend cap, and security tests. Status: v0.3.0, MIT. The core can run read-only autonomous rounds; the web demo triggers one (the treasury specialist's).
+In short: a TypeScript framework to add an agent layer on top of any ERP exposed through MCP. One orchestrator with scoped agents (at most 15 tools each, never a swarm), a hybrid rules+LLM router, and a hard propose/confirm split: the model only calls `preparar_*` tools, the server computes every amount, confirmation tokens and supervisor credentials never reach the model, and every run ends in `render_ui`, `clarify` or `report_error`. Supervisor step-up (credential and reason) travels from the screen to the server, never through the model. It ships with a synthetic ERP with ten area agents (sales, stock, purchases, cash, invoicing, collections, supplier payments, treasury, pricing and a daily close), a terminal demo (`npm run demo`, offline, scripted LLM), a golden eval set (73 phrases) that runs offline with a scripted LLM and can also run against a real model with a spend cap, and security tests. Status: v0.5.0, MIT. The core can run read-only autonomous rounds; the web demo triggers one (the treasury specialist's).
 
 ## What it solves
 
@@ -155,6 +189,35 @@ flowchart TB
 ```
 
 The model only sees the upper path. The confirmation arrow comes from the screen, not from the model.
+
+The same setup, left to right, with the paths the previous diagram leaves out: confirmation goes a separate way (thick line), autonomous rounds enter the agent directly without the router, and everything leaves traces. Dashed border: what the model writes; yellow: the person; grey: what the server computes and labels.
+
+```mermaid
+flowchart LR
+    PE["Person and screen<br/>types, accepts or confirms"]
+    OR["Orchestrator<br/>single entry point"]
+    EN["Router<br/>rules and model"]
+    AG["Area agent<br/>model, up to 15 tools"]
+    HE["Tools<br/>reads and preparar_*"]
+    MC["ERP MCP server<br/>source of truth: computes and stores"]
+    CO["Composer<br/>validates against the closed catalog; figures from the server"]
+    CF["Confirmador<br/>checks token and expiry"]
+    RO["Round<br/>started by the server, read-only"]
+    ME["Specialist memory<br/>what was accepted or dismissed"]
+    TR["Audit traces<br/>secrets redacted, exportable to OpenTelemetry"]
+    PE --> OR --> EN --> AG --> HE --> MC
+    AG --> CO --> PE
+    PE ==>|"confirmar_*: the token does not go through the model"| CF
+    CF ==> MC
+    RO --> AG
+    RO -.- ME
+    classDef persona fill:#fef3c7,stroke:#b45309,color:#1f2937
+    classDef modelo fill:#dbeafe,stroke:#1d4ed8,color:#1f2937,stroke-dasharray:6 4
+    classDef servidor fill:#e5e7eb,stroke:#4b5563,color:#1f2937
+    class PE persona
+    class AG modelo
+    class OR,EN,HE,MC,CO,CF,RO,ME,TR servidor
+```
 
 ## Agents by area
 
