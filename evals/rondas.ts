@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { AlmacenEspecialistasMemoria, CODIGO_SIN_NOVEDADES, INICIADA_POR_SERVIDOR, type EstadoMemoriaEspecialista } from '@agentic-erp/core';
 import { DEFINICIONES, type FuenteIndicador, type IndicadorId } from '@agentic-erp/indicadores';
 import { llamada, ScriptedProvider, ultimoResultado, type LlmProvider, type PasoGuion } from '@agentic-erp/llm';
-import { contextoDe, correrRondaTesoreria, crearDespliegue, generarDatos, TOOL_RECOMENDACIONES_TESORERIA, type DatosErp, type Despliegue, type ResultadoRondaEspecialista } from '../examples/erp-sintetico/src/index.js';
+import { contextoDe, correrRondaEspecialista, crearDespliegue, ESPECIALISTAS as CATALOGO, generarDatos, type DatosErp, type Despliegue, type ResultadoRondaEspecialista } from '../examples/erp-sintetico/src/index.js';
 import { DIR_EVALS } from './lib.js';
 
 type Obj = Record<string, unknown>;
@@ -59,10 +59,10 @@ export interface CasoRonda {
 
 export const cargarRondas = (): CasoRonda[] => (JSON.parse(readFileSync(join(DIR_EVALS, 'rondas.json'), 'utf8')) as { rondas: CasoRonda[] }).rondas;
 
-/** Lo que sabe correr cada especialista del ejemplo. Hoy, uno. */
-const ESPECIALISTAS: Record<string, { tool: string; correr: (d: Despliegue, o: { hoy: string; topeUsd: number; topePasos: number }) => Promise<ResultadoRondaEspecialista> }> = {
-  tesoreria: { tool: TOOL_RECOMENDACIONES_TESORERIA, correr: (d, o) => correrRondaTesoreria(d, o) },
-};
+/** Lo que sabe correr cada especialista del ejemplo: sale del catálogo, así un área nueva no toca este archivo. */
+const ESPECIALISTAS: Record<string, { tool: string; correr: (d: Despliegue, o: { hoy: string; topeUsd: number; topePasos: number }) => Promise<ResultadoRondaEspecialista> }> = Object.fromEntries(
+  CATALOGO.map((e) => [e.nombre, { tool: e.herramientaDeteccion, correr: (d: Despliegue, o: { hoy: string; topeUsd: number; topePasos: number }) => correrRondaEspecialista(e.nombre, d, o) }]),
+);
 
 /** Traduce el guion de un caso a pasos para ScriptedProvider. `ajena` es el source_id de una lectura de otra sesión. */
 export function guionDeRonda(c: CasoRonda, ajena?: string): PasoGuion[] {
