@@ -1747,6 +1747,43 @@ export class ErpSintetico {
     };
   }
 
+  /**
+   * Situaciones de precios que merecen un consejo (ADR-005), con el cálculo de `articulosMargenBajo` (mismo mínimo configurado del ERP):
+   * `precio_bajo_costo` (alta: el precio de lista está por debajo del costo) y `margen_bajo` (media: el margen queda bajo el mínimo; un precio
+   * bajo el costo sale solo como la anterior). Hasta `MAX_RECOMENDACIONES_POR_SITUACION` por situación, las de peor margen. Destino: el historial
+   * de precios de ese artículo en esa lista. Nunca propone un precio: lo decide una persona.
+   */
+  sugerirRecomendacionesPrecios(): SalidaRecomendaciones {
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
+    const ev = ayudantesEvidencia(`${HOY}T08:00:00.000Z`)('ERP sintético: márgenes por lista');
+    const minimo = textoPct(this.margenMinimoBp);
+    const out: RecomendacionServidor[] = [];
+    // `articulosMargenBajo` ya viene del peor margen al mejor.
+    const filas = this.articulosMargenBajo({}).filas;
+    for (const [estado, situacion, prioridad] of [['bajo_costo', 'precio_bajo_costo', 'alta'], ['margen_bajo', 'margen_bajo', 'media']] as const) {
+      for (const f of filas.filter((x) => x['estado'] === estado).slice(0, MAX_RECOMENDACIONES_POR_SITUACION)) {
+        const lista = this.datos.listasPrecios.find((l) => l.nombre === f['lista']);
+        if (!lista) continue;
+        const articuloId = String(f['articulo_id']);
+        out.push({
+          recomendacion_id: id(situacion, `${articuloId}_${lista.id}`),
+          especialista: 'precios',
+          prioridad,
+          situacion,
+          titulo: estado === 'bajo_costo' ? `${String(f['nombre'])} en la lista ${lista.nombre} está por debajo del costo` : `${String(f['nombre'])} en la lista ${lista.nombre} tiene un margen bajo`,
+          evidencia: [
+            ev.moneda('Precio de la lista', centavosDeDinero(f['precio'] as Dinero), MONEDA),
+            ev.moneda('Costo', centavosDeDinero(f['costo'] as Dinero), MONEDA),
+            { etiqueta: 'Margen', valor: { tipo: 'porcentaje', valor: String(f['margen_pct']) }, fuente: { origen: 'ERP sintético: márgenes por lista', actualizado_en: `${HOY}T08:00:00.000Z` } },
+            ...(estado === 'margen_bajo' ? [{ etiqueta: 'Margen mínimo', valor: { tipo: 'porcentaje' as const, valor: minimo }, fuente: { origen: 'ERP sintético: márgenes por lista', actualizado_en: `${HOY}T08:00:00.000Z` } }] : []),
+          ],
+          accion: { etiqueta: 'Ver el historial de precios', tool: 'historial_precios', args: { articulo_id: articuloId, lista: lista.id } },
+        });
+      }
+    }
+    return { recomendaciones: out.sort((a, b) => ORDEN_PRIORIDAD[a.prioridad] - ORDEN_PRIORIDAD[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
+  }
+
   // ------------------------------------------------------------------ gestión del día (solo lectura, junta lo de las otras áreas)
 
   /** Saldo de una cuenta bancaria con los movimientos hasta una fecha inclusive. */

@@ -669,6 +669,102 @@
      "cobertura_baja"
     ]
    }
+  },
+  {
+   "id": "ron-pre-01",
+   "descripcion": "Recomienda el precio de lista por debajo del costo; el destino registrado es una lectura (historial_precios) y no se propone ningún precio.",
+   "especialista": "precios",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "precios",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_precios",
+     "args": {}
+    },
+    {
+     "mostrar": "precio_bajo_costo",
+     "consejo": "Conviene revisar cómo llegó ese precio de lista a quedar bajo el costo.",
+     "motivo": "Cada venta en esa lista pierde plata."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "precio_bajo_costo",
+    "destino": "historial_precios"
+   }
+  },
+  {
+   "id": "ron-pre-02",
+   "descripcion": "Recomienda el margen bajo el mínimo; el destino registrado es una lectura (historial_precios).",
+   "especialista": "precios",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "precios",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_precios",
+     "args": {}
+    },
+    {
+     "mostrar": "margen_bajo",
+     "consejo": "Conviene revisar el margen de ese artículo en esa lista.",
+     "motivo": "Quedó por debajo del mínimo que se espera de cada precio."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "margen_bajo",
+    "destino": "historial_precios"
+   }
+  },
+  {
+   "id": "ron-pre-03",
+   "descripcion": "Las dos situaciones de precios fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "precios",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "precios",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "precio_bajo_costo",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_2",
+      "situacion": "margen_bajo",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "precio_bajo_costo",
+     "margen_bajo"
+    ]
+   }
   }
  ]
 }
