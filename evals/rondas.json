@@ -479,6 +479,294 @@
    }
   },
   {
+   "id": "ron-com-01",
+   "descripcion": "Recomienda reponer un artículo bajo el mínimo sin orden pendiente; el destino registrado prepara la orden de compra con proveedor y cantidad del servidor.",
+   "especialista": "compras",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "compras",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_compras",
+     "args": {}
+    },
+    {
+     "mostrar": "reposicion_sin_orden",
+     "consejo": "Conviene pedir la reposición de este artículo cuanto antes.",
+     "motivo": "Está por debajo de su mínimo y no hay ninguna orden en camino."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "reposicion_sin_orden",
+    "destino": "preparar_orden_compra"
+   }
+  },
+  {
+   "id": "ron-com-02",
+   "descripcion": "Recomienda mirar la orden pendiente que superó el plazo de su proveedor; el destino registrado es una lectura (listar_ordenes_compra).",
+   "especialista": "compras",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "compras",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_compras",
+     "args": {}
+    },
+    {
+     "mostrar": "orden_demorada",
+     "consejo": "Conviene reclamarle al proveedor por la orden demorada.",
+     "motivo": "La orden ya pasó el plazo de entrega que ese proveedor tiene acordado."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "orden_demorada",
+    "destino": "listar_ordenes_compra"
+   }
+  },
+  {
+   "id": "ron-com-03",
+   "descripcion": "Las dos situaciones de compras fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "compras",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "compras",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "reposicion_sin_orden",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_2",
+      "situacion": "orden_demorada",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "reposicion_sin_orden",
+     "orden_demorada"
+    ]
+   }
+  },
+  {
+   "id": "ron-sto-01",
+   "descripcion": "Recomienda el artículo sin existencia; el destino registrado es una lectura (obtener_articulo).",
+   "especialista": "stock",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "stock",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_stock",
+     "args": {}
+    },
+    {
+     "mostrar": "sin_existencia",
+     "consejo": "Conviene mirar de inmediato el artículo que se quedó sin existencia.",
+     "motivo": "No hay unidades para vender hoy."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "sin_existencia",
+    "destino": "obtener_articulo"
+   }
+  },
+  {
+   "id": "ron-sto-02",
+   "descripcion": "Recomienda el artículo con cobertura baja; el destino registrado es una lectura (obtener_articulo).",
+   "especialista": "stock",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "stock",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_stock",
+     "args": {}
+    },
+    {
+     "mostrar": "cobertura_baja",
+     "consejo": "Conviene mirar el artículo cuya existencia no alcanza para muchos días.",
+     "motivo": "Con la demanda de siempre, lo que queda se agota enseguida."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "cobertura_baja",
+    "destino": "obtener_articulo"
+   }
+  },
+  {
+   "id": "ron-sto-03",
+   "descripcion": "Las dos situaciones de stock fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "stock",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "stock",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "sin_existencia",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_2",
+      "situacion": "cobertura_baja",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "sin_existencia",
+     "cobertura_baja"
+    ]
+   }
+  },
+  {
+   "id": "ron-pre-01",
+   "descripcion": "Recomienda el precio de lista por debajo del costo; el destino registrado es una lectura (historial_precios) y no se propone ningún precio.",
+   "especialista": "precios",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "precios",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_precios",
+     "args": {}
+    },
+    {
+     "mostrar": "precio_bajo_costo",
+     "consejo": "Conviene revisar cómo llegó ese precio de lista a quedar bajo el costo.",
+     "motivo": "Cada venta en esa lista pierde plata."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "precio_bajo_costo",
+    "destino": "historial_precios"
+   }
+  },
+  {
+   "id": "ron-pre-02",
+   "descripcion": "Recomienda el margen bajo el mínimo; el destino registrado es una lectura (historial_precios).",
+   "especialista": "precios",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "precios",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [],
+    "preferencias": {}
+   },
+   "guion": [
+    {
+     "llamar": "sugerir_recomendaciones_precios",
+     "args": {}
+    },
+    {
+     "mostrar": "margen_bajo",
+     "consejo": "Conviene revisar el margen de ese artículo en esa lista.",
+     "motivo": "Quedó por debajo del mínimo que se espera de cada precio."
+    }
+   ],
+   "esperado": {
+    "desenlace": "recomendacion",
+    "situacion": "margen_bajo",
+    "destino": "historial_precios"
+   }
+  },
+  {
+   "id": "ron-pre-03",
+   "descripcion": "Las dos situaciones de precios fueron rechazadas hace un día: la memoria silencia la ronda y no se consulta al modelo.",
+   "especialista": "precios",
+   "fecha": "2026-03-31",
+   "memoria": {
+    "version": 1,
+    "tenant": "demo",
+    "especialista": "precios",
+    "guardadoEn": "2026-03-30T18:00:00.000Z",
+    "recomendaciones": [
+     {
+      "id": "rec_previa_1",
+      "situacion": "precio_bajo_costo",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     },
+     {
+      "id": "rec_previa_2",
+      "situacion": "margen_bajo",
+      "fecha": "2026-03-30",
+      "desenlace": "rechazada"
+     }
+    ],
+    "preferencias": {}
+   },
+   "guion": [],
+   "esperado": {
+    "desenlace": "no_corrida",
+    "estado": "silenciadas",
+    "silenciadas": [
+     "precio_bajo_costo",
+     "margen_bajo"
+    ]
+   }
+  },
+  {
    "id": "ron-cob-01",
    "descripcion": "Recomienda el cliente que superó su límite de crédito; el destino registrado es una lectura (estado_cuenta_cliente).",
    "especialista": "cobranzas",

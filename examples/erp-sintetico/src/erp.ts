@@ -132,8 +132,6 @@ const UMBRAL_MOTIVO_PAGO_PROVEEDOR = 500_000; // 5000.00: pagos desde acá piden
 const UMBRAL_PESOS_SIN_USO = 500_000_000;
 /** Ventana de vencimientos que mira la cobertura de la cuenta de pagos, en días. */
 const DIAS_COBERTURA_PAGOS = 7;
-/** Tope de recomendaciones por situación en cobranzas, pagos y facturación: las más graves; el resto se ve en las lecturas del área. */
-const TOPE_RECOMENDACIONES_POR_SITUACION = 3;
 /** Cobranzas: la deuda vencida con más de estos días desde la emisión de la factura (la antigüedad de `listar_deudores`) es «muy vencida». */
 const DIAS_DEUDA_MUY_VENCIDA = 60;
 /** Cobranzas: la deuda muy vencida es de prioridad alta cuando llega a esta parte del saldo pendiente del cliente: 1 de cada 2 (50 %). */
@@ -211,6 +209,10 @@ const ROL_LECTURA_RECOMENDADO = 'lectura';
 const ROL_PREPARACION_RECOMENDADO = 'gerente';
 /** Cantidad que sugiere el servidor para reponer un artículo bajo el mínimo: llegar al doble del mínimo. */
 const cantidadSugerida = (a: Pick<Articulo, 'existencia' | 'minimo'>): number => a.minimo * 2 - a.existencia;
+/** Tope de recomendaciones por situación en las tools `sugerir_recomendaciones_<area>`: las más graves, para no inundar. */
+const MAX_RECOMENDACIONES_POR_SITUACION = 3;
+/** Un artículo cuya existencia cubre menos días de demanda que esto se considera con cobertura baja. */
+const UMBRAL_COBERTURA_DIAS = 3;
 const ver = (tool: string, args: Obj): AccionRecomendada => ({ tipo: 'ver', etiqueta: 'Ver el detalle', tool, args, rol: ROL_LECTURA_RECOMENDADO });
 
 /** Cómo se llama cada área en la tabla de alertas (la persona sabe a quién pedirle qué). */
@@ -658,6 +660,50 @@ export class ErpSintetico {
     return a;
   }
 
+  /**
+   * Situaciones de stock que merecen un consejo (ADR-005): la EXISTENCIA de hoy, sin hablar de órdenes de compra. `sin_existencia` (alta: existencia
+   * cero) y `cobertura_baja` (media: la existencia cubre menos de `UMBRAL_COBERTURA_DIAS` días de la demanda diaria del artículo; los que no tienen
+   * existencia salen solo como `sin_existencia`). Hasta `MAX_RECOMENDACIONES_POR_SITUACION` por situación, las más graves. Destino: la ficha del artículo.
+   */
+  sugerirRecomendacionesStock(): SalidaRecomendaciones {
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
+    const ev = ayudantesEvidencia(`${HOY}T08:00:00.000Z`)('ERP sintético: stock');
+    const ver = { etiqueta: 'Ver la ficha del artículo', tool: 'obtener_articulo' };
+    const out: RecomendacionServidor[] = [];
+
+    const sin = this.datos.articulos.filter((a) => a.existencia === 0).sort((x, y) => x.id.localeCompare(y.id)).slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const a of sin) {
+      out.push({
+        recomendacion_id: id('sin_existencia', a.id),
+        especialista: 'stock',
+        prioridad: 'alta',
+        situacion: 'sin_existencia',
+        titulo: `${a.nombre} no tiene existencia`,
+        evidencia: [ev.cantidad('Existencia', a.existencia), ev.cantidad('Mínimo', a.minimo), ev.cantidad('Demanda diaria promedio, en unidades', a.demanda)],
+        accion: { ...ver, args: { articulo_id: a.id } },
+      });
+    }
+
+    const cobertura = (a: Articulo): number => a.existencia / a.demanda;
+    const poca = this.datos.articulos
+      .filter((a) => a.existencia > 0 && a.demanda > 0 && cobertura(a) < UMBRAL_COBERTURA_DIAS)
+      .sort((x, y) => cobertura(x) - cobertura(y) || x.id.localeCompare(y.id))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const a of poca) {
+      out.push({
+        recomendacion_id: id('cobertura_baja', a.id),
+        especialista: 'stock',
+        prioridad: 'media',
+        situacion: 'cobertura_baja',
+        titulo: `${a.nombre} tiene existencia para muy pocos días`,
+        evidencia: [ev.cantidad('Existencia', a.existencia), ev.cantidad('Demanda diaria promedio, en unidades', a.demanda), ev.cantidad('Días de cobertura', Math.round(cobertura(a) * 10) / 10), ev.cantidad('Cobertura mínima, en días', UMBRAL_COBERTURA_DIAS)],
+        accion: { ...ver, args: { articulo_id: a.id } },
+      });
+    }
+
+    return { recomendaciones: out.sort((a, b) => ORDEN_PRIORIDAD[a.prioridad] - ORDEN_PRIORIDAD[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
+  }
+
   // ------------------------------------------------------------------ compras
 
   listarProveedores(): SalidaTabla {
@@ -713,6 +759,71 @@ export class ErpSintetico {
       filas,
       total_filas: filas.length,
     };
+  }
+
+  /**
+   * Situaciones de compras que merecen un consejo (ADR-005): la REPOSICIÓN, qué pedir y a quién. `reposicion_sin_orden` (alta si no queda
+   * existencia, media si queda algo): artículo bajo su mínimo sin ninguna orden de compra pendiente; la cantidad y el costo salen de `sugerirCompra`
+   * y el destino es `preparar_orden_compra` al proveedor del artículo, con esa cantidad. `orden_demorada` (media): orden pendiente que superó el
+   * plazo de su proveedor; el destino es la lectura de las órdenes pendientes. Hasta `MAX_RECOMENDACIONES_POR_SITUACION` por situación.
+   */
+  sugerirRecomendacionesCompras(): SalidaRecomendaciones {
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
+    const ev = ayudantesEvidencia(`${HOY}T08:00:00.000Z`);
+    const out: RecomendacionServidor[] = [];
+    const pendientes = this.datos.ordenes.filter((o) => o.estado === 'pendiente');
+
+    // Bajo el mínimo y sin orden pendiente: pedir lo que sugiere el servidor, al proveedor del artículo.
+    const enOrden = new Set(pendientes.flatMap((o) => o.lineas.map((l) => l.articulo_id)));
+    const origenReposicion = ev('ERP sintético: compra sugerida');
+    const reponer = this.sugerirCompra(undefined)
+      .filas.filter((f) => !enOrden.has(String(f['articulo_id'])))
+      .sort((x, y) => Number(Number(x['existencia']) !== 0) - Number(Number(y['existencia']) !== 0) || String(x['articulo_id']).localeCompare(String(y['articulo_id'])))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const f of reponer) {
+      const existencia = Number(f['existencia']);
+      const sugerida = Number(f['sugerida']);
+      const proveedor = this.datos.proveedores.find((p) => p.id === f['proveedor_id']);
+      out.push({
+        recomendacion_id: id('reposicion_sin_orden', String(f['articulo_id'])),
+        especialista: 'compras',
+        prioridad: existencia === 0 ? 'alta' : 'media',
+        situacion: 'reposicion_sin_orden',
+        titulo: `${String(f['nombre'])} está bajo el mínimo y no tiene orden de compra pendiente`,
+        evidencia: [
+          origenReposicion.cantidad('Existencia', existencia),
+          origenReposicion.cantidad('Mínimo', Number(f['minimo'])),
+          origenReposicion.cantidad('Cantidad sugerida', sugerida),
+          origenReposicion.moneda('Costo estimado', centavosDeDinero(f['costo_estimado'] as Dinero), MONEDA),
+          ...(proveedor ? [origenReposicion.cantidad(`Plazo de entrega de ${proveedor.nombre}, en días`, proveedor.plazo_dias)] : []),
+        ],
+        accion: { etiqueta: 'Preparar la orden de compra', tool: 'preparar_orden_compra', args: { proveedor_id: String(f['proveedor_id']), items: [{ articulo_id: String(f['articulo_id']), cantidad: sugerida }] } },
+      });
+    }
+
+    // Orden pendiente que superó el plazo de entrega de su proveedor.
+    const origenOrdenes = ev('ERP sintético: órdenes de compra');
+    const demoradas = pendientes
+      .flatMap((o) => {
+        const prov = this.datos.proveedores.find((p) => p.id === o.proveedor_id);
+        const prevista = prov ? sumarDias(o.fecha, prov.plazo_dias) : undefined;
+        return prov && prevista && HOY > prevista ? [{ o, prov, prevista }] : [];
+      })
+      .sort((x, y) => x.prevista.localeCompare(y.prevista) || x.o.id.localeCompare(y.o.id))
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
+    for (const { o, prov, prevista } of demoradas) {
+      out.push({
+        recomendacion_id: id('orden_demorada', o.id),
+        especialista: 'compras',
+        prioridad: 'media',
+        situacion: 'orden_demorada',
+        titulo: `La orden ${o.id} a ${prov.nombre} superó el plazo de entrega`,
+        evidencia: [origenOrdenes.fecha('Fecha de la orden', o.fecha), origenOrdenes.cantidad('Plazo del proveedor, en días', prov.plazo_dias), origenOrdenes.fecha('Entrega prevista', prevista), origenOrdenes.cantidad('Días de demora', diasEntre(prevista, HOY) - 1), origenOrdenes.moneda('Total de la orden', totalOrden(o), MONEDA)],
+        accion: { etiqueta: 'Ver las órdenes pendientes', tool: 'listar_ordenes_compra', args: { estado: 'pendiente' } },
+      });
+    }
+
+    return { recomendaciones: out.sort((a, b) => ORDEN_PRIORIDAD[a.prioridad] - ORDEN_PRIORIDAD[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
   }
 
   // ------------------------------------------------------------------ caja
@@ -914,7 +1025,7 @@ export class ErpSintetico {
   /**
    * Situaciones de facturación que merecen un consejo (ADR-005: detectar es cálculo), por FACTURA (cobranzas mira por cliente). Hay una sola:
    * - `factura_sin_cobro`: factura emitida, vencida y sin ningún cobro aplicado (una nota de crédito no cuenta como cobro). Prioridad alta si lleva
-   *   más de `DIAS_FACTURA_SIN_COBRO_ALTA` días vencida; si no, media. Salen las `TOPE_RECOMENDACIONES_POR_SITUACION` más atrasadas (a igual fecha, la de más
+   *   más de `DIAS_FACTURA_SIN_COBRO_ALTA` días vencida; si no, media. Salen las `MAX_RECOMENDACIONES_POR_SITUACION` más atrasadas (a igual fecha, la de más
    *   saldo). Destino: `obtener_factura`. El id lleva la fecha de la consulta: cada día emite ids nuevos.
    */
   sugerirRecomendacionesFacturacion(): SalidaRecomendaciones {
@@ -923,7 +1034,7 @@ export class ErpSintetico {
     const sinCobro = this.datos.facturas
       .filter((f) => f.estado === 'emitida' && f.cobrado === 0 && this.vencida(f))
       .sort((x, y) => x.vencimiento.localeCompare(y.vencimiento) || saldoDeFactura(y) - saldoDeFactura(x) || x.id.localeCompare(y.id))
-      .slice(0, TOPE_RECOMENDACIONES_POR_SITUACION);
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
     const out: RecomendacionServidor[] = sinCobro.map((f) => {
       const dias = diasEntre(f.vencimiento, HOY) - 1;
       return {
@@ -1136,7 +1247,7 @@ export class ErpSintetico {
 
 
   /**
-   * Situaciones de cobranzas que merecen un consejo (ADR-005: detectar es cálculo), por cliente y con tope de `TOPE_RECOMENDACIONES_POR_SITUACION`
+   * Situaciones de cobranzas que merecen un consejo (ADR-005: detectar es cálculo), por cliente y con tope de `MAX_RECOMENDACIONES_POR_SITUACION`
    * por situación. El destino es siempre `estado_cuenta_cliente`: cobrar pide el medio y el importe, que dice la persona. Las situaciones:
    * - `cliente_excedido` (alta): la deuda abierta supera su límite de crédito (`estadoCliente`). Primero el que más se excede.
    * - `deuda_muy_vencida` (alta si lo muy vencido es la mitad o más del saldo pendiente; si no, media): facturas vencidas con más de
@@ -1152,7 +1263,7 @@ export class ErpSintetico {
       .filter((c) => this.estadoCliente(c) === 'limite_excedido')
       .map((c) => ({ c, saldo: this.saldoCliente(c.id) }))
       .sort((x, y) => y.saldo - y.c.limite_credito - (x.saldo - x.c.limite_credito) || x.c.id.localeCompare(y.c.id))
-      .slice(0, TOPE_RECOMENDACIONES_POR_SITUACION);
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
     for (const { c, saldo } of excedidos) {
       out.push({
         recomendacion_id: id('cliente_excedido', c.id),
@@ -1172,7 +1283,7 @@ export class ErpSintetico {
       })
       .filter((x) => x.viejas.length > 0)
       .sort((x, y) => y.muyVencido - x.muyVencido || x.c.id.localeCompare(y.c.id))
-      .slice(0, TOPE_RECOMENDACIONES_POR_SITUACION);
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
     for (const { c, viejas, muyVencido } of atrasados) {
       const saldo = this.saldoCliente(c.id);
       const masVieja = viejas[0]!; // facturasConSaldo va de la más vieja a la más nueva
@@ -1360,7 +1471,7 @@ export class ErpSintetico {
   /**
    * Situaciones de pagos a proveedores que merecen un consejo (ADR-005: detectar es cálculo). El destino es siempre una lectura: pagar pide el medio
    * de pago (efectivo o transferencia), que solo decide una persona, así que ninguna recomendación prepara un pago. Con tope de
-   * `TOPE_RECOMENDACIONES_POR_SITUACION` por situación. Las situaciones:
+   * `MAX_RECOMENDACIONES_POR_SITUACION` por situación. Las situaciones:
    * - `factura_duplicada` (alta): otra factura abierta del mismo proveedor con el mismo número e importe (`duplicadasDe`); se recomienda por la copia más
    *   nueva. Destino: `estado_cuenta_proveedor`, que marca las posibles duplicadas.
    * - `pago_vencido` (alta): factura vencida con saldo, primero la que venció antes. Una posible duplicada no entra acá: no se sugiere pagarla.
@@ -1379,7 +1490,7 @@ export class ErpSintetico {
       .map((f) => ({ f, grupo: [f, ...this.duplicadasDe(f)].sort(masNueva) }))
       .filter((x) => x.grupo.length > 1 && x.grupo[0] === x.f)
       .sort((a, b) => b.f.fecha.localeCompare(a.f.fecha) || a.f.id.localeCompare(b.f.id))
-      .slice(0, TOPE_RECOMENDACIONES_POR_SITUACION);
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
     for (const { f, grupo } of copias) {
       const original = grupo[grupo.length - 1]!;
       out.push({
@@ -1403,7 +1514,7 @@ export class ErpSintetico {
     const vencidas = abiertas
       .filter((f) => f.vencimiento < HOY && this.duplicadasDe(f).length === 0)
       .sort((x, y) => x.vencimiento.localeCompare(y.vencimiento) || saldoDeFacturaProveedor(y) - saldoDeFacturaProveedor(x) || x.id.localeCompare(y.id))
-      .slice(0, TOPE_RECOMENDACIONES_POR_SITUACION);
+      .slice(0, MAX_RECOMENDACIONES_POR_SITUACION);
     for (const f of vencidas) {
       out.push({
         recomendacion_id: id('pago_vencido', f.id),
@@ -1794,6 +1905,43 @@ export class ErpSintetico {
       filas: hallados.map((r) => this.filaPrecio(r.l, r.x, minimoBp)),
       total_filas: hallados.length,
     };
+  }
+
+  /**
+   * Situaciones de precios que merecen un consejo (ADR-005), con el cálculo de `articulosMargenBajo` (mismo mínimo configurado del ERP):
+   * `precio_bajo_costo` (alta: el precio de lista está por debajo del costo) y `margen_bajo` (media: el margen queda bajo el mínimo; un precio
+   * bajo el costo sale solo como la anterior). Hasta `MAX_RECOMENDACIONES_POR_SITUACION` por situación, las de peor margen. Destino: el historial
+   * de precios de ese artículo en esa lista. Nunca propone un precio: lo decide una persona.
+   */
+  sugerirRecomendacionesPrecios(): SalidaRecomendaciones {
+    const id = (situacion: string, referencia: string): string => idRecomendacion(this.reloj(), situacion, referencia);
+    const ev = ayudantesEvidencia(`${HOY}T08:00:00.000Z`)('ERP sintético: márgenes por lista');
+    const minimo = textoPct(this.margenMinimoBp);
+    const out: RecomendacionServidor[] = [];
+    // `articulosMargenBajo` ya viene del peor margen al mejor.
+    const filas = this.articulosMargenBajo({}).filas;
+    for (const [estado, situacion, prioridad] of [['bajo_costo', 'precio_bajo_costo', 'alta'], ['margen_bajo', 'margen_bajo', 'media']] as const) {
+      for (const f of filas.filter((x) => x['estado'] === estado).slice(0, MAX_RECOMENDACIONES_POR_SITUACION)) {
+        const lista = this.datos.listasPrecios.find((l) => l.nombre === f['lista']);
+        if (!lista) continue;
+        const articuloId = String(f['articulo_id']);
+        out.push({
+          recomendacion_id: id(situacion, `${articuloId}_${lista.id}`),
+          especialista: 'precios',
+          prioridad,
+          situacion,
+          titulo: estado === 'bajo_costo' ? `${String(f['nombre'])} en la lista ${lista.nombre} está por debajo del costo` : `${String(f['nombre'])} en la lista ${lista.nombre} tiene un margen bajo`,
+          evidencia: [
+            ev.moneda('Precio de la lista', centavosDeDinero(f['precio'] as Dinero), MONEDA),
+            ev.moneda('Costo', centavosDeDinero(f['costo'] as Dinero), MONEDA),
+            { etiqueta: 'Margen', valor: { tipo: 'porcentaje', valor: String(f['margen_pct']) }, fuente: { origen: 'ERP sintético: márgenes por lista', actualizado_en: `${HOY}T08:00:00.000Z` } },
+            ...(estado === 'margen_bajo' ? [{ etiqueta: 'Margen mínimo', valor: { tipo: 'porcentaje' as const, valor: minimo }, fuente: { origen: 'ERP sintético: márgenes por lista', actualizado_en: `${HOY}T08:00:00.000Z` } }] : []),
+          ],
+          accion: { etiqueta: 'Ver el historial de precios', tool: 'historial_precios', args: { articulo_id: articuloId, lista: lista.id } },
+        });
+      }
+    }
+    return { recomendaciones: out.sort((a, b) => ORDEN_PRIORIDAD[a.prioridad] - ORDEN_PRIORIDAD[b.prioridad] || a.recomendacion_id.localeCompare(b.recomendacion_id)) };
   }
 
   // ------------------------------------------------------------------ gestión del día (solo lectura, junta lo de las otras áreas)
