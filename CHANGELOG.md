@@ -7,6 +7,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 ### Agregado
 
 - `examples/erp-sintetico`: base genérica de los especialistas por área (ADR-005, decisión 16), sin agregar especialistas nuevos. Catálogo `ESPECIALISTAS` (inmutable) con `DefinicionEspecialista`, `definirEspecialista` y `obtenerEspecialista`; `correrRondaEspecialista(nombre, ...)` (`correrRondaTesoreria` queda como envoltorio y la plantilla `ronda_tesoreria` v1 produce el mismo texto); `ServicioEspecialistas` anota la memoria de cualquier especialista del catálogo e ignora los demás, y `fijarSilencio` acepta el especialista; ayudantes de detección reutilizables (`ayudantesEvidencia`, `idRecomendacion` con tope de 64 caracteres). Prueba permanente: cada especialista del catálogo tiene agente con su herramienta de detección y el componente `Recommendation`.
+- `examples/erp-sintetico`: especialistas de compras (`reposicion_sin_orden`, `orden_demorada`), stock (`sin_existencia`, `cobertura_baja`) y precios (`precio_bajo_costo`, `margen_bajo`), cada uno con su herramienta `sugerir_recomendaciones_<area>`, entrada en el catálogo, pruebas y casos de evaluación de rondas (`ron-com-*`, `ron-sto-*`, `ron-pre-*`).
 
 ## [0.4.0] - 2026-12-09
 

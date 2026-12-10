@@ -65,8 +65,27 @@ export const DEFINICION_TESORERIA: DefinicionEspecialista = definirEspecialista(
 /** Plantilla de la ronda de tesorería. Si se cambia el texto o las variables, sube `version`. */
 export const PLANTILLA_RONDA_TESORERIA: PlantillaRonda = DEFINICION_TESORERIA.plantilla;
 
+/** Especialista de compras (reposición): plantilla `ronda_compras`, versión 1. */
+export const DEFINICION_COMPRAS: DefinicionEspecialista = definirEspecialista({
+  nombre: 'compras',
+  titulo: 'Compras',
+  consigna: 'Revisá las situaciones de compras que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
+});
+/** Especialista de stock (existencia): plantilla `ronda_stock`, versión 1. */
+export const DEFINICION_STOCK: DefinicionEspecialista = definirEspecialista({
+  nombre: 'stock',
+  titulo: 'Stock',
+  consigna: 'Revisá las situaciones de stock que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
+});
+/** Especialista de precios (márgenes): plantilla `ronda_precios`, versión 1. */
+export const DEFINICION_PRECIOS: DefinicionEspecialista = definirEspecialista({
+  nombre: 'precios',
+  titulo: 'Precios',
+  consigna: 'Revisá las situaciones de precios que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.',
+});
+
 /** Catálogo de especialistas del ejemplo, inmutable. Para sumar un área: una entrada nueva con `definirEspecialista`. */
-export const ESPECIALISTAS: readonly DefinicionEspecialista[] = Object.freeze([DEFINICION_TESORERIA]);
+export const ESPECIALISTAS: readonly DefinicionEspecialista[] = Object.freeze([DEFINICION_TESORERIA, DEFINICION_COMPRAS, DEFINICION_STOCK, DEFINICION_PRECIOS]);
 
 /** El especialista del catálogo con ese nombre. Falla con un error claro si no existe. */
 export function obtenerEspecialista(nombre: string, catalogo: readonly DefinicionEspecialista[] = ESPECIALISTAS): DefinicionEspecialista {

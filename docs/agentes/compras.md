@@ -38,3 +38,12 @@ Toca dos áreas: primero stock y después compras, en ese orden. Ve la tabla de 
 > armame la orden de compra de los teclados a Tecnoparts, 18 unidades
 
 Ve la orden propuesta para revisar (`ConfirmationCard`). Pide la confirmación de quien la armó (supervisor o gerente); las cantidades las dice la persona, el agente no las calcula.
+
+## Especialista
+
+El área tiene un especialista de reposición (`compras`) que corre su ronda por su cuenta, sin persona y de solo lectura, con la herramienta `sugerir_recomendaciones_compras`. Detecta dos situaciones, con hasta tres recomendaciones por situación:
+
+- `reposicion_sin_orden`: un artículo bajo su mínimo que no figura en ninguna orden de compra pendiente. Prioridad alta si no queda existencia y media si queda algo. La cantidad y el costo salen de `sugerir_compra`. Al aceptar, se prepara una orden de compra al proveedor del artículo con esa cantidad; la confirmación sigue siendo de la persona.
+- `orden_demorada`: una orden pendiente que superó el plazo de entrega de su proveedor (prioridad media). Al aceptar, se abre la lectura de las órdenes pendientes.
+
+El especialista habla de qué pedir y a quién; la existencia de hoy es tema del especialista de stock. Su memoria es propia: lo que la persona descarta no vuelve a recomendarse durante el plazo de silencio.
