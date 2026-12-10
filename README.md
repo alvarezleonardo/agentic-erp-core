@@ -190,34 +190,9 @@ flowchart TB
 
 The model only sees the upper path. The confirmation arrow comes from the screen, not from the model.
 
-The same setup, left to right, with the paths the previous diagram leaves out: confirmation goes a separate way (thick line), autonomous rounds enter the agent directly without the router, and everything leaves traces. The colors match the site: green for the person; amber with a dashed border for what the model writes; blue for what the server computes and stores.
+The same setup, drawn as the site does, with the paths the previous diagram leaves out: confirmation goes a separate way (thick green line), autonomous rounds enter the agent directly without the router, and everything leaves traces. The colors are the legend inside the image: green for what the person decides; amber with a dashed border for what the model writes; blue for what the server computes and stores.
 
-```mermaid
-flowchart LR
-    PE["Person and screen<br/>types, accepts or confirms"]
-    OR["Orchestrator<br/>single entry point"]
-    EN["Router<br/>rules and model"]
-    AG["Area agent<br/>model, up to 15 tools"]
-    HE["Tools<br/>reads and preparar_*"]
-    MC["ERP MCP server<br/>source of truth: computes and stores"]
-    CO["Composer<br/>validates against the closed catalog; figures from the server"]
-    CF["Confirmador<br/>checks token and expiry"]
-    RO["Round<br/>started by the server, read-only"]
-    ME["Specialist memory<br/>what was accepted or dismissed"]
-    TR["Audit traces<br/>secrets redacted, exportable to OpenTelemetry"]
-    PE --> OR --> EN --> AG --> HE --> MC
-    AG --> CO --> PE
-    PE ==>|"confirmar_*: the token does not go through the model"| CF
-    CF ==> MC
-    RO --> AG
-    RO -.- ME
-    classDef persona fill:#dcfce7,stroke:#166534,color:#1f2937
-    classDef modelo fill:#ffedd5,stroke:#b45309,color:#1f2937,stroke-dasharray:6 4
-    classDef servidor fill:#dbeafe,stroke:#1d4ed8,color:#1f2937
-    class PE persona
-    class AG modelo
-    class OR,EN,HE,MC,CO,CF,RO,ME,TR servidor
-```
+![Architecture of agentic-erp-core: the person and screen send the message to the orchestrator, then the router and the area agent, which uses tools against the ERP MCP server; the composer validates the result and returns it to the screen. Confirmation goes a separate way, from the screen to the Confirmador and the server, without the model. Server-started rounds enter the agent directly, and audit traces cut across everything.](docs/img/arquitectura.en.svg)
 
 ## Agents by area
 

@@ -6,6 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Cambiado
 
+- README (español e inglés): el diagrama de arquitectura nuevo pasa de Mermaid a imagen SVG (`docs/img/arquitectura.es.svg` y `.en.svg`, el mismo dibujo del sitio con su leyenda), porque GitHub dibujaba el Mermaid enredado; el diagrama Mermaid original se mantiene.
 - Sitio (español e inglés): título y descripciones centrados en el framework, y sección nueva `#capacidades` con las ocho piezas del núcleo (orquestador, proponer y confirmar, catálogo cerrado, permisos y sesiones, rondas, modo directo, auditoría y evaluaciones), con su enlace en la navegación.
 - Sitio (español e inglés): la portada abre con el framework (la escena de tesorería pasa a la sección de especialistas), la versión de la portada pasa a 0.5.0 y se suma la sección `#frameworks`, con los patrones de los frameworks de agentes frente a lo que cubre el núcleo y el estado con LangGraph, LangChain y MCP. En `#armado`, diagrama de arquitectura en SVG en línea (disposición horizontal y vertical para móvil) con el camino de confirmación aparte, las rondas, la memoria y las trazas; la lista anterior queda como texto alternativo.
 - README (español e inglés): presentación como framework, secciones nuevas "Qué trae el framework" y "Cómo se acomoda con los frameworks de agentes", diagrama de arquitectura Mermaid con la confirmación, las rondas y las trazas, y el resumen en inglés pasa a decir v0.5.0.
