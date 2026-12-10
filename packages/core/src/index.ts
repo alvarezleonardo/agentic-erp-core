@@ -8,6 +8,7 @@ export * from './memoria.js';
 export * from './persistencia.js';
 export * from './memoriaEspecialista.js';
 export * from './almacenEspecialistas.js';
+export * from './especialista.js';
 export * from './agentes.js';
 export * from './Router.js';
 export * from './ContractValidator.js';

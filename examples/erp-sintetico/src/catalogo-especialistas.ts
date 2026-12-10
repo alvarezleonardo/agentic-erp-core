@@ -1,56 +1,7 @@
-import { definirPlantillaRonda, type PlantillaRonda } from '@agentic-erp/core';
+import { crearCatalogoEspecialistas, FOCO_POR_DEFECTO, obtenerEspecialista as buscarEspecialista, definirEspecialista, type DefinicionEspecialista, type PlantillaRonda } from '@agentic-erp/core';
 
-/** Valor de `foco` cuando la ronda no pide ninguno. */
-export const FOCO_POR_DEFECTO = 'sin foco particular';
-
-/**
- * Un especialista del catálogo (ADR-005, decisión 16): lo que distingue a uno de otro. Todo lo demás (la detección con cálculo del servidor, la
- * memoria, la ronda con topes y de solo lectura) es común y vive en `correrRondaEspecialista` y `ServicioEspecialistas`.
- */
-export interface DefinicionEspecialista {
-  /** Igual al dominio del agente que corre la ronda y a la clave de la memoria. */
-  readonly nombre: string;
-  /** Nombre legible, para mostrar. */
-  readonly titulo: string;
-  /** Tool de lectura `sugerir_recomendaciones_<area>`: el cálculo del servidor que decide si hay algo para mirar. */
-  readonly herramientaDeteccion: string;
-  readonly plantilla: PlantillaRonda;
-  /** Valor de `foco` cuando la ronda no pide ninguno. */
-  readonly focoPorDefecto: string;
-  /** Usuario con el que corre la ronda (`especialista_<area>`). */
-  readonly usuario: string;
-}
-
-export interface OpcionesDefinirEspecialista {
-  nombre: string;
-  titulo: string;
-  /** Qué hace la ronda de esta área, en una o dos frases. */
-  consigna: string;
-  /** Versión de la plantilla; sube con cada cambio de texto. Por defecto 1. */
-  version?: number;
-  focoPorDefecto?: string;
-}
-
-/**
- * Arma la definición de un especialista a partir de su nombre y la consigna propia del área. Todas las plantillas comparten las variables
- * `memoria`, `situaciones_permitidas` y `foco` (ver ADR-005, decisión 15): son contexto cualitativo, ninguna lleva cifras de negocio.
- * Sumar un área al catálogo es agregar una entrada que use esta función.
- */
-export function definirEspecialista(o: OpcionesDefinirEspecialista): DefinicionEspecialista {
-  const focoPorDefecto = o.focoPorDefecto ?? FOCO_POR_DEFECTO;
-  const plantilla = definirPlantillaRonda({
-    id: `ronda_${o.nombre}`,
-    version: o.version ?? 1,
-    consigna: o.consigna,
-    contexto: '{{memoria}} Situaciones que se pueden recomendar hoy: {{situaciones_permitidas}}. Foco de la ronda: {{foco}}.',
-    variables: [
-      { nombre: 'memoria', descripcion: 'Resumen de la memoria del especialista (recomendaciones previas con su desenlace y preferencias).', maxLargo: 2_000 },
-      { nombre: 'situaciones_permitidas', descripcion: 'Códigos de las situaciones que la ronda puede recomendar, separados por coma.', maxLargo: 1_000 },
-      { nombre: 'foco', descripcion: 'Qué mirar con más atención en esta ronda, en una frase cualitativa y sin cifras.', obligatoria: false, porDefecto: focoPorDefecto, maxLargo: 200 },
-    ],
-  });
-  return Object.freeze({ nombre: o.nombre, titulo: o.titulo, herramientaDeteccion: `sugerir_recomendaciones_${o.nombre}`, plantilla, focoPorDefecto, usuario: `especialista_${o.nombre}` });
-}
+// La definición de un especialista es del núcleo (ADR-005, decisión 16); se re-exporta para no cambiar la API del ejemplo.
+export { FOCO_POR_DEFECTO, definirEspecialista, type DefinicionEspecialista, type OpcionesDefinirEspecialista } from '@agentic-erp/core';
 
 /** Nombre con el que el especialista de tesorería figura en su memoria y en las recomendaciones que emite. */
 export const ESPECIALISTA_TESORERIA = 'tesoreria';
@@ -119,7 +70,7 @@ export const DEFINICION_GESTION: DefinicionEspecialista = definirEspecialista({
 });
 
 /** Catálogo de especialistas del ejemplo, inmutable. Para sumar un área: una entrada nueva con `definirEspecialista`. */
-export const ESPECIALISTAS: readonly DefinicionEspecialista[] = Object.freeze([
+export const ESPECIALISTAS: readonly DefinicionEspecialista[] = crearCatalogoEspecialistas([
   DEFINICION_TESORERIA,
   DEFINICION_CAJA,
   DEFINICION_COBRANZAS,
@@ -134,7 +85,5 @@ export const ESPECIALISTAS: readonly DefinicionEspecialista[] = Object.freeze([
 
 /** El especialista del catálogo con ese nombre. Falla con un error claro si no existe. */
 export function obtenerEspecialista(nombre: string, catalogo: readonly DefinicionEspecialista[] = ESPECIALISTAS): DefinicionEspecialista {
-  const e = catalogo.find((x) => x.nombre === nombre);
-  if (!e) throw new Error(`No existe el especialista «${nombre}». Los del catálogo: ${catalogo.map((x) => x.nombre).join(', ') || '(ninguno)'}.`);
-  return e;
+  return buscarEspecialista(nombre, catalogo);
 }

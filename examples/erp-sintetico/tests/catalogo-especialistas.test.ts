@@ -50,14 +50,6 @@ describe('catálogo de especialistas', () => {
     });
   });
 
-  it('la fábrica arma una plantilla con las variables comunes', () => {
-    const e = definirEspecialista({ nombre: 'stock', titulo: 'Stock', consigna: 'Revisá el stock.', focoPorDefecto: 'nada en particular' });
-    expect(e.plantilla.id).toBe('ronda_stock');
-    expect(e.plantilla.variables.map((v) => v.nombre)).toEqual(['memoria', 'situaciones_permitidas', 'foco']);
-    expect(e.herramientaDeteccion).toBe('sugerir_recomendaciones_stock');
-    expect(e.plantilla.completar({ memoria: 'M', situaciones_permitidas: 's' }).contexto).toContain('«nada en particular»');
-  });
-
   // Regla permanente: cada especialista del catálogo tiene su agente, con la tool de detección y el componente Recommendation.
   it.each(ESPECIALISTAS.map((e) => [e.nombre, e] as const))('el especialista %s tiene agente con su herramienta de detección y el componente Recommendation', (_n, e) => {
     const agente = REGISTRO_AGENTES.todos().find((a) => a.dominio === e.nombre);
