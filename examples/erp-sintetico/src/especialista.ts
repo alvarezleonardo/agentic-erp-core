@@ -1,11 +1,10 @@
-import { AlmacenEspecialistasMemoria, definirPlantillaRonda, MemoriaEspecialista, type AlmacenEspecialistas, type EventoRecomendacion, type ResultadoRonda } from '@agentic-erp/core';
+import { AlmacenEspecialistasMemoria, MemoriaEspecialista, type AlmacenEspecialistas, type EventoRecomendacion, type ResultadoRonda } from '@agentic-erp/core';
 import { esObjeto, type ContextoSesion } from '@agentic-erp/mcp-contract';
 import { diasEntre } from './fechas.js';
+import { ESPECIALISTA_TESORERIA, ESPECIALISTAS, obtenerEspecialista, type DefinicionEspecialista } from './catalogo-especialistas.js';
 import type { Despliegue } from './despliegue.js';
 
-/** Nombre con el que este especialista figura en su memoria y en las recomendaciones que emite. */
-export const ESPECIALISTA_TESORERIA = 'tesoreria';
-export const TOOL_RECOMENDACIONES_TESORERIA = 'sugerir_recomendaciones_tesoreria';
+export { CONSIGNA_RONDA_TESORERIA, ESPECIALISTA_TESORERIA, FOCO_POR_DEFECTO_TESORERIA, PLANTILLA_RONDA_TESORERIA, TOOL_RECOMENDACIONES_TESORERIA } from './catalogo-especialistas.js';
 
 /**
  * Conjunto cerrado de preferencias de la memoria del especialista (ADR-005, decisión 6): cuánto tiempo no se vuelve a recomendar una
@@ -16,30 +15,6 @@ export const SILENCIO_POR_DEFECTO_DIAS = 14;
 /** Una recomendación pendiente que lleva más de estos días sin que nadie la toque se anota como vencida (el registro del orquestador la olvida al día). */
 export const DIAS_HASTA_VENCIDA = 2;
 
-export const CONSIGNA_RONDA_TESORERIA =
-  'Revisá las situaciones de tesorería que detectó el servidor y recomendá la más importante de las permitidas con una Recommendation. Si ninguna merece avisar, terminá con SIN_NOVEDADES.';
-
-/** Valor de `foco` cuando la ronda no pide ninguno. */
-export const FOCO_POR_DEFECTO_TESORERIA = 'sin foco particular';
-
-/**
- * Plantilla de la ronda de tesorería (ADR-005, decisión 15): el mismo prompt siempre, con tres variables. Son contexto cualitativo y memoria:
- * ninguna lleva cifras de negocio, que el modelo obtiene del servidor por herramientas. `memoria` es `MemoriaEspecialista.texto()` (puede traer
- * fechas); `situaciones_permitidas` son códigos; `foco` es opcional y deja pasarle algo extra a la ronda sin cambiar el prompt.
- * Si se cambia el texto o las variables, sube `version`.
- */
-export const PLANTILLA_RONDA_TESORERIA = definirPlantillaRonda({
-  id: 'ronda_tesoreria',
-  version: 1,
-  consigna: CONSIGNA_RONDA_TESORERIA,
-  contexto: '{{memoria}} Situaciones que se pueden recomendar hoy: {{situaciones_permitidas}}. Foco de la ronda: {{foco}}.',
-  variables: [
-    { nombre: 'memoria', descripcion: 'Resumen de la memoria del especialista (recomendaciones previas con su desenlace y preferencias).', maxLargo: 2_000 },
-    { nombre: 'situaciones_permitidas', descripcion: 'Códigos de las situaciones que la ronda puede recomendar, separados por coma.', maxLargo: 1_000 },
-    { nombre: 'foco', descripcion: 'Qué mirar con más atención en esta ronda, en una frase cualitativa y sin cifras.', obligatoria: false, porDefecto: FOCO_POR_DEFECTO_TESORERIA, maxLargo: 200 },
-  ],
-});
-
 /**
  * Mantiene la memoria de los especialistas del despliegue: se entera de lo que pasa con cada recomendación por el gancho `alRecomendacion` del
  * núcleo (emitida, aceptada, descartada) y la guarda en el `AlmacenEspecialistas`. El núcleo no conoce el almacén: esta clase es la que lo une.
@@ -48,7 +23,11 @@ export const PLANTILLA_RONDA_TESORERIA = definirPlantillaRonda({
 export class ServicioEspecialistas {
   private readonly colas = new Map<string, Promise<unknown>>();
 
-  constructor(readonly almacen: AlmacenEspecialistas = new AlmacenEspecialistasMemoria()) {}
+  constructor(
+    readonly almacen: AlmacenEspecialistas = new AlmacenEspecialistasMemoria(),
+    /** Los especialistas de los que se anota memoria. Por defecto, el catálogo; el gancho ignora los eventos de cualquier otro. */
+    readonly catalogo: readonly DefinicionEspecialista[] = ESPECIALISTAS,
+  ) {}
 
   private enCola<T>(clave: string, fn: () => Promise<T>): Promise<T> {
     const corrida = (this.colas.get(clave) ?? Promise.resolve()).then(fn);
@@ -79,7 +58,7 @@ export class ServicioEspecialistas {
 
   /** Gancho para `OpcionesOrquestador.alRecomendacion`. Solo anota lo que sale de una forma cerrada: id, situación, tool, fecha y desenlace. */
   alRecomendacion = async (e: EventoRecomendacion): Promise<void> => {
-    if (e.especialista !== ESPECIALISTA_TESORERIA) return;
+    if (!this.catalogo.some((d) => d.nombre === e.especialista)) return;
     const fecha = e.ocurridaEn.slice(0, 10);
     await this.actualizar(
       e.tenant,
@@ -93,9 +72,14 @@ export class ServicioEspecialistas {
   };
 
   /** Cambia el plazo de silencio tras un rechazo. Devuelve false si el valor no está en el conjunto permitido. */
-  async fijarSilencio(tenant: string, dias: (typeof PREFERENCIAS_ESPECIALISTA.silencio_tras_rechazo_dias)[number], guardadoEn: string = new Date().toISOString()): Promise<boolean> {
+  async fijarSilencio(
+    tenant: string,
+    dias: (typeof PREFERENCIAS_ESPECIALISTA.silencio_tras_rechazo_dias)[number],
+    guardadoEn: string = new Date().toISOString(),
+    especialista: string = ESPECIALISTA_TESORERIA,
+  ): Promise<boolean> {
     let ok = false;
-    await this.actualizar(tenant, ESPECIALISTA_TESORERIA, (m) => void (ok = m.fijarPreferencia('silencio_tras_rechazo_dias', dias)), guardadoEn);
+    await this.actualizar(tenant, especialista, (m) => void (ok = m.fijarPreferencia('silencio_tras_rechazo_dias', dias)), guardadoEn);
     return ok;
   }
 }
@@ -109,7 +93,7 @@ export interface OpcionesRondaEspecialista {
   rol?: string;
   topeUsd?: number;
   topePasos?: number;
-  /** Algo extra que mirar en esta ronda, en una frase cualitativa (variable `foco` de la plantilla). Sin esto, `FOCO_POR_DEFECTO_TESORERIA`. */
+  /** Algo extra que mirar en esta ronda, en una frase cualitativa (variable `foco` de la plantilla). Sin esto, el `focoPorDefecto` del especialista. */
   foco?: string;
 }
 
@@ -135,29 +119,31 @@ export interface ResultadoRondaEspecialista {
 }
 
 /**
- * Corre la ronda del especialista de tesorería (ADR-005):
- * 1. Detectar es cálculo: antes de gastar una llamada al modelo, consulta al servidor las situaciones (`sugerir_recomendaciones_tesoreria`).
+ * Corre la ronda de un especialista del catálogo (ADR-005):
+ * 1. Detectar es cálculo: antes de gastar una llamada al modelo, consulta al servidor las situaciones (`herramientaDeteccion`).
  * 2. Memoria: descarta las situaciones que la persona rechazó hace menos del plazo de silencio. Si no queda ninguna, no hay ronda con modelo.
  * 3. Con lo que queda, `correrRonda` con un rol de solo lectura, topes y SOLO esas situaciones permitidas (el núcleo rechaza otra).
  * La recomendación que muestre la ronda queda anotada como pendiente en la memoria por el gancho `alRecomendacion` del despliegue.
+ * Falla si `nombre` no está en el catálogo.
  */
-export async function correrRondaTesoreria(d: Despliegue, o: OpcionesRondaEspecialista = {}): Promise<ResultadoRondaEspecialista> {
+export async function correrRondaEspecialista(nombre: string, d: Despliegue, o: OpcionesRondaEspecialista = {}): Promise<ResultadoRondaEspecialista> {
+  const esp = obtenerEspecialista(nombre);
   const tenant = o.tenant ?? 'demo';
   const hoy = o.hoy ?? d.reloj().toISOString().slice(0, 10);
   const rol = o.rol ?? 'lectura';
-  const contexto: ContextoSesion = { tenant, usuario: 'especialista_tesoreria', rol };
+  const contexto: ContextoSesion = { tenant, usuario: esp.usuario, rol };
   const guardadoEn = d.reloj().toISOString();
 
-  const memoria = await d.especialistas.cargar(tenant);
+  const memoria = await d.especialistas.cargar(tenant, esp.nombre);
   // Lo pendiente que nadie tocó en un par de días se anota vencido: así la memoria no acumula pendientes eternos.
   const vencidas = memoria.recomendaciones.filter((r) => r.desenlace === 'pendiente' && diasEntre(r.fecha, hoy) - 1 >= DIAS_HASTA_VENCIDA);
   if (vencidas.length) {
-    await d.especialistas.actualizar(tenant, ESPECIALISTA_TESORERIA, (m) => vencidas.forEach((r) => m.anotarDesenlace(r.id, 'vencida')), guardadoEn);
+    await d.especialistas.actualizar(tenant, esp.nombre, (m) => vencidas.forEach((r) => m.anotarDesenlace(r.id, 'vencida')), guardadoEn);
   }
   const silencioDias = Number(memoria.preferencias.get('silencio_tras_rechazo_dias') ?? SILENCIO_POR_DEFECTO_DIAS);
 
   // El cálculo del servidor decide si hay algo para mirar; el modelo no participa.
-  const lectura = await d.herramientas.invocar(TOOL_RECOMENDACIONES_TESORERIA, {}, contexto, { intentId: 'int_precheck', callId: `precheck_${hoy}` });
+  const lectura = await d.herramientas.invocar(esp.herramientaDeteccion, {}, contexto, { intentId: 'int_precheck', callId: `precheck_${hoy}` });
   const lista = lectura.resultado.ok && Array.isArray(lectura.resultado.datos['recomendaciones']) ? lectura.resultado.datos['recomendaciones'] : [];
   const situaciones = [...new Set(lista.flatMap((r) => (esObjeto(r) && typeof r['situacion'] === 'string' ? [r['situacion']] : [])))];
   const silenciadas = situaciones.filter((s) => memoria.rechazadaReciente(s, hoy, silencioDias));
@@ -167,8 +153,8 @@ export async function correrRondaTesoreria(d: Despliegue, o: OpcionesRondaEspeci
   if (permitidas.length === 0) return { estado: 'silenciadas', ...base, modeloConsultado: false };
 
   const sesion = d.orquestador.crearSesion(contexto);
-  const ronda = await sesion.correrRonda(ESPECIALISTA_TESORERIA, {
-    plantilla: PLANTILLA_RONDA_TESORERIA,
+  const ronda = await sesion.correrRonda(esp.nombre, {
+    plantilla: esp.plantilla,
     variables: { memoria: memoria.texto(), situaciones_permitidas: permitidas.join(', '), ...(o.foco !== undefined ? { foco: o.foco } : {}) },
     topeUsd: o.topeUsd ?? 0.25,
     topePasos: o.topePasos ?? 5,
@@ -176,3 +162,6 @@ export async function correrRondaTesoreria(d: Despliegue, o: OpcionesRondaEspeci
   });
   return { estado: ronda.estado, ...base, ronda, modeloConsultado: ronda.pasos > 0 };
 }
+
+/** Corre la ronda del especialista de tesorería. Envoltorio de `correrRondaEspecialista`. */
+export const correrRondaTesoreria = (d: Despliegue, o: OpcionesRondaEspecialista = {}): Promise<ResultadoRondaEspecialista> => correrRondaEspecialista(ESPECIALISTA_TESORERIA, d, o);
