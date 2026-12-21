@@ -352,6 +352,46 @@
         <div class="cifra"><b>226</b><span>unit and component tests for the web demo</span></div>
       </div>
       <p>The security tests check that the model never receives the token or the credential, that amounts come from the server and that the model cannot confirm. Everything runs with no network and no keys, with a scripted model. The web demo also has browser tests with Playwright, which are not part of <code>npm run check</code>.</p>
+      <h3 class="sim-titulo" id="sim-t">Try it: tap Confirm twice</h3>
+      <p class="sim-intro">A confirmed operation is recorded once, even if the confirmation is sent again. This is the same logic as the example in the repository, in miniature.</p>
+      <p class="sim-alt" data-sim-alt>Without JavaScript there is no simulator. The real example runs with <code>npm run ejemplo:idempotencia</code> and shows that, with a double click on Confirm, there are 2 confirmations sent, 1 call to the server and 1 new cash movement in the ERP; and that, if the response is lost and the person confirms again, there are 2 calls to the server and still only 1 movement. It is explained in <a href="https://github.com/alvarezleonardo/agentic-erp-core/blob/main/docs/ejemplos/idempotencia.md">docs/ejemplos/idempotencia.md</a>.</p>
+      <div class="sim" data-sim hidden aria-labelledby="sim-t" data-toque="Tap {n}" data-nota="The switch change applies from the next Reset: the first server call has already happened." data-vacio="You have not tapped Confirm yet."
+        data-ev-aplicada="applied" data-fr-aplicada="The server recorded the operation."
+        data-ev-idem="idempotent" data-fr-idem="The Confirmer already knew this proposal was confirmed and answered without calling the server."
+        data-ev-sin="no response" data-fr-sin="The server applied it, but the response never arrived. Tap Confirm again: it will not be duplicated."
+        data-ev-rep="applied, server repeated" data-fr-rep="This time the call arrived, the server recognised the key and repeated its answer without recording anything again.">
+        <p class="sim-rotulo"><strong>Simulation in your browser: it calls no server. The real example runs with <code>npm run ejemplo:idempotencia</code>; it is explained in <a href="https://github.com/alvarezleonardo/agentic-erp-core/blob/main/docs/ejemplos/idempotencia.md">docs/ejemplos/idempotencia.md</a>.</strong></p>
+        <div class="sim-cuerpo">
+          <article class="tarjeta sim-op">
+            <h4 class="sim-op-t">Cash withdrawal</h4>
+            <dl class="resumen">
+              <div><dt>Description</dt><dd>Cleaning</dd></div>
+              <div class="total"><dt>Amount <small>(calculated by the server, not editable)</small></dt><dd class="datos">$ 30.00</dd></div>
+            </dl>
+            <div class="botones sim-botones">
+              <button type="button" class="btn persona chico" data-sim-confirmar>Confirm</button>
+              <button type="button" class="btn suave chico" data-sim-reiniciar>Reset</button>
+            </div>
+            <div class="sim-interruptor">
+              <input type="checkbox" id="sim-perder" data-sim-perder aria-describedby="sim-perder-t">
+              <label for="sim-perder">Lose the first response</label>
+              <p id="sim-perder-t">When on, the server applies the first confirmation but the response never arrives.</p>
+            </div>
+          </article>
+          <div class="sim-estado">
+            <dl class="sim-contadores" aria-label="Counters">
+              <div><dt>Confirmations sent</dt><dd class="datos" data-sim-c="enviadas">0</dd></div>
+              <div><dt>Server calls</dt><dd class="datos" data-sim-c="llamadas">0</dd></div>
+              <div><dt>Operations recorded in the ERP</dt><dd class="datos" data-sim-c="erp">0</dd></div>
+            </dl>
+            <h4 class="sim-log-t" id="sim-log-t">What happened on each tap</h4>
+            <ol class="sim-log" aria-labelledby="sim-log-t" data-sim-log></ol>
+            <p class="sim-vacio" data-sim-vacio>You have not tapped Confirm yet.</p>
+            <p class="sim-anuncio oculto" data-sim-anuncio aria-live="polite"></p>
+          </div>
+        </div>
+        <p class="sim-modelo">The model plays no part on this path: the confirmation goes from the screen to the server without passing through it.</p>
+      </div>
       <p class="honesto"><strong>What is not measured yet:</strong> there are no published results against real models. The runner and its thresholds exist, but the run with a real model is still pending. There is also no round scheduler: when each round runs is up to whoever deploys. And the prompts of the nine specialists that are not treasury copy treasury's with the area changed.</p>
     </div>
   </section>

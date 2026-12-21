@@ -220,3 +220,100 @@
   ir(-1);
   cont.hidden = false;
 })();
+
+// Simulador de doble confirmacion (#pruebas). Opcional: sin este script se lee el texto con el resultado del ejemplo real
+// y el bloque interactivo queda oculto. Modela por separado lo que recuerda el Confirmador (si la propuesta ya esta confirmada)
+// y lo que guardo el servidor por clave (si ya aplico), y de ese estado salen los contadores. Nada sale a la red ni se guarda.
+// Espeja examples/erp-sintetico/src/idempotencia.ts: el Confirmador resuelve solo una propuesta ya confirmada; si la respuesta
+// se pierde no recuerda nada y el reintento llega al servidor, que repite su respuesta sin repetir el efecto.
+(function () {
+  var cont = document.querySelector('[data-sim]');
+  if (!cont) return;
+  var d = cont.dataset;
+  var btnConfirmar = cont.querySelector('[data-sim-confirmar]');
+  var btnReiniciar = cont.querySelector('[data-sim-reiniciar]');
+  var interruptor = cont.querySelector('[data-sim-perder]');
+  var log = cont.querySelector('[data-sim-log]');
+  var vacio = cont.querySelector('[data-sim-vacio]');
+  var anuncio = cont.querySelector('[data-sim-anuncio]');
+  var alt = document.querySelector('[data-sim-alt]');
+  var nodos = {};
+  cont.querySelectorAll('[data-sim-c]').forEach(function (n) { nodos[n.getAttribute('data-sim-c')] = n; });
+  if (!btnConfirmar || !btnReiniciar || !interruptor || !log || !anuncio) return;
+  var MAX_LOG = 20;
+
+  var s;
+  function nuevo() {
+    return {
+      enviadas: 0, llamadas: 0,
+      confirmadaEnConfirmador: false,  // lo que recuerda el Confirmador por propuesta
+      aplicadaEnServidor: false,       // lo que guardo el servidor por clave
+      movimientosErp: 0,               // estado del ERP: solo el servidor lo escribe
+      perderPrimera: interruptor.checked  // se lee al arrancar la corrida
+    };
+  }
+
+  // Un toque en Confirmar. Devuelve el evento: 'aplicada', 'idem', 'sin' o 'rep'.
+  function confirmar() {
+    s.enviadas++;
+    if (s.confirmadaEnConfirmador) return 'idem';          // el Confirmador resuelve sin llamar al servidor
+    s.llamadas++;
+    var repite = s.aplicadaEnServidor;                      // el servidor reconoce la clave
+    if (!repite) { s.aplicadaEnServidor = true; s.movimientosErp++; }
+    if (s.perderPrimera && s.llamadas === 1) return 'sin'; // aplico, pero la respuesta no llega: el Confirmador no recuerda nada
+    s.confirmadaEnConfirmador = true;
+    return repite ? 'rep' : 'aplicada';
+  }
+
+  function pintar(clave) {
+    Object.keys(nodos).forEach(function (k) {
+      var n = nodos[k], v = String(s[k === 'erp' ? 'movimientosErp' : k]);
+      if (n.textContent === v) return;
+      n.textContent = v;
+      if (k === clave || clave === '*') {
+        n.classList.remove('sube');
+        void n.offsetWidth;
+        n.classList.add('sube');
+      }
+    });
+  }
+
+  btnConfirmar.addEventListener('click', function () {
+    var ev = confirmar();
+    var cuenta = d.toque.replace('{n}', s.enviadas);
+    var li = document.createElement('li');
+    li.className = 'sim-ev sim-' + ev;
+    var cab = document.createElement('strong');
+    cab.textContent = cuenta + ': ' + d['ev' + ev.charAt(0).toUpperCase() + ev.slice(1)];
+    var fr = document.createElement('span');
+    fr.textContent = d['fr' + ev.charAt(0).toUpperCase() + ev.slice(1)];
+    li.appendChild(cab); li.appendChild(fr);
+    log.appendChild(li);
+    while (log.children.length > MAX_LOG) log.removeChild(log.firstChild);
+    vacio.hidden = true;
+    pintar('*');
+    anuncio.textContent = cuenta + ': ' + d['ev' + ev.charAt(0).toUpperCase() + ev.slice(1)] + '. ' + d['fr' + ev.charAt(0).toUpperCase() + ev.slice(1)] +
+      ' ' + [nodos.enviadas, nodos.llamadas, nodos.erp].map(function (n) { return n.parentNode.querySelector('dt').textContent + ' ' + n.textContent; }).join(', ') + '.';
+  });
+
+  function reiniciar() {
+    s = nuevo();
+    log.textContent = '';
+    vacio.hidden = false;
+    anuncio.textContent = '';
+    pintar('');
+  }
+  btnReiniciar.addEventListener('click', reiniciar);
+
+  // Cambiar el interruptor: si todavia no hubo ninguna llamada al servidor, vale para esta corrida; si ya la hubo, no cambia
+  // la corrida en marcha (no se reescribe lo que ya paso) y se avisa que rige desde el proximo Reiniciar.
+  interruptor.addEventListener('change', function () {
+    if (s.llamadas === 0) { s.perderPrimera = interruptor.checked; anuncio.textContent = ''; }
+    else anuncio.textContent = d.nota;
+  });
+
+  s = nuevo();
+  pintar('');
+  if (alt) alt.hidden = true;
+  cont.hidden = false;
+})();
