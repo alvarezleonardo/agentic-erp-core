@@ -98,6 +98,7 @@ If port 3000 is taken: `PORT=3100 npm run web:dev`. When it opens, the first rec
 
 - [Web demo](#web-demo): what each screen shows and how to deploy it.
 - [Specialist example](docs/ejemplos/especialista.md) (in Spanish): the treasury flow, the situations and the real output, and how to run the round of any of the ten.
+- [Idempotency example](docs/ejemplos/idempotencia.md) (in Spanish): double click, lost response and concurrent confirmations on the same proposal, with the real output, and why an idempotency key covers what a lock does not.
 - [ADR-005, specialists](docs/adr/ADR-005-especialistas.md) (in Spanish): the design decisions and what is missing.
 - [Agents by area](docs/agentes/README.md) (in Spanish): the ten agents of the synthetic ERP and how to add one.
 - [Propose/confirm pattern](docs/propose-confirm-pattern.md): the mechanism explained end to end.

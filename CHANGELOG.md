@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+### Agregado
+
+- `examples/erp-sintetico`: ejemplo de idempotencia (`npm run ejemplo:idempotencia`). Muestra, sin red ni modelo real, que una operación confirmada se ejecuta una sola vez en el ERP sintético ante un doble clic, una respuesta perdida (`CONFIRMACION_SIN_RESPUESTA` y reintento) y dos confirmaciones concurrentes de la misma sesión; el conteo sale del estado real del ERP. Pruebas en `tests/idempotencia.test.ts` (incluida la concurrencia directa sobre el `Confirmador`, que deja un solo efecto) y `docs/ejemplos/idempotencia.md` con la salida real y la diferencia entre un candado por tarea y una clave de idempotencia por operación.
+
 ### Cambiado
 
 - README (español e inglés): el diagrama de arquitectura nuevo pasa de Mermaid a imagen SVG (`docs/img/arquitectura.es.svg` y `.en.svg`, el mismo dibujo del sitio con su leyenda), porque GitHub dibujaba el Mermaid enredado; el diagrama Mermaid original se mantiene.

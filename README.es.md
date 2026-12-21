@@ -96,6 +96,7 @@ Si el puerto 3000 está ocupado: `PORT=3100 npm run web:dev`. Al abrir, la prime
 
 - [Demo web](#demo-web): qué muestra cada pantalla y cómo deployarla.
 - [Ejemplo de especialista](docs/ejemplos/especialista.md): el flujo de tesorería, las situaciones y la salida real, y cómo correr la ronda de cualquiera de los diez.
+- [Idempotencia](docs/ejemplos/idempotencia.md): doble clic, respuesta perdida y confirmaciones concurrentes sobre la misma propuesta, con la salida real, y por qué una clave de idempotencia cubre lo que un candado no.
 - [ADR-005, especialistas](docs/adr/ADR-005-especialistas.md): las decisiones de diseño y qué falta.
 - [Agentes por área](docs/agentes/README.md): los diez agentes del ERP sintético y cómo sumar uno.
 - [Patrón proponer/confirmar](docs/patron-proponer-confirmar.md): el mecanismo explicado de punta a punta.
