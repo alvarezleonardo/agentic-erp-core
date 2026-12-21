@@ -36,7 +36,14 @@
 // Recorrido del diagrama de arquitectura (#armado). Opcional: sin este script se ve el diagrama completo
 // y la lista de pasos queda en el <details>. Los pasos y sus textos viven en el HTML ([data-recorrido], traducidos
 // por pagina); los elementos del SVG que toca cada paso llevan data-p="1 3 ...". Nada sale a la red.
+// Movimiento: un punto recorre las flechas del paso (geometria real del path), con el color de quien actua
+// (data-actor en cada <li>, data-a en un tramo que cambia de actor). Sin movimiento si se pide movimiento reducido.
 (function () {
+  var MS_POR_PASO = 4000;   // tiempo de cada paso en Reproducir
+  var MS_POR_UNIDAD = 4;    // velocidad del punto: ms por unidad del viewBox
+  var MS_MINIMO = 600;      // minimo por flecha
+  var MS_PAUSA = 350;       // pausa entre vueltas del punto
+  var NS = 'http://www.w3.org/2000/svg';
   var cont = document.querySelector('[data-recorrido]');
   if (!cont) return;
   var svgs = document.querySelectorAll('svg.dg');
@@ -67,24 +74,119 @@
     botonesPaso.push(b);
   });
 
+  var reducido = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var angosto = window.matchMedia('(max-width: 48rem)');
   var barra = el('div', 'rec-barra');
   var ant = el('button', 'btn suave chico', d.anterior);
   var sig = el('button', 'btn chico', d.siguiente);
   var todo = el('button', 'btn suave chico', d.todo);
   [ant, sig, todo].forEach(function (b) { b.type = 'button'; });
   var estado = el('span', 'rec-estado', d.pista);
-  barra.appendChild(ant); barra.appendChild(sig); barra.appendChild(todo); barra.appendChild(estado);
+  var play = el('button', 'btn suave chico rec-play', d.reproducir);
+  play.type = 'button';
+  play.hidden = reducido.matches;
+  barra.appendChild(ant); barra.appendChild(sig); barra.appendChild(todo); barra.appendChild(play); barra.appendChild(estado);
   var texto = el('p', 'rec-texto');
   texto.setAttribute('aria-live', 'polite');
   cont.insertBefore(barra, lista);
   cont.insertBefore(texto, lista);
 
-  var actual = -1;
-  function ir(i) {
+  // Marca "no pasa por el modelo" (paso 6): contorno punteado y etiqueta sobre el nodo del modelo, medidos del propio SVG.
+  svgs.forEach(function (svg) {
+    var nodo = svg.querySelector('rect.dg-nm');
+    if (!nodo || !d.salta) return;
+    var x = +nodo.getAttribute('x'), y = +nodo.getAttribute('y'), w = +nodo.getAttribute('width'), h = +nodo.getAttribute('height');
+    var g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'dg-salta');
+    g.setAttribute('aria-hidden', 'true');
+    var r = document.createElementNS(NS, 'rect');
+    ['x', 'y', 'width', 'height', 'rx'].forEach(function (a) { r.setAttribute(a, nodo.getAttribute(a)); });
+    var t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', x + w - 6);
+    t.setAttribute('y', y - 5);
+    t.setAttribute('text-anchor', 'end');
+    t.textContent = d.salta;
+    g.appendChild(r); g.appendChild(t);
+    svg.appendChild(g);
+  });
+
+  var punto = null, raf = 0, svgPunto = null;
+  function detener() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    if (punto && punto.parentNode) punto.parentNode.removeChild(punto);
+    punto = null; svgPunto = null;
+  }
+  function visible() {
+    for (var k = 0; k < svgs.length; k++) if (svgs[k].getClientRects().length) return svgs[k];
+    return null;
+  }
+  function mover(i) {
+    detener();
+    if (i < 0 || reducido.matches || document.hidden) return;
+    var svg = visible();
+    if (!svg) return;
+    var n = i + 1, tramos = [], total = 0;
+    svg.querySelectorAll('path.dg-a[data-p]').forEach(function (p) {
+      if ((' ' + p.getAttribute('data-p') + ' ').indexOf(' ' + n + ' ') === -1) return;
+      var len = p.getTotalLength(), ms = Math.max(MS_MINIMO, len * MS_POR_UNIDAD);
+      tramos.push({ p: p, len: len, ms: ms, actor: p.getAttribute('data-a') || items[i].getAttribute('data-actor') || 'servidor' });
+      total += ms;
+    });
+    if (!tramos.length) return;
+    punto = document.createElementNS(NS, 'circle');
+    punto.setAttribute('r', '7');
+    punto.setAttribute('aria-hidden', 'true');
+    punto.setAttribute('class', 'dg-punto');
+    svg.appendChild(punto);
+    svgPunto = svg;
+    var t0 = null, pegado = punto;
+    function cuadro(ahora) {
+      if (pegado !== punto) return;
+      if (t0 === null) t0 = ahora;
+      var t = (ahora - t0) % (total + MS_PAUSA);
+      if (t >= total) {
+        punto.setAttribute('visibility', 'hidden');
+      } else {
+        var k = 0;
+        while (k < tramos.length - 1 && t >= tramos[k].ms) { t -= tramos[k].ms; k++; }
+        var tr = tramos[k], pt = tr.p.getPointAtLength(tr.len * Math.min(1, t / tr.ms));
+        punto.setAttribute('cx', pt.x);
+        punto.setAttribute('cy', pt.y);
+        punto.setAttribute('data-actor', tr.actor);
+        punto.setAttribute('visibility', 'visible');
+      }
+      raf = requestAnimationFrame(cuadro);
+    }
+    cuadro(performance.now());
+  }
+
+  var actual = -1, timer = 0, reproduciendo = false;
+  function parar() {
+    reproduciendo = false;
+    clearTimeout(timer);
+    play.textContent = d.reproducir;
+  }
+  function reproducir() {
+    if (reducido.matches) return;
+    if (actual < 0 || actual >= pasos.length - 1) ir(0, true);
+    reproduciendo = true;
+    play.textContent = d.pausar;
+    timer = setTimeout(avanzar, MS_POR_PASO);
+  }
+  function avanzar() {
+    if (!reproduciendo) return;
+    ir(actual + 1, true);
+    if (actual >= pasos.length - 1) { parar(); return; }
+    timer = setTimeout(avanzar, MS_POR_PASO);
+  }
+  function ir(i, auto) {
+    if (!auto) parar();
     actual = i;
     var n = i + 1;
     svgs.forEach(function (svg) {
       svg.classList.toggle('recorre', i >= 0);
+      svg.classList.toggle('salta', n === 6);
       svg.querySelectorAll('[data-p]').forEach(function (e) {
         e.classList.toggle('on', i >= 0 && (' ' + e.getAttribute('data-p') + ' ').indexOf(' ' + n + ' ') !== -1);
       });
@@ -97,10 +199,24 @@
     ant.setAttribute('aria-disabled', String(i <= 0));
     sig.setAttribute('aria-disabled', String(i >= pasos.length - 1));
     todo.setAttribute('aria-disabled', String(i < 0));
+    mover(i);
   }
   ant.addEventListener('click', function () { if (actual > 0) ir(actual - 1); });
   sig.addEventListener('click', function () { if (actual < pasos.length - 1) ir(actual + 1); });
   todo.addEventListener('click', function () { if (actual >= 0) ir(-1); });
+  play.addEventListener('click', function () { if (reproduciendo) parar(); else reproducir(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { parar(); detener(); } else mover(actual);
+  });
+  function alCambiar() { mover(actual); }
+  function alReducir() {
+    play.hidden = reducido.matches;
+    if (reducido.matches) parar();
+    mover(actual);
+  }
+  [[angosto, alCambiar], [reducido, alReducir]].forEach(function (par) {
+    if (par[0].addEventListener) par[0].addEventListener('change', par[1]); else par[0].addListener(par[1]);
+  });
   ir(-1);
   cont.hidden = false;
 })();

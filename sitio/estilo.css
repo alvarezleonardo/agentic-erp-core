@@ -275,3 +275,17 @@ footer p { margin: 0 0 var(--e3); max-width: 52rem; }
 @media (prefers-reduced-motion: no-preference) {
   .dg [data-p] { transition: opacity var(--corto); }
 }
+
+/* Movimiento del recorrido: punto viajero (color de quien actua) y marca "no pasa por el modelo" (paso 6). */
+.dg-punto { stroke: var(--blanco); stroke-width: 2px; pointer-events: none; fill: var(--servidor); }
+.dg-punto[data-actor="persona"] { fill: var(--persona); }
+.dg-punto[data-actor="modelo"] { fill: var(--modelo); }
+.dg-punto[data-actor="servidor"] { fill: var(--servidor); }
+.dg-salta { display: none; pointer-events: none; }
+.dg.salta .dg-salta { display: inline; }
+.dg-salta rect { fill: none; stroke: var(--modelo); stroke-width: 3px; stroke-dasharray: 2 5; stroke-linecap: round; }
+.dg-salta text { font-size: 12px; font-weight: 700; fill: var(--modelo); paint-order: stroke; stroke: var(--hoja); stroke-width: 5px; stroke-linejoin: round; }
+.rec-play[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .rec-play, .dg-punto { display: none; }
+}
