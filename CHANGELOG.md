@@ -4,6 +4,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ## [Unreleased]
 
+### Agregado
+
+- Sitio (español e inglés): el diagrama de arquitectura de `#armado` se puede recorrer paso a paso. Ocho pasos (pedido de la persona, enrutamiento, agente del área, herramientas por MCP, propuesta, confirmación de la persona, el servidor verifica y ejecuta, y la ronda autónoma, que entra directo al agente), con botones Anterior, Siguiente y Ver todo y la lista de pasos clicable. Cada paso resalta sus nodos y flechas en el SVG, horizontal y vertical, y atenúa el resto; el texto del paso va en una región `aria-live`. Es mejora progresiva (sin JavaScript se ve el diagrama completo de siempre), respeta `prefers-reduced-motion`, no tiene dependencias ni llamadas a red y vive en el `sitio/app.js` que ya cargaban las dos páginas (las páginas no tienen Content-Security-Policy).
+
 ### Cambiado
 
 - README (español e inglés): el diagrama de arquitectura nuevo pasa de Mermaid a imagen SVG (`docs/img/arquitectura.es.svg` y `.en.svg`, el mismo dibujo del sitio con su leyenda), porque GitHub dibujaba el Mermaid enredado; el diagrama Mermaid original se mantiene.
