@@ -6,6 +6,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y 
 
 ### Agregado
 
+- Sitio (español e inglés): el diagrama de arquitectura de `#armado` se puede recorrer paso a paso. Ocho pasos (pedido de la persona, enrutamiento, agente del área, herramientas por MCP, propuesta, confirmación de la persona, el servidor verifica y ejecuta, y la ronda autónoma, que entra directo al agente), con botones Anterior, Siguiente y Ver todo y la lista de pasos clicable. Cada paso resalta sus nodos y flechas en el SVG, horizontal y vertical, y atenúa el resto; el texto del paso va en una región `aria-live`. Es mejora progresiva (sin JavaScript se ve el diagrama completo de siempre), respeta `prefers-reduced-motion`, no tiene dependencias ni llamadas a red y vive en el `sitio/app.js` que ya cargaban las dos páginas (las páginas no tienen Content-Security-Policy).
 - `examples/erp-sintetico`: ejemplo de idempotencia (`npm run ejemplo:idempotencia`). Muestra, sin red ni modelo real, que una operación confirmada se ejecuta una sola vez en el ERP sintético ante un doble clic, una respuesta perdida (`CONFIRMACION_SIN_RESPUESTA` y reintento) y dos confirmaciones concurrentes de la misma sesión; el conteo sale del estado real del ERP. Pruebas en `tests/idempotencia.test.ts` (incluida la concurrencia directa sobre el `Confirmador`, que deja un solo efecto) y `docs/ejemplos/idempotencia.md` con la salida real y la diferencia entre un candado por tarea y una clave de idempotencia por operación.
 
 ### Cambiado

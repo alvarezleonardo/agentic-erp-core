@@ -257,3 +257,21 @@ footer p { margin: 0 0 var(--e3); max-width: 52rem; }
   .dg-t { font-size: 15px; }
   .dg-s { font-size: 13px; }
 }
+
+/* Recorrido del diagrama: solo con JavaScript (el bloque nace oculto). Sin paso elegido no se atenua nada. */
+.recorrido { margin: var(--e4) 0; }
+.recorrido[hidden] { display: none; }
+.rec-barra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2); }
+.rec-estado { font-size: var(--t-s); color: var(--tenue); margin-left: var(--e2); }
+.rec-texto { margin: var(--e3) 0; min-height: 3.2em; }
+.rec-lista { display: flex; flex-wrap: wrap; gap: var(--e2); margin: 0; padding: 0; list-style: none; }
+.rec-paso { min-height: var(--toque); padding: var(--e2) var(--e3); font: 600 var(--t-s)/1.2 var(--sans); color: var(--tinta); background: var(--hoja); border: var(--z2) solid var(--tinta); border-radius: var(--r3); cursor: pointer; }
+.rec-paso:hover { background: var(--blanco); }
+.rec-paso[aria-current="step"] { background: var(--tinta); color: var(--blanco); }
+.recorrido [aria-disabled="true"] { opacity: 0.55; cursor: default; }
+.dg.recorre [data-p] { opacity: 0.18; }
+.dg.recorre [data-p].on { opacity: 1; }
+.dg.recorre path.dg-a.on:not(.dg-p) { stroke-width: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .dg [data-p] { transition: opacity var(--corto); }
+}
