@@ -353,6 +353,46 @@
         <div class="cifra"><b>226</b><span>pruebas unitarias y de componentes de la demo web</span></div>
       </div>
       <p>Las pruebas de seguridad comprueban que el modelo nunca recibe el token ni la credencial, que los montos salen del servidor y que el modelo no puede confirmar. Todo corre sin red y sin claves, con un modelo guionado. La demo web además tiene pruebas de navegador con Playwright, que no entran en <code>npm run check</code>.</p>
+      <h3 class="sim-titulo" id="sim-t">Probalo: tocá Confirmar dos veces</h3>
+      <p class="sim-intro">Una operación confirmada se registra una sola vez, aunque la confirmación se envíe de nuevo. Esta es la misma lógica del ejemplo del repositorio, en miniatura.</p>
+      <p class="sim-alt" data-sim-alt>Sin JavaScript no hay simulador. El ejemplo real corre con <code>npm run ejemplo:idempotencia</code> y muestra que, con un doble clic en Confirmar, hay 2 confirmaciones enviadas, 1 llamada al servidor y 1 movimiento de caja nuevo en el ERP; y que, si la respuesta se pierde y la persona vuelve a confirmar, hay 2 llamadas al servidor y también 1 solo movimiento. Está explicado en <a href="https://github.com/alvarezleonardo/agentic-erp-core/blob/main/docs/ejemplos/idempotencia.md">docs/ejemplos/idempotencia.md</a>.</p>
+      <div class="sim" data-sim hidden aria-labelledby="sim-t" data-toque="Toque {n}" data-nota="El cambio del interruptor se aplica desde el próximo Reiniciar: la primera llamada al servidor ya ocurrió." data-vacio="Todavía no tocaste Confirmar."
+        data-ev-aplicada="aplicada" data-fr-aplicada="El servidor registró la operación."
+        data-ev-idem="idempotente" data-fr-idem="El Confirmador ya sabía que esta propuesta estaba confirmada y respondió sin llamar al servidor."
+        data-ev-sin="sin respuesta" data-fr-sin="El servidor aplicó, pero la respuesta no llegó. Tocá Confirmar de nuevo: no se va a duplicar."
+        data-ev-rep="aplicada, el servidor repitió" data-fr-rep="Esta vez la llamada llegó, el servidor reconoció la clave y repitió su respuesta sin volver a registrar nada.">
+        <p class="sim-rotulo"><strong>Simulación en tu navegador: no llama a ningún servidor. El ejemplo real se corre con <code>npm run ejemplo:idempotencia</code>; está explicado en <a href="https://github.com/alvarezleonardo/agentic-erp-core/blob/main/docs/ejemplos/idempotencia.md">docs/ejemplos/idempotencia.md</a>.</strong></p>
+        <div class="sim-cuerpo">
+          <article class="tarjeta sim-op">
+            <h4 class="sim-op-t">Egreso de caja</h4>
+            <dl class="resumen">
+              <div><dt>Concepto</dt><dd>Limpieza</dd></div>
+              <div class="total"><dt>Importe <small>(lo calculó el servidor, no se edita)</small></dt><dd class="datos">$ 30,00</dd></div>
+            </dl>
+            <div class="botones sim-botones">
+              <button type="button" class="btn persona chico" data-sim-confirmar>Confirmar</button>
+              <button type="button" class="btn suave chico" data-sim-reiniciar>Reiniciar</button>
+            </div>
+            <div class="sim-interruptor">
+              <input type="checkbox" id="sim-perder" data-sim-perder aria-describedby="sim-perder-t">
+              <label for="sim-perder">Perder la primera respuesta</label>
+              <p id="sim-perder-t">Activado, el servidor aplica la primera confirmación pero la respuesta no llega.</p>
+            </div>
+          </article>
+          <div class="sim-estado">
+            <dl class="sim-contadores" aria-label="Contadores">
+              <div><dt>Confirmaciones enviadas</dt><dd class="datos" data-sim-c="enviadas">0</dd></div>
+              <div><dt>Llamadas al servidor</dt><dd class="datos" data-sim-c="llamadas">0</dd></div>
+              <div><dt>Operaciones registradas en el ERP</dt><dd class="datos" data-sim-c="erp">0</dd></div>
+            </dl>
+            <h4 class="sim-log-t" id="sim-log-t">Qué pasó en cada toque</h4>
+            <ol class="sim-log" aria-labelledby="sim-log-t" data-sim-log></ol>
+            <p class="sim-vacio" data-sim-vacio>Todavía no tocaste Confirmar.</p>
+            <p class="sim-anuncio oculto" data-sim-anuncio aria-live="polite"></p>
+          </div>
+        </div>
+        <p class="sim-modelo">El modelo no interviene en este camino: la confirmación va de la pantalla al servidor sin pasar por él.</p>
+      </div>
       <p class="honesto"><strong>Lo que todavía no está medido:</strong> no hay resultados publicados contra modelos reales. El corredor y sus umbrales existen, pero la corrida con un modelo real queda pendiente. Tampoco hay un planificador de rondas: cuándo corre cada una lo decide quien despliega. Y las consignas de los nueve especialistas que no son tesorería copian la de tesorería con el área cambiada.</p>
     </div>
   </section>
